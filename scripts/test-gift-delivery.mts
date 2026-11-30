@@ -134,8 +134,13 @@ await ok("a gift sent right away that bounces: the buyer is told, with the gift 
   assert.equal(await confirmGiftDelivered(store, "order0002"), "failed");
   const note = mail("order0002", "bounced")!;
   assert.deepEqual(note.to, ["sam@example.com"]);
-  assert.equal(note.subject, "Your gift to Anna couldn't be delivered");
+  assert.equal(note.subject, "Your gift to Anna didn't reach their inbox");
   assert.ok(note.text.includes("ana@exampel.com") && note.text.includes("#gift="));
+  // The branded note (the Spavia site's, 11/30): safe, the bounced address in its own box, forward it; no apology, no resend promise
+  assert.ok(note.html.includes("Your gift is safe") && note.html.includes("Email that bounced") && note.html.includes("sway-logo-white.png"));
+  assert.ok(note.html.includes("Forward this email to Anna"));
+  assert.ok(!/sorry|apolog/i.test(note.html + note.text));
+  assert.ok(!note.text.includes("following up"), "told right away: no follow-up line");
   const count = sent.length;
   await due("delivery:order0002");
   assert.equal(await confirmGiftDelivered(store, "order0002"), "failed");

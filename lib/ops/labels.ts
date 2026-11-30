@@ -62,6 +62,13 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // strip-shown = saw the dated holiday band (variant = <page>-<bonus|late>)
     "bonus-shown", "bonus-nudge", "bonus-continue", "bonus-who", "bonus-notice", "strip-shown"],
 };
+// The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
+// on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first
+// Continue once, typo-used = the guest took the suggestion. Variant = which field (booking,
+// signin, recipient, checkout, popup). No address is ever recorded.
+for (const flow of ["service", "aescape", "remedy_room", "remedy_lounge", "membership", "gift"]) {
+  FLOW_STEPS[flow].push("typo-shown", "typo-held", "typo-used");
+}
 
 export const LOCATION_NAMES: Record<string, string> = {
   "denver-larimer": "Larimer",

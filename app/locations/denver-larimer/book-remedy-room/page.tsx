@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useFlowTrack, useBookingDetail } from "@/lib/ops/client";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { useWeekAvailability, weekIsoDays, toDayAvailability } from "@/lib/useWeekAvailability";
 import { weekMonthLabel, monthAbbr, fullDayLabel } from "@/lib/weekLabel";
 import { trackCrossSell } from "@/lib/trackCrossSell";
@@ -476,6 +477,8 @@ export default function BookRemedyRoomPage() {
   const [selectedTime, setSelectedTime] = useState<Date | null>(null);
 
   const [email, setEmail] = useState("");
+  // "Did you mean ...@gmail.com?" under the email field
+  const emailCheck = useEmailSuggestion(email, "remedy_room", "booking");
   const [step, setStep] = useState<Step>("select");
 
   // Deep link from the /book confirmation's "Recover after" card:
@@ -1757,12 +1760,13 @@ export default function BookRemedyRoomPage() {
                   placeholder="you@email.com"
                   className="w-full px-4 py-3 border rounded-xl mb-3 bg-white/80 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30"
                 />
+                <EmailSuggestion check={emailCheck} onUse={setEmail} className="-mt-1 mb-3" />
 
                 {error && <p className="text-red-700 text-sm mb-3" role="alert">{error}</p>}
 
                 <button
                   disabled={!selectedTime || !isValidEmail(email)}
-                  onClick={handleConfirmBooking}
+                  onClick={() => { if (emailCheck.holdSubmit()) return; handleConfirmBooking(); }}
                   className="w-full py-3 bg-[#113D33] text-white rounded-xl font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#113D33]/30"
                 >
                   Continue

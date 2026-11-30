@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFlowTrack, useBookingDetail, trackStep } from "@/lib/ops/client";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { treatmentImage } from "@/lib/treatmentImages";
 import { useWeekAvailability, weekIsoDays, toDayAvailability } from "@/lib/useWeekAvailability";
 import { weekMonthLabel, monthAbbr, fullDayLabel } from "@/lib/weekLabel";
@@ -356,6 +357,8 @@ export default function NewBookingFlow() {
 
   // Email & membership
   const [email, setEmail] = useState("");
+  // "Did you mean ...@gmail.com?" under the email field (a typo here makes an account that never gets its confirmation)
+  const emailCheck = useEmailSuggestion(email, "service", "booking");
   const [clientId, setClientId] = useState<string | null>(null);
   const [memberTier, setMemberTier] = useState<MembershipTier>(null);
   const [isMember, setIsMember] = useState(false);
@@ -547,6 +550,7 @@ export default function NewBookingFlow() {
   const handleWelcomeMemberCheck = async () => {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) { setError("Please enter a valid email address"); return; }
+    if (emailCheck.holdSubmit()) return;
     setLoading(true); setError(null); setWelcomeResult(null);
     try {
       const res = await fetch(`/api/membership/check?email=${encodeURIComponent(normalized)}`);
@@ -582,6 +586,7 @@ export default function NewBookingFlow() {
   const handleMemberCheck = async () => {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) { setError("Please enter a valid email address"); return; }
+    if (emailCheck.holdSubmit()) return;
     setLoading(true); setError(null);
     try {
       const res = await fetch(`/api/membership/check?email=${encodeURIComponent(normalized)}`);
@@ -971,6 +976,7 @@ export default function NewBookingFlow() {
   const handleAccountEmailSubmit = async () => {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) { setError("Please enter a valid email address"); return; }
+    if (emailCheck.holdSubmit()) return;
     setLoading(true); setError(null);
     try {
       const res = await fetch(`/api/membership/check?email=${encodeURIComponent(normalized)}`);
@@ -1472,6 +1478,7 @@ export default function NewBookingFlow() {
                       onKeyDown={(e) => e.key === "Enter" && handleWelcomeMemberCheck()}
                       placeholder="you@example.com" className={inputClass} aria-label="Email" autoFocus
                     />
+                    <EmailSuggestion check={emailCheck} onUse={setEmail} />
                     <button onClick={handleWelcomeMemberCheck} disabled={loading || !email.trim()}
                       className="w-full py-3 bg-[#113D33] text-white rounded-xl text-sm font-semibold disabled:opacity-30 transition-opacity">
                       {loading ? "Checking..." : "Continue"}
@@ -2246,6 +2253,7 @@ export default function NewBookingFlow() {
                 <div className="bg-white rounded-2xl border border-black/5 p-6 space-y-4">
                   <label className="block text-sm font-medium text-[#113D33]">Email address</label>
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAccountEmailSubmit()} placeholder="you@example.com" className={inputClass} aria-label="Email" autoFocus />
+                  <EmailSuggestion check={emailCheck} onUse={setEmail} />
                   <p className="text-xs text-gray-400 flex items-center gap-1.5">
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                     We use your email to find or create your Mindbody account. You won&apos;t be charged today.

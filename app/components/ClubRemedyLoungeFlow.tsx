@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useFlowTrack, useBookingDetail, trackStep } from "@/lib/ops/client";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { useWeekAvailability, weekIsoDays, toDayAvailability } from "@/lib/useWeekAvailability";
 import { weekMonthLabel, monthAbbr, fullDayLabel } from "@/lib/weekLabel";
 import { trackCrossSell } from "@/lib/trackCrossSell";
@@ -351,6 +352,8 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
   const [failedSaunaLabels, setFailedSaunaLabels] = useState<string[]>([]);
 
   const [email, setEmail] = useState("");
+  // "Did you mean ...@gmail.com?" under the email field
+  const emailCheck = useEmailSuggestion(email, "remedy_lounge", "booking");
   const [step, setStep] = useState<Step>("select");
 
   const [loading, setLoading] = useState(false);
@@ -1676,6 +1679,7 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
                   Spavia and Sway members: if this is your first visit to this location, continue as a guest. Your membership benefits will be applied at check-in.
                 </p>
                 <input value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email" aria-label="Email address" name="email" placeholder="you@email.com" className="w-full px-4 py-3 border rounded-xl mb-3 bg-white/80 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30" />
+                <EmailSuggestion check={emailCheck} onUse={setEmail} className="-mt-1 mb-3" />
                 {multipleClients && (
                   <div className="mb-3 animate-fade-in">
                     <p className="text-sm font-semibold text-[#113D33] mb-2">We found multiple accounts. Which one are you?</p>
@@ -1696,7 +1700,7 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
                 )}
                 {error && <p className="text-red-700 text-sm mb-3" role="alert">{error}</p>}
                 {!multipleClients && (
-                  <button disabled={!selectedTime || !isValidEmail(email)} onClick={handleConfirmEmail} className="w-full py-3 bg-[#113D33] text-white rounded-xl font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#113D33]/30">Continue</button>
+                  <button disabled={!selectedTime || !isValidEmail(email)} onClick={() => { if (emailCheck.holdSubmit()) return; handleConfirmEmail(); }} className="w-full py-3 bg-[#113D33] text-white rounded-xl font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#113D33]/30">Continue</button>
                 )}
                 <button onClick={() => { setError(null); setStep("sauna"); }} className="w-full mt-3 py-3 rounded-xl border border-[#113D33]/25 bg-white/60 hover:bg-white transition focus:outline-none focus:ring-2 focus:ring-[#113D33]/30">Back</button>
               </div>

@@ -20,6 +20,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFlowTrack, trackStep } from "@/lib/ops/client";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown, Lock, X } from "lucide-react";
 import { HideFloatingWidgets } from "./HideFloatingWidgets";
@@ -220,6 +221,7 @@ export default function MembershipJoinFlow({
   }, [loading]);
 
   const [email, setEmail] = useState("");
+  const emailCheck = useEmailSuggestion(email, "membership", "popup");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobilePhone, setMobilePhone] = useState("");
@@ -391,6 +393,7 @@ export default function MembershipJoinFlow({
       setError("Please enter a valid email address.");
       return;
     }
+    if (emailCheck.holdSubmit()) return; // a likely typo: show "Did you mean ...?" once before sending a code
     setLoading(true);
     try {
       // Verification start + membership check in parallel. The membership
@@ -973,6 +976,7 @@ export default function MembershipJoinFlow({
                       aria-label="Email"
                       autoFocus
                     />
+                    <EmailSuggestion check={emailCheck} onUse={setEmail} />
                   </div>
                   <p className="text-xs text-[#113D33]/75">
                     We&apos;ll check if you already have a Sway account. If you

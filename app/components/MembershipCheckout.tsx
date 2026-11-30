@@ -40,6 +40,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { trackStep, useFlowTrack } from "@/lib/ops/client";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { fireClubAdsConversionBySite } from "@/lib/clubAds";
 import type { CheckoutConfig, CheckoutPlan } from "@/lib/membershipOffers";
 import { SwayCurve } from "./SwayCurve";
@@ -258,6 +259,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
 
   /* ── state ────────────────────────────────────────────────────── */
   const [email, setEmail] = useState("");
+  const emailCheck = useEmailSuggestion(email, "membership", "checkout");
   const [code, setCode] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -378,6 +380,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
     setError(null);
     const address = normalizeEmail(email);
     if (!isValidEmail(address)) return fail("Please enter a valid email address.");
+    if (emailCheck.holdSubmit()) return; // a likely typo: show "Did you mean ...?" once before sending a code
     setLoading(true);
     try {
       // The membership check is cross-regional: it finds an active membership whose home spa is
@@ -846,6 +849,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       placeholder="you@example.com"
                       autoFocus
                     />
+                    <EmailSuggestion check={emailCheck} onUse={setEmail} />
                     <button type="button" onClick={submitEmail} disabled={loading} data-track="checkout-email-continue" className={`${primaryBtn} mt-5`}>
                       {loading ? "Checking…" : "Continue"}
                     </button>

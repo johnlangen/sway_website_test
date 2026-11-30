@@ -22,6 +22,7 @@ import GiftStickyActions from "./GiftStickyActions";
 import { fireGiftAdsConversion } from "@/lib/giftCards/ads";
 import { readGclid } from "@/lib/gclid";
 import IssuedGift from "./IssuedGift";
+import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 
 export type PublicGiftSite = {
   slug: string;
@@ -109,6 +110,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     bonusSeen.current = true;
     trackStep("gift", "bonus-shown", bonusEligible ? "unlocked" : "offer");
   }, [step, bonusOpen, product, bonusEligible]);
+  // "Did you mean ...@gmail.com?" on the two addresses typed by hand (a typo here = no code, or a gift that bounces)
+  const emailCheck = useEmailSuggestion(email, "gift", "signin");
+  const recipientCheck = useEmailSuggestion(self ? "" : details.recipientEmail, "gift", "recipient");
   useFlowTrack("gift", step, product ? String(product.custom ? "custom" : product.id) : null, error, step === "done" && result?.state === "purchased" ? result.amount : undefined);
   // How the purchase ended: purchased, pending, unconfirmed or released. Counted again if a pending
   // purchase settles while the guest is still on the page. Tracking only.
@@ -587,6 +591,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!validate(e.currentTarget)) return;
+                  if (!self && recipientCheck.holdSubmit()) return;
                   if (bonusEligible) trackStep("gift", "bonus-who", bonusWho);
                   void run(async () => {
                     if (buyer) return setStep("payment");
@@ -618,6 +623,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                       className={field}
                     />
                     {fieldError("recipientEmail")}
+                    <EmailSuggestion check={recipientCheck} onUse={(v) => setDetails((d) => ({ ...d, recipientEmail: v }))} />
                   </div>
                 )}
                 {(
@@ -743,11 +749,12 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 className="space-y-5"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (validate(e.currentTarget))
-                    void run(async () => {
-                      await api("begin", { email });
-                      setStep("code");
-                    });
+                  if (!validate(e.currentTarget)) return;
+                  if (emailCheck.holdSubmit()) return;
+                  void run(async () => {
+                    await api("begin", { email });
+                    setStep("code");
+                  });
                 }}
               >
                 <p className="leading-relaxed text-[#113D33]/80">
@@ -767,6 +774,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     className={field}
                   />
                   {fieldError("email")}
+                  <EmailSuggestion check={emailCheck} onUse={setEmail} />
                 </div>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-email" disabled={busy} className={button}>

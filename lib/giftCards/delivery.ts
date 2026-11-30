@@ -25,7 +25,7 @@ import { GiftError, sha256, type GiftStore } from "./store";
 import { GIFT_ACTIVATION_NOTICE, GIFT_CARD_TERMS } from "./catalog";
 import { absoluteArtwork, artworkFile, ART_PATH } from "./artwork";
 import { giftDeliveryLabel } from "./schedule";
-import { giftEmail, receiptEmail, formatCode, holidayBonusEmail, withBonusLine, esc, money } from "./emails";
+import { giftEmail, receiptEmail, formatCode, holidayBonusEmail, withBonusLine, giftBouncedEmail, esc, money } from "./emails";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
 import { issueBonusCode } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
@@ -405,28 +405,30 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
     const what = [BAD_EVENTS.includes(giftEvent) && `the gift email to ${q.recipientEmail} ${giftEvent}`, BAD_EVENTS.includes(bonusEvent) && `the holiday bonus email to ${q.giftBonus?.email} ${bonusEvent}`].filter(Boolean).join("; ");
     await alert(store, `gift-bounced:${order}`, `Gift card email not delivered (${site.name})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${what}.`,
-      `The gift card is purchased in Mindbody.${BAD_EVENTS.includes(giftEvent) ? ` The buyer (${r.email}) has been emailed the gift link and asked to reply with a corrected address: ${giftUrl}` : ` Ask the buyer (${r.email}) for a working address for the bonus and send them the code from Atlas (Holiday Bonus).`}`,
+      `The gift card is purchased in Mindbody.${BAD_EVENTS.includes(giftEvent) ? ` The buyer (${r.email}) has been emailed the gift link to forward to the right address, so there is nothing to do unless they reply: ${giftUrl}` : ` Ask the buyer (${r.email}) for a working address for the bonus and send them the code from Atlas (Holiday Bonus).`}`,
     ]);
     if (BAD_EVENTS.includes(giftEvent)) {
-      const lines = [
-        `Hi ${q.sender},`,
-        `Your ${money(r.receipt.value)} ${site.name} gift card is purchased and ready, but the email to ${q.recipient} couldn't be delivered to ${q.recipientEmail}. The address may have a typo, or their inbox turned it away.`,
-        `You can open the gift here to forward, download or print it: ${giftUrl}`,
-        `Want us to send it to a different address? Reply to this email and ${site.name} will take care of it.`,
-      ];
+      // The branded note (emails.ts giftBouncedEmail). Told later than two days after buying (a
+      // scheduled gift, or a backlog): one calm follow-up line with the purchase date, no apology.
+      const design = q.product.designs.find((d) => d.id === q.designId) ?? q.product.designs[0];
+      const late = Date.now() - r.startedAt > 2 * 86400000;
+      const note = giftBouncedEmail({
+        spa: { name: site.name },
+        senderName: q.sender,
+        recipientName: q.recipient,
+        bouncedEmail: q.recipientEmail,
+        value: r.receipt.value,
+        artworkUrl: design ? absoluteArtwork(design.image) : undefined,
+        giftUrl,
+        logoUrl: `${publicOrigin()}/gift-cards/sway-logo-white.png`,
+        lateSince: late ? new Date(r.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: site.timezone }) : undefined,
+      });
       await sendOnce(store, `bounced:${order}`, {
         from: FROM,
         reply_to: site.contactEmail,
         to: [r.email],
         tags: [{ name: "type", value: "gift-bounced" }],
-        subject: `Your gift to ${q.recipient} couldn't be delivered`,
-        text: lines.join("\n\n"),
-        html: shell([
-          `Hi ${esc(q.sender)},`,
-          `Your ${esc(money(r.receipt.value))} ${esc(site.name)} gift card is purchased and ready, but the email to ${esc(q.recipient)} couldn&#39;t be delivered to ${esc(q.recipientEmail)}. The address may have a typo, or their inbox turned it away.`,
-          `<a href="${giftUrl}" style="color:#113D33;font-weight:bold">Open the gift to forward, download or print it</a>.`,
-          `Want us to send it to a different address? Reply to this email and ${esc(site.name)} will take care of it.`,
-        ]),
+        ...note,
       });
     }
     return "failed";
