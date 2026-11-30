@@ -99,7 +99,7 @@ export default function HolidayGiftCardsPage() {
       <HideFloatingWidgets />
       <div className="max-w-6xl mx-auto px-4">
         {/* ── HERO: the offer as an equation, and the locations as the buttons ── */}
-        <section className="sway-page-hero relative overflow-hidden rounded-3xl bg-[#113D33] text-white">
+        <section className="relative overflow-hidden rounded-3xl bg-[#113D33] text-white">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_10%,rgba(226,197,143,0.28),transparent_45%),radial-gradient(circle_at_0%_100%,rgba(169,210,197,0.18),transparent_50%)]" />
           {/* a faint grid, like a gift card's guilloche */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:44px_44px]" />
@@ -159,24 +159,16 @@ export default function HolidayGiftCardsPage() {
             <div className="relative mx-auto w-full max-w-md pb-16 md:pb-20" aria-label="A Sway gift card plus a free bonus treatment">
               <div className="flex justify-center">
                 {CARDS.map((c, i) => (
-                  <motion.div
-                    key={c.src}
-                    className={`relative w-[34%] ${c.tilt}`}
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 + i * 0.1, duration: 0.5 }}
-                  >
-                    <Image src={c.src} alt={c.alt} width={480} height={480} sizes="(min-width: 768px) 170px, 30vw" priority className="h-auto w-full rounded-xl shadow-[0_22px_45px_-18px_rgba(0,0,0,0.75)] ring-[3px] ring-white" />
-                  </motion.div>
+                  <div key={c.src} className={`relative w-[34%] ${c.tilt}`}>
+                    <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.1, duration: 0.5 }}>
+                      <Image src={c.src} alt={c.alt} width={480} height={480} sizes="(min-width: 768px) 170px, 30vw" priority className="h-auto w-full rounded-xl shadow-[0_22px_45px_-18px_rgba(0,0,0,0.75)] ring-[3px] ring-white" />
+                    </motion.div>
+                  </div>
                 ))}
               </div>
 
-              <motion.div
-                className="absolute bottom-0 left-1/2 z-20 w-[86%] -translate-x-1/2"
-                initial={{ opacity: 0, y: 26, rotate: 0 }}
-                animate={{ opacity: 1, y: 0, rotate: -2 }}
-                transition={{ delay: 0.55, duration: 0.5 }}
-              >
+              <div className="absolute inset-x-0 bottom-0 z-20 mx-auto w-[88%] -rotate-2">
+              <motion.div className="relative" initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.5 }}>
                 <span aria-hidden="true" className="absolute -top-4 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-[#E2C58F] text-lg font-semibold text-[#113D33] shadow-lg">
                   +
                 </span>
@@ -196,12 +188,36 @@ export default function HolidayGiftCardsPage() {
                   </div>
                 </div>
               </motion.div>
+              </div>
             </div>
           </div>
         </section>
 
+        {/* ── WHAT THEY CAN BOOK: the real thing, in photos ── */}
+        <section className="mt-10 md:mt-14">
+          <p className="text-center text-xs uppercase tracking-[0.3em] text-[#4A776D]">One card, every experience</p>
+          <h2 className="mt-2 text-center text-2xl font-semibold tracking-tight md:text-4xl">What they get to book</h2>
+          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:grid-rows-2 md:gap-4">
+            {BOOKABLE.map((b) => (
+              <Link
+                key={b.title}
+                href={b.href}
+                data-track={`holiday-gc-tile-${b.title.toLowerCase().replace(/[^a-z]+/g, "-")}`}
+                className={`group relative block overflow-hidden rounded-2xl md:aspect-auto md:min-h-[230px] ${b.span} ${b.title === "Massage" ? "col-span-2 aspect-[16/10] md:col-span-1" : "aspect-[4/5]"}`}
+              >
+                <Image src={b.img} alt={b.alt} width={b.w} height={b.h} sizes="(min-width: 768px) 380px, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                  <p className="text-base font-semibold leading-tight md:text-xl">{b.title}</p>
+                  <p className="mt-0.5 text-xs text-white/85 md:text-sm">{b.line}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {/* ── THE $200 LINE: pick an amount, see what it covers and whether the bonus unlocks ── */}
-        <section className="mt-12 md:mt-16">
+        <section className="mt-14 md:mt-20">
           <p className="text-center text-xs uppercase tracking-[0.3em] text-[#4A776D]">How much to give</p>
           <h2 className="mt-2 text-center text-2xl font-semibold tracking-tight md:text-4xl">Tap an amount</h2>
 
@@ -262,29 +278,6 @@ export default function HolidayGiftCardsPage() {
               </a>
               <p className="mt-2 text-[11px] text-[#113D33]/65">Any amount from $1 to $2,000. Drop-in prices at Larimer and RiNo.</p>
             </div>
-          </div>
-        </section>
-
-        {/* ── WHAT THEY CAN BOOK: the real thing, in photos ── */}
-        <section className="mt-14 md:mt-20">
-          <p className="text-center text-xs uppercase tracking-[0.3em] text-[#4A776D]">One card, every experience</p>
-          <h2 className="mt-2 text-center text-2xl font-semibold tracking-tight md:text-4xl">What they get to book</h2>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:grid-rows-2 md:gap-4">
-            {BOOKABLE.map((b) => (
-              <Link
-                key={b.title}
-                href={b.href}
-                data-track={`holiday-gc-tile-${b.title.toLowerCase().replace(/[^a-z]+/g, "-")}`}
-                className={`group relative block overflow-hidden rounded-2xl md:aspect-auto md:min-h-[230px] ${b.span} ${b.title === "Massage" ? "col-span-2 aspect-[16/10] md:col-span-1" : "aspect-[4/5]"}`}
-              >
-                <Image src={b.img} alt={b.alt} width={b.w} height={b.h} sizes="(min-width: 768px) 380px, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-                  <p className="text-base font-semibold leading-tight md:text-xl">{b.title}</p>
-                  <p className="mt-0.5 text-xs text-white/85 md:text-sm">{b.line}</p>
-                </div>
-              </Link>
-            ))}
           </div>
         </section>
 
