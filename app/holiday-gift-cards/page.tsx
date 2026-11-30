@@ -104,7 +104,7 @@ export default function HolidayGiftCardsPage() {
           {/* a faint grid, like a gift card's guilloche */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:44px_44px]" />
 
-          <div className="relative grid items-center gap-8 px-6 py-9 md:grid-cols-[1.05fr_0.95fr] md:gap-6 md:px-12 md:py-14">
+          <div className="relative grid items-center gap-7 px-5 py-6 md:grid-cols-[1fr_1fr] md:gap-10 md:px-12 md:py-12">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-[#E2C58F] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#113D33] md:text-xs">
@@ -119,8 +119,9 @@ export default function HolidayGiftCardsPage() {
               </div>
 
               <h1 className="mt-5 text-xs uppercase tracking-[0.3em] text-[#A9D2C5]">Holiday Spa Gift Cards</h1>
+              <p className="mt-2 text-sm font-medium text-white/90 md:text-base">Sway is a Denver wellness spa: massage, facials, robot massage, sauna and cold plunge.</p>
               <motion.p
-                className="mt-3 text-[2rem] font-semibold leading-[1.08] tracking-tight md:text-5xl"
+                className="mt-4 text-[1.7rem] font-semibold leading-[1.1] tracking-tight md:text-[2.6rem]"
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}
@@ -155,39 +156,47 @@ export default function HolidayGiftCardsPage() {
               </p>
             </div>
 
-            {/* gift card + bonus ticket */}
-            <div className="relative mx-auto w-full max-w-md pb-16 md:pb-20" aria-label="A Sway gift card plus a free bonus treatment">
-              <div className="flex justify-center">
-                {CARDS.map((c, i) => (
-                  <div key={c.src} className={`relative w-[34%] ${c.tilt}`}>
-                    <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.1, duration: 0.5 }}>
-                      <Image src={c.src} alt={c.alt} width={480} height={480} sizes="(min-width: 768px) 170px, 30vw" priority className="h-auto w-full rounded-xl shadow-[0_22px_45px_-18px_rgba(0,0,0,0.75)] ring-[3px] ring-white" />
-                    </motion.div>
-                  </div>
-                ))}
+            {/* The place itself, with the gift card and the bonus laid over it. On a phone this comes
+                first, so a stranger sees what Sway is before the offer. */}
+            <div className="relative order-first mx-auto w-full max-w-lg pb-14 md:order-none md:pb-16" aria-label="Inside Sway, with a gift card and the free bonus treatment">
+              <div className="grid h-[250px] grid-cols-3 grid-rows-2 gap-2 md:h-[430px] md:gap-2.5">
+                <motion.div className="relative col-span-2 row-span-2 overflow-hidden rounded-2xl" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6 }}>
+                  <Image src="/assets/homepage-massage.jpg" alt="The treatment hallway at Sway Larimer, with a massage table ready behind a curtain" fill priority sizes="(min-width: 768px) 340px, 62vw" className="object-cover" />
+                </motion.div>
+                <motion.div className="relative overflow-hidden rounded-2xl" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, duration: 0.6 }}>
+                  <Image src="/assets/remedy-room.jpg" alt="Red light therapy glowing in the Remedy Room at Sway Larimer" fill priority sizes="(min-width: 768px) 170px, 31vw" className="object-cover" />
+                </motion.div>
+                <motion.div className="relative overflow-hidden rounded-2xl" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, duration: 0.6 }}>
+                  <Image src="/assets/rino-card.jpg" alt="The cold plunge pool at Sway RiNo" fill priority sizes="(min-width: 768px) 170px, 31vw" className="object-cover" />
+                </motion.div>
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 z-20 mx-auto w-[88%] -rotate-2">
-              <motion.div className="relative" initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.5 }}>
-                <span aria-hidden="true" className="absolute -top-4 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-[#E2C58F] text-lg font-semibold text-[#113D33] shadow-lg">
-                  +
-                </span>
-                {/* the bonus, as a ticket with a tear line */}
-                <div className="relative flex overflow-hidden rounded-2xl bg-[#F7F4E9] text-[#113D33] shadow-[0_22px_45px_-18px_rgba(0,0,0,0.8)]">
-                  <span aria-hidden="true" className="absolute -left-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#113D33]" />
-                  <span aria-hidden="true" className="absolute -right-2.5 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-[#113D33]" />
-                  <div className="flex-1 px-5 py-3.5 md:px-6 md:py-4">
-                    <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#4A776D] md:text-[10px]">Holiday bonus</p>
-                    <p className="mt-0.5 text-base font-semibold leading-tight md:text-lg">FREE 30-minute express facial or massage</p>
-                    <p className="mt-1 text-[10px] text-[#113D33]/70 md:text-xs">Good {HOLIDAY_BONUS.windowLabel}</p>
+              {/* one real gift card design, tilted on the corner */}
+              <div className="absolute bottom-3 left-[-2%] z-20 w-[27%] -rotate-[8deg] md:bottom-4 md:w-[28%]">
+                <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.5 }}>
+                  <Image src={CARDS[1].src} alt={CARDS[1].alt} width={480} height={480} sizes="(min-width: 768px) 150px, 27vw" priority className="h-auto w-full rounded-xl shadow-[0_22px_45px_-18px_rgba(0,0,0,0.8)] ring-[3px] ring-white" />
+                </motion.div>
+              </div>
+
+              {/* the bonus, as a ticket with a tear line */}
+              <div className="absolute bottom-0 right-[-2%] z-20 w-[70%] rotate-[2deg] md:w-[68%]">
+                <motion.div className="relative" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.5 }}>
+                  <span aria-hidden="true" className="absolute -left-4 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-[#E2C58F] text-lg font-semibold text-[#113D33] shadow-lg">
+                    +
+                  </span>
+                  <div className="relative flex overflow-hidden rounded-2xl bg-[#F7F4E9] text-[#113D33] shadow-[0_22px_45px_-18px_rgba(0,0,0,0.8)]">
+                    <div className="flex-1 py-3 pl-6 pr-3 md:py-3.5 md:pl-7">
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#4A776D] md:text-[10px]">Holiday bonus</p>
+                      <p className="mt-0.5 text-sm font-semibold leading-tight md:text-base">FREE 30-minute express facial or massage</p>
+                      <p className="mt-1 text-[10px] text-[#113D33]/70 md:text-[11px]">Good {HOLIDAY_BONUS.windowLabel}</p>
+                    </div>
+                    <div className="flex w-[24%] flex-col items-center justify-center border-l-2 border-dashed border-[#113D33]/25 px-1 text-center">
+                      <span className="font-mono text-[9px] tracking-widest text-[#113D33]/55">CODE</span>
+                      <span className="font-mono text-xs font-semibold tracking-widest">&bull;&bull;&bull;&bull;</span>
+                      <span className="font-mono text-xs font-semibold tracking-widest">&bull;&bull;&bull;&bull;</span>
+                    </div>
                   </div>
-                  <div className="flex w-[26%] flex-col items-center justify-center border-l-2 border-dashed border-[#113D33]/25 px-2 text-center">
-                    <span className="font-mono text-[10px] tracking-widest text-[#113D33]/55">CODE</span>
-                    <span className="font-mono text-xs font-semibold tracking-widest md:text-sm">&bull;&bull;&bull;&bull;</span>
-                    <span className="font-mono text-xs font-semibold tracking-widest md:text-sm">&bull;&bull;&bull;&bull;</span>
-                  </div>
-                </div>
-              </motion.div>
+                </motion.div>
               </div>
             </div>
           </div>
