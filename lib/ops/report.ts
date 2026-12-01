@@ -75,6 +75,8 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
     }[],
     landings: [] as { source: string; medium: string; campaign: string; n: number }[],
     landingPages: [] as { page: string; n: number }[],
+    /** Which page each source's visits landed on (top 400): how to see what ChatGPT or an ad sends people to. */
+    landingBySource: [] as { source: string; page: string; n: number }[],
     pages: [] as { page: string; location: string; views: number; visitors: number }[],
     clicks: [] as { page: string; location: string; type: string; target: string; label: string; n: number }[],
     clickTypes: [] as { type: string; n: number }[],
@@ -146,6 +148,7 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
   const shown = new Map<string, number>();
   const landings = new Map<string, number>();
   const landingPages = new Map<string, number>();
+  const landingBySource = new Map<string, number>();
   const completed = new Map<string, number>();
   // Booked value: the price the flow showed at its done step (cents, first-party, lib/ops/record.ts)
   const doneValue = new Map<string, number>(); // flow|location → dollars
@@ -189,6 +192,7 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
       if (!inLoc(l)) continue;
       add(landings, `${source}|${medium}|${campaign}`, n);
       add(landingPages, page, n);
+      add(landingBySource, `${source}|${page}`, n);
     }
     for (const [k, n] of Object.entries(d.completed)) {
       const [, l] = k.split("|");
@@ -315,6 +319,10 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
       return { source, medium, campaign: campaign === "-" ? "" : campaign, n };
     })),
     landingPages: sorted([...landingPages].map(([page, n]) => ({ page, n }))),
+    landingBySource: sorted([...landingBySource].map(([k, n]) => {
+      const i = k.indexOf("|");
+      return { source: k.slice(0, i), page: k.slice(i + 1), n };
+    })).slice(0, 400),
     pages: pageList
       .map((k, j) => {
         const [location, page] = k.split("|");

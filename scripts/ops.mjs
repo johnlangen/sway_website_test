@@ -9,6 +9,7 @@
 //   node scripts/ops.mjs --stopped [--loc denver-rino] [--days 30]   # WHO started a membership checkout and stopped (prints contact details)
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
+//   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
 //   node scripts/ops.mjs --json                # the whole report as JSON
 //   node scripts/ops.mjs --link                # the dashboard login link (prints the key: keep private)
 //
@@ -71,6 +72,17 @@ if (!res.ok) {
 const r = await res.json();
 if (args.includes("--json")) {
   console.log(JSON.stringify(r, null, 2));
+  process.exit(0);
+}
+
+if (arg("source") && arg("source") !== true) {
+  // Where one source's visits landed, and what they completed. e.g. --source chatgpt --days 28
+  const want = String(arg("source")).toLowerCase();
+  const rows = (r.landingBySource ?? []).filter((x) => x.source.toLowerCase().includes(want));
+  console.log(`${r.range.from} → ${r.range.to} · visits from "${want}": ${rows.reduce((a, x) => a + x.n, 0)}`);
+  for (const x of rows.slice(0, 40)) console.log(String(x.n).padStart(5), x.page);
+  console.log("\ncompleted:");
+  for (const x of (r.bySource ?? []).filter((x) => x.source.toLowerCase().includes(want))) console.log(String(x.n).padStart(5), x.flow, x.value ? `$${x.value}` : "");
   process.exit(0);
 }
 
