@@ -6,8 +6,7 @@ import Link from "next/link";
 import { SwayCurve } from "./SwayCurve";
 import { trackGiftCardIntent } from "../lib/track";
 import type { ClubGiftCardsConfig } from "./clubGiftCardsConfig";
-import HolidayBonusNotice from "@/app/components/gift/HolidayBonusNotice";
-import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
+import GiftCardsTop, { type GiftTile } from "@/app/components/gift/GiftCardsTop";
 import GiftFaq from "@/app/components/gift/GiftFaq";
 import { giftFaqs } from "@/lib/giftCards/faq";
 
@@ -48,78 +47,25 @@ export default function ClubGiftCardsPage({ club, checkoutUrl, holidayOn = false
     ],
   };
 
-  // A club that sells massage and facials leads with them (the sauna and plunge fold into the Lounge tile)
-  const serviceReasons = [
-    {
-      title: "Massage",
-      description: "With a licensed massage therapist",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Facials",
-      description: "With a licensed esthetician",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Remedy Lounge",
-      description: "Sauna, cold plunge and recovery",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 6.51 6.51 0 003 11.5a6.5 6.5 0 0013 0c0-1.33-.472-2.55-1.228-3.586z" />
-        </svg>
-      ),
-    },
-  ];
-
-  const loungeReasons = [
-    {
-      title: "Remedy Lounge",
-      description: "Sauna + cold plunge recovery sessions",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
-        </svg>
-      ),
-    },
-    {
-      title: club.saunaLabel,
-      description: club.saunaDescription,
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 6.51 6.51 0 003 11.5a6.5 6.5 0 0013 0c0-1.33-.472-2.55-1.228-3.586z" />
-        </svg>
-      ),
-    },
-    {
-      title: club.plungeLabel,
-      description: club.plungeDescription,
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v9m0 0l-3-3m3 3l3-3m-9 9h12a2.25 2.25 0 002.25-2.25v-.75M3.75 18v-.75A2.25 2.25 0 016 15h.75" />
-        </svg>
-      ),
-    },
-  ];
-
-  const neverExpires = {
-      title: "Never Expires",
-      description: "No dormancy fees, no rush",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    };
-
-  const reasons = [...(club.services ? serviceReasons : loungeReasons), neverExpires];
+  // What the card buys at this club, in photos of this club (a club that sells massage and facials leads with them)
+  const home = `/locations/${club.slug}/`;
+  const lounge: Record<ClubGiftCardsConfig["key"], GiftTile[]> = {
+    rino: [
+      { title: "Saunas", line: "Private infrared cabins and a traditional sauna", img: "/assets/rino2.jpeg", alt: "The wood-lined sauna at Sway RiNo", href: home, w: 1093, h: 1438 },
+      { title: "Cold plunge", line: "Contrast therapy that resets everything", img: "/assets/rino1.jpeg", alt: "The cold plunge pool at Sway RiNo", href: home, w: 959, h: 1640 },
+    ],
+    "central-park": [
+      { title: "Saunas", line: "Infrared and traditional, your choice", img: "/assets/centralpark2.jpg", alt: "The barrel sauna beside the plunges at Sway Central Park", href: home, w: 1086, h: 1448 },
+      { title: "Cold plunge and warm soak", line: "Contrast therapy that resets everything", img: "/assets/centralpark1.jpg", alt: "The cold plunges at Sway Central Park", href: home, w: 1086, h: 1448 },
+    ],
+  };
+  const tiles: GiftTile[] = club.services
+    ? [
+        { title: "Massage", line: "With a licensed massage therapist", img: "/assets/founding-massage-stone.jpg", alt: "A massage therapist working on a guest's back by lamplight", href: `${home}book/?category=massage`, w: 1066, h: 1600 },
+        { title: "Facials", line: "With a licensed esthetician", img: "/assets/facial.jpg", alt: "An esthetician brushing a mask onto a guest's face", href: `${home}book/?category=facial`, w: 1920, h: 1477 },
+        ...lounge[club.key],
+      ]
+    : lounge[club.key];
 
   return (
     <div className="min-h-screen font-vance bg-[#F7F4E9] text-[#113D33]">
@@ -128,137 +74,28 @@ export default function ClubGiftCardsPage({ club, checkoutUrl, holidayOn = false
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
 
-      {/* HERO */}
-      <section className="sway-page-hero px-6 pt-28 md:pt-36 pb-8 text-center max-w-5xl mx-auto">
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="text-sm md:text-base uppercase tracking-[0.2em] text-[#4A776D] mb-4"
-        >
-          {club.name} &middot; {club.cityState}{" "}
-          &middot;{" "}
-          <Link href="/gift-cards?choose=1" className="underline underline-offset-4 hover:text-[#113D33] transition normal-case tracking-normal">
-            Change location
-          </Link>
-        </motion.p>
-
-        <SwayCurve
-          width={150}
-          strokeWidth={2.2}
-          animate
-          className="text-[#4A776D] mx-auto block mb-6"
-        />
-
-        <motion.h1
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="text-4xl md:text-6xl font-semibold tracking-tight mb-4 leading-tight"
-        >
-          Give the Gift of Recovery
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="text-base md:text-lg text-[#113D33]/70 max-w-xl mx-auto"
-        >
-          {club.heroBlurb}
-        </motion.p>
-
-        <p className="sr-only">
-          {club.name} gift cards: available in any dollar amount with instant
-          digital delivery via email. Redeemable for {club.services ? "massages, facials, " : ""}Remedy Lounge recovery
-          sessions and memberships at {club.name}. Gift cards never expire and
-          have no dormancy fees. Valid at any Sway or Spavia branded spa in the
-          United States. Purchase online at swaywellnessspa.com.
-        </p>
-      </section>
-
-      {/* CTA (right under the reviews, on screen without scrolling on a phone) + GIFT CARD IMAGE */}
-      <section className="px-4 sm:px-6 pt-2 pb-16">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="max-w-lg mx-auto"
-        >
-          {!external && <HolidayBonusNotice where={`${club.key}-gift-cards`} slug={club.slug} spaName={club.name} className="mb-8" />}
-          {!external && (
-            <div className="mb-8 overflow-hidden rounded-2xl empty:hidden">
-              <HolidayGiftStrip where={`${club.key}-gift-cards`} only="late" />
-            </div>
-          )}
-          <div className="mb-8 text-center">
-            <a
-              href={buyHref}
-              target={external ? "_blank" : undefined}
-              rel={external ? "noopener noreferrer" : undefined}
-              onClick={() => trackGiftCardIntent(`${club.key}_gc_hero`)}
-              className="group relative inline-block w-full max-w-sm px-8 py-4 bg-[#113D33] text-white font-bold rounded-full text-lg hover:bg-[#0c2a23] transition shadow-lg"
-            >
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 sway-cta-flourish pointer-events-none">
-                <SwayCurve width={40} strokeWidth={1.4} className="text-[#113D33]" />
-              </span>
-              Purchase a Gift Card {external && <span className="sr-only">(opens in new tab)</span>}
-            </a>
-            <p className="text-sm text-[#113D33]/75 mt-3">
-              {external ? "Delivered instantly via email" : "Any amount · emailed now or on a date you pick"}
-            </p>
-          </div>
-          <div className="relative rounded-3xl overflow-hidden shadow-xl shadow-[#113D33]/15">
-            <Image
-              src="/assets/giftcard.jpg"
-              alt={`${club.name} Gift Card`}
-              width={600}
-              height={360}
-              className="w-full object-cover"
-            />
-          </div>
-        </motion.div>
-      </section>
-
-      {/* WHAT THEY CAN USE IT FOR */}
-      <section className="px-4 sm:px-6 pb-16">
-        <div className="max-w-4xl mx-auto">
-          <motion.h2
-            initial={{ opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4 }}
-            className="text-center text-2xl md:text-3xl font-bold mb-4"
-          >
-            Redeemable For
-          </motion.h2>
-          <SwayCurve
-            width={140}
-            strokeWidth={2.4}
-            animate
-            className="text-[#4A776D] mx-auto block mb-10"
-          />
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {reasons.map((r, i) => (
-              <motion.div
-                key={r.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.35, delay: i * 0.08 }}
-                className="rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-5 text-center"
-              >
-                <div className="flex justify-center mb-3 text-[#4A776D]">
-                  {r.icon}
-                </div>
-                <h3 className="font-semibold text-sm mb-1">{r.title}</h3>
-                <p className="text-xs text-[#113D33]/75">{r.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* The offer, real card designs, the facts and what the card buys (shared with the Larimer page) */}
+      <GiftCardsTop
+        where={club.key}
+        slug={club.slug}
+        spaName={club.name}
+        cityState={club.cityState}
+        title="Give the Gift of Recovery"
+        blurb={club.heroBlurb}
+        srOnly={
+          <>
+            {club.name} gift cards: available in any dollar amount with instant
+            digital delivery via email. Redeemable for {club.services ? "massages, facials, " : ""}Remedy Lounge recovery
+            sessions and memberships at {club.name}. Gift cards never expire and
+            have no dormancy fees. Valid at any Sway or Spavia branded spa in the
+            United States. Purchase online at swaywellnessspa.com.
+          </>
+        }
+        buyHref={buyHref}
+        external={external}
+        holidayOn={holidayOn}
+        tiles={tiles}
+      />
 
       {/* QUESTIONS (lib/giftCards/faq.ts): the checkout's own rules, in plain words */}
       {!external && <GiftFaq where={club.key} className="pb-16" items={giftFaqs({ slug: club.slug, spaName: club.name, holidayOn })} />}

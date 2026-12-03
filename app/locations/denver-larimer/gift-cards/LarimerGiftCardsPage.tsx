@@ -6,8 +6,7 @@ import Link from "next/link";
 import GoogleReviews, { ReviewBadge, ClassPassBadge } from "../../../components/GoogleReviews";
 import { SwayCurve } from "../../../components/SwayCurve";
 import { trackGiftCardIntent } from "../../../lib/track";
-import HolidayBonusNotice from "@/app/components/gift/HolidayBonusNotice";
-import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
+import GiftCardsTop, { type GiftTile } from "@/app/components/gift/GiftCardsTop";
 import GiftFaq from "@/app/components/gift/GiftFaq";
 import { giftFaqs } from "@/lib/giftCards/faq";
 
@@ -43,43 +42,13 @@ export default function LarimerGiftCardsPage({ checkoutUrl, holidayOn = false }:
     ],
   };
 
-  const reasons = [
-    {
-      title: "Massages & Facials",
-      description: "50–90 min sessions with licensed massage therapists",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Remedy Room",
-      description: "Sauna, cold plunge & recovery circuit",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 6.51 6.51 0 003 11.5a6.5 6.5 0 0013 0c0-1.33-.472-2.55-1.228-3.586z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Aescape Robot",
-      description: "AI-powered precision massage",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456z" />
-        </svg>
-      ),
-    },
-    {
-      title: "Never Expires",
-      description: "No dormancy fees, no rush",
-      icon: (
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    },
+  // What the card buys at Larimer, in photos
+  const tiles: GiftTile[] = [
+    { title: "Massage", line: "50, 70 or 90 minutes", img: "/assets/founding-massage-stone.jpg", alt: "A massage therapist working on a guest's back by lamplight", href: "/locations/denver-larimer/massage", w: 1066, h: 1600 },
+    { title: "Facials", line: "With a licensed esthetician", img: "/assets/facial.jpg", alt: "An esthetician brushing a mask onto a guest's face", href: "/locations/denver-larimer/facials", w: 1920, h: 1477 },
+    { title: "Aescape robot massage", line: "15, 30, 45 or 60 minutes", img: "/assets/aescape-treatment.jpg", alt: "The Aescape robot massage table at Sway Larimer", href: "/aescape", w: 638, h: 704 },
+    { title: "Sauna", line: "In the Remedy Room", img: "/assets/sauna.jpg", alt: "The inside of a wood-lined sauna", href: "/locations/denver-larimer/sauna", w: 1080, h: 1080 },
+    { title: "Cold plunge", line: "The reset after the heat", img: "/assets/cold_plunge.jpg", alt: "Cold plunge water with ice", href: "/locations/denver-larimer/cold-plunge", w: 1920, h: 1920 },
   ];
 
   return (
@@ -90,154 +59,40 @@ export default function LarimerGiftCardsPage({ checkoutUrl, holidayOn = false }:
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
 
-      {/* HERO */}
-      <section className="sway-page-hero px-6 pt-28 md:pt-36 pb-8 text-center max-w-5xl mx-auto">
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="text-sm md:text-base uppercase tracking-[0.2em] text-[#4A776D] mb-4"
-        >
-          Sway Larimer &middot; Denver, CO{" "}
-          &middot;{" "}
-          <Link href="/gift-cards?choose=1" className="underline underline-offset-4 hover:text-[#113D33] transition normal-case tracking-normal">
-            Change location
-          </Link>
-        </motion.p>
-
-        <SwayCurve
-          width={150}
-          strokeWidth={2.2}
-          animate
-          className="text-[#4A776D] mx-auto block mb-6"
-        />
-
-        <motion.h1
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="text-4xl md:text-6xl font-semibold tracking-tight mb-4 leading-tight"
-        >
-          Give the Gift of Wellness
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="text-base md:text-lg text-[#113D33]/70 max-w-xl mx-auto"
-        >
-          Treat someone special to the Sway experience. Redeemable for massages,
-          facials, and Remedy Room recovery right in Larimer Square.
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, delay: 0.3 }}
-          className="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4"
-        >
-          <ReviewBadge />
-          <span className="hidden sm:block opacity-30">|</span>
-          <ClassPassBadge />
-        </motion.div>
-
-        <p className="sr-only">
-          Sway Wellness Spa Larimer gift cards: available in any dollar amount
-          with instant digital delivery via email. Redeemable for all services
-          including 13 massage types, 11 facial treatments across 3 tiers, Remedy Room recovery
-          circuit (sauna, cold plunge, compression therapy, LED light
-          therapy), Aescape AI-powered robot massage, boost add-ons, and retail
-          products. Gift cards never expire and have no dormancy fees. Valid at
-          any Sway or Spavia branded spa in the United States. Physical gift
-          cards available in-spa at 1428 Larimer St. on Larimer Square in
-          Denver, CO 80202. Voted #4 Best Day Spa in America by USA Today
-          10Best. Call (303) 476-6150 for questions.
-        </p>
-      </section>
-
-      {/* CTA (right under the reviews, on screen without scrolling on a phone) + GIFT CARD IMAGE */}
-      <section className="px-4 sm:px-6 pt-2 pb-16">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="max-w-lg mx-auto"
-        >
-          {!external && <HolidayBonusNotice where="larimer-gift-cards" slug="denver-larimer" spaName="Sway Larimer" className="mb-8" />}
-          {!external && (
-            <div className="mb-8 overflow-hidden rounded-2xl empty:hidden">
-              <HolidayGiftStrip where="larimer-gift-cards" only="late" />
-            </div>
-          )}
-          <div className="mb-8 text-center">
-            <a
-              href={buyHref}
-              target={external ? "_blank" : undefined}
-              rel={external ? "noopener noreferrer" : undefined}
-              onClick={() => trackGiftCardIntent("larimer_gc_hero")}
-              className="group relative inline-block w-full max-w-sm px-8 py-4 bg-[#113D33] text-white font-bold rounded-full text-lg hover:bg-[#0c2a23] transition shadow-lg"
-            >
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 sway-cta-flourish pointer-events-none">
-                <SwayCurve width={40} strokeWidth={1.4} className="text-[#113D33]" />
-              </span>
-              Purchase a Gift Card {external && <span className="sr-only">(opens in new tab)</span>}
-            </a>
-            <p className="text-sm text-[#113D33]/75 mt-3">
-              {external ? "Delivered instantly via email" : "Any amount · emailed now or on a date you pick"}
-            </p>
-          </div>
-          <div className="relative rounded-3xl overflow-hidden shadow-xl shadow-[#113D33]/15">
-            <Image
-              src="/assets/giftcard.jpg"
-              alt="Sway Wellness Spa Gift Card"
-              width={600}
-              height={360}
-              className="w-full object-cover"
-            />
-          </div>
-        </motion.div>
-      </section>
-
-      {/* WHAT THEY CAN USE IT FOR */}
-      <section className="px-4 sm:px-6 pb-16">
-        <div className="max-w-4xl mx-auto">
-          <motion.h2
-            initial={{ opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4 }}
-            className="text-center text-2xl md:text-3xl font-bold mb-4"
-          >
-            Redeemable For
-          </motion.h2>
-          <SwayCurve
-            width={140}
-            strokeWidth={2.4}
-            animate
-            className="text-[#4A776D] mx-auto block mb-10"
-          />
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {reasons.map((r, i) => (
-              <motion.div
-                key={r.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.35, delay: i * 0.08 }}
-                className="rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-5 text-center"
-              >
-                <div className="flex justify-center mb-3 text-[#4A776D]">
-                  {r.icon}
-                </div>
-                <h3 className="font-semibold text-sm mb-1">{r.title}</h3>
-                <p className="text-xs text-[#113D33]/75">{r.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* The offer, real card designs, the facts and what the card buys (shared with the club pages) */}
+      <GiftCardsTop
+        where="larimer"
+        slug="denver-larimer"
+        spaName="Sway Larimer"
+        cityState="Denver, CO"
+        title="Give the Gift of Wellness"
+        blurb="Massage, facials, robot massage, sauna and cold plunge on Larimer Square. They choose what to book."
+        badges={
+          <>
+            <ReviewBadge />
+            <span className="hidden opacity-30 sm:block">|</span>
+            <ClassPassBadge />
+          </>
+        }
+        srOnly={
+          <>
+            Sway Wellness Spa Larimer gift cards: available in any dollar amount
+            with instant digital delivery via email. Redeemable for all services
+            including 13 massage types, 11 facial treatments across 3 tiers, Remedy Room recovery
+            circuit (sauna, cold plunge, compression therapy, LED light
+            therapy), Aescape AI-powered robot massage, boost add-ons, and retail
+            products. Gift cards never expire and have no dormancy fees. Valid at
+            any Sway or Spavia branded spa in the United States. Physical gift
+            cards available in-spa at 1428 Larimer St. on Larimer Square in
+            Denver, CO 80202. Voted #4 Best Day Spa in America by USA Today
+            10Best. Call (303) 476-6150 for questions.
+          </>
+        }
+        buyHref={buyHref}
+        external={external}
+        holidayOn={holidayOn}
+        tiles={tiles}
+      />
 
       {/* QUESTIONS (lib/giftCards/faq.ts): the checkout's own rules, in plain words */}
       {!external && <GiftFaq where="larimer" className="pb-16" items={giftFaqs({ slug: "denver-larimer", spaName: "Sway Larimer", holidayOn })} />}
