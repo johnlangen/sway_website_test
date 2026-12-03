@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
+import HolidayGiftPopup from "@/app/components/gift/HolidayGiftPopup";
 
 export const metadata: Metadata = {
   title: { absolute: "Massage, Facials, Sauna & Cold Plunge in RiNo, Denver | Sway" },
@@ -250,6 +251,7 @@ export default function DenverRinoLayout({
           <HideFloatingWidgets attentiveOnly /> so RiNo's own Bowtie chat
           (token sway_rino) shows while Attentive stays hidden. */}
       <HideFloatingWidgets />
+      <HolidayGiftPopup slug="denver-rino" spaName="Sway RiNo" image="/assets/rino-card.jpg" imageAlt="The cold plunge pool at Sway RiNo" />
       {children}
     </>
   );

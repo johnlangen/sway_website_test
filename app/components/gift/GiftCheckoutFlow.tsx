@@ -402,7 +402,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
 
         {step !== "done" && (
           <ol aria-label="Checkout progress" className="mt-6 flex gap-6 text-sm sm:gap-10 print:hidden">
-            {["Your gift", "Personalize", "Checkout"].map((name, i) => (
+            {["Your gift", "Recipient", "Checkout"].map((name, i) => (
               <li
                 key={name}
                 aria-current={progress === i ? "step" : undefined}
@@ -578,7 +578,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <GiftDesignPicker designs={product.designs} selected={details.designId} onChange={(designId) => setDetails((d) => ({ ...d, designId }))} />
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-gift" className={button}>
-                    Personalize your gift →
+                    Next: who it’s for →
                   </button>
                 </GiftStickyActions>
               </form>

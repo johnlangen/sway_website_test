@@ -7,6 +7,7 @@ import EditorialHero from "./components/EditorialHero";
 import BradyProtocolBanner from "@/app/components/BradyProtocolBanner";
 import LocationPopupGate from "@/app/components/LocationPopupGate";
 import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
+import HolidayGiftPopup from "@/app/components/gift/HolidayGiftPopup";
 
 const experiences = [
   {
@@ -81,6 +82,8 @@ export default function HomeContent() {
   return (
     <div className="sway-home">
       <LocationPopupGate />
+      {/* Holiday gift card pop-up, by date through Dec 25: three locations, each straight to its checkout */}
+      <HolidayGiftPopup image="/assets/homepage-massage.jpg" imageAlt="The treatment hallway at Sway Larimer" />
       <EditorialHero
         eyebrow="Sway · A modern wellness club"
         title="A little pause. A whole new feeling."

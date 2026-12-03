@@ -62,7 +62,11 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // bonus-continue = left the first screen with / without it, bonus-who = recipient / self.
     // bonus-notice = saw the offer on a gift card page before the checkout (variant = which page)
     // strip-shown = saw the dated holiday band (variant = <page>-<bonus|late>)
-    "bonus-shown", "bonus-nudge", "bonus-continue", "bonus-who", "bonus-notice", "strip-shown"],
+    "bonus-shown", "bonus-nudge", "bonus-continue", "bonus-who", "bonus-notice", "strip-shown",
+    // The holiday gift pop-up on location pages (app/components/gift/HolidayGiftPopup.tsx, 12/3/2026):
+    // popup-shown (variant <location>-auto = opened by itself, <location>-tab = the edge tab),
+    // popup-click = went to the checkout from it, popup-closed. Variant = location.
+    "popup-shown", "popup-click", "popup-closed"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first
