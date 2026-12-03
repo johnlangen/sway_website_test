@@ -83,7 +83,7 @@ export default function HomeContent() {
     <div className="sway-home">
       <LocationPopupGate />
       {/* Holiday gift card pop-up, by date through Dec 25: three locations, each straight to its checkout */}
-      <HolidayGiftPopup image="/assets/homepage-massage.jpg" imageAlt="The treatment hallway at Sway Larimer" />
+      <HolidayGiftPopup />
       <EditorialHero
         eyebrow="Sway · A modern wellness club"
         title="A little pause. A whole new feeling."

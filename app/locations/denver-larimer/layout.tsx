@@ -576,7 +576,7 @@ export default async function DenverLarimerLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(howToJsonLd) }}
       />
-      <HolidayGiftPopup slug="denver-larimer" spaName="Sway Larimer" image="/assets/homepage-massage.jpg" imageAlt="The treatment hallway at Sway Larimer" />
+      <HolidayGiftPopup slug="denver-larimer" spaName="Sway Larimer" />
       {children}
     </>
   );

@@ -251,7 +251,7 @@ export default function DenverRinoLayout({
           <HideFloatingWidgets attentiveOnly /> so RiNo's own Bowtie chat
           (token sway_rino) shows while Attentive stays hidden. */}
       <HideFloatingWidgets />
-      <HolidayGiftPopup slug="denver-rino" spaName="Sway RiNo" image="/assets/rino-card.jpg" imageAlt="The cold plunge pool at Sway RiNo" />
+      <HolidayGiftPopup slug="denver-rino" spaName="Sway RiNo" />
       {children}
     </>
   );

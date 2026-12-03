@@ -221,7 +221,7 @@ export default function DenverCentralParkLayout({
           <HideFloatingWidgets attentiveOnly /> so Central Park's own Bowtie
           chat (token sway_central_park) shows while Attentive stays hidden. */}
       <HideFloatingWidgets />
-      <HolidayGiftPopup slug="denver-central-park" spaName="Sway Central Park" image="/assets/centralpark-card.jpg" imageAlt="The cold plunges at Sway Central Park" />
+      <HolidayGiftPopup slug="denver-central-park" spaName="Sway Central Park" />
       {children}
     </>
   );

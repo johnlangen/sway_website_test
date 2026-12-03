@@ -36,6 +36,11 @@ const OPEN_AFTER_MS = 4000;
 const SNOOZE_MS = 2 * 24 * 60 * 60 * 1000;
 const OFF_PATHS = /\/(book|book-[a-z-]+|checkout|join|membership|founding-membership|dashboard)(\/|$)/;
 const key = (slug: string) => `sway_gift_popup:${slug}`;
+// The look is the Spavia pop-up's (John 12/3: "i like spavias a lot more"): near-black and gold, so it
+// stands apart from the green page behind it, with the holiday gifts photo and not a photo the page
+// already shows. Type sizes are set inline because the site's page styles resize any h2 and p.
+const PHOTO = "/assets/popupHoliday.jpg";
+const INK = "#1d1813";
 const SPAS = [
   { slug: "denver-larimer", short: "Larimer" },
   { slug: "denver-rino", short: "RiNo" },
@@ -45,16 +50,11 @@ const SPAS = [
 export default function HolidayGiftPopup({
   slug,
   spaName,
-  image,
-  imageAlt,
 }: {
   /** Leave out on the homepage: the pop-up then offers all three locations */
   slug?: "denver-larimer" | "denver-rino" | "denver-central-park";
   /** "Sway Larimer". Leave out on the homepage. */
   spaName?: string;
-  /** A real photo of this location */
-  image: string;
-  imageAlt: string;
 }) {
   const where = slug ?? "home";
   const pathname = usePathname() ?? "";
@@ -146,7 +146,7 @@ export default function HolidayGiftPopup({
 
   if (!live || !allowed) return null;
 
-  const buy = "flex min-h-12 items-center justify-center rounded-full bg-[#E2C58F] px-5 text-sm font-semibold text-[#113D33] transition-colors hover:bg-[#ecd5a8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E2C58F]";
+  const buy = "flex min-h-12 items-center justify-center bg-[#d6b26e] px-5 text-sm font-semibold !text-[#1d1813] no-underline transition-colors hover:bg-[#e6c98d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6c98d]";
   const one = slug ?? picked;
 
   return (
@@ -157,7 +157,7 @@ export default function HolidayGiftPopup({
           type="button"
           onClick={() => show("tab")}
           data-track="gift-popup-tab"
-          className="fixed right-0 top-1/2 z-40 -translate-y-1/2 rounded-l-xl bg-[#E2C58F] px-2 py-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#113D33] shadow-lg [writing-mode:vertical-rl] hover:bg-[#ecd5a8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#113D33]"
+          className="fixed right-0 top-1/2 z-40 -translate-y-1/2 bg-[#d6b26e] px-2 py-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1d1813] shadow-lg [writing-mode:vertical-rl] hover:bg-[#e6c98d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1813]"
         >
           Holiday gift offer
         </button>
@@ -170,21 +170,22 @@ export default function HolidayGiftPopup({
             aria-modal="true"
             aria-labelledby="gift-popup-title"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[680px] overflow-hidden rounded-3xl bg-[#113D33] text-[#F7F4E9] shadow-2xl sm:flex"
+            className="relative w-full max-w-[680px] overflow-hidden text-[#f5efe6] shadow-2xl sm:flex"
+            style={{ backgroundColor: INK }}
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_12%,rgba(226,197,143,0.3),transparent_45%),radial-gradient(circle_at_8%_100%,rgba(226,197,143,0.16),transparent_50%)]"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(214,178,110,0.28),transparent_45%),radial-gradient(circle_at_10%_100%,rgba(179,138,95,0.22),transparent_50%)]"
             />
-            <div className="relative h-40 shrink-0 sm:h-auto sm:w-[38%]">
-              <Image src={image} alt={imageAlt} fill sizes="(min-width: 640px) 260px, 100vw" className="object-cover" />
+            <div className="relative h-44 shrink-0 sm:h-auto sm:min-h-[400px] sm:w-[40%]">
+              <Image src={PHOTO} alt="Hands stacking gifts wrapped in brown paper with pine sprigs" fill sizes="(min-width: 640px) 272px, 100vw" className="object-cover object-[50%_30%]" />
             </div>
             <div className="relative flex-1 px-6 pb-6 pt-5 sm:px-8 sm:py-8">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E2C58F]">Holiday offer · through Dec 25</p>
-              <h2 id="gift-popup-title" className="mt-3 text-2xl font-semibold leading-tight sm:text-[1.75rem]">
+              <p className="font-semibold uppercase tracking-[0.22em]" style={{ color: "#e2c58f", fontSize: 11, lineHeight: 1.4, margin: 0 }}>Holiday offer · through Dec 25</p>
+              <h2 id="gift-popup-title" style={{ fontSize: "clamp(22px, 2.4vw, 28px)", lineHeight: 1.2, letterSpacing: "-0.01em", margin: "12px 0 0", color: "#f5efe6" }}>
                 Purchase a ${HOLIDAY_BONUS.minValue}+ gift card, receive a free 30&#8209;minute express facial or massage
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#F7F4E9]/85">
+              <p style={{ fontSize: 14, lineHeight: 1.55, margin: "12px 0 0", color: "#e9dfd0" }}>
                 Emailed right after purchase, or scheduled for the day you choose. The free treatment is at {spaName ?? "the location you purchase from"}, to enjoy {HOLIDAY_BONUS.windowLabel}.
               </p>
               {one ? (
@@ -198,7 +199,7 @@ export default function HolidayGiftPopup({
                 </a>
               ) : (
                 <>
-                  <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E2C58F]">Purchase at</p>
+                  <p className="font-semibold uppercase tracking-[0.22em]" style={{ color: "#e2c58f", fontSize: 11, lineHeight: 1.4, margin: "20px 0 0" }}>Purchase at</p>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {SPAS.map((spa) => (
                       <a
@@ -214,7 +215,8 @@ export default function HolidayGiftPopup({
                   </div>
                 </>
               )}
-              <button type="button" onClick={close} data-track="gift-popup-no" className="mt-3 min-h-11 w-full text-sm text-[#F7F4E9]/85 underline underline-offset-4">
+              <button type="button" onClick={close} data-track="gift-popup-no" className="mt-3 min-h-11 w-full border-0 bg-transparent text-sm underline underline-offset-4"
+                style={{ color: "#e9dfd0" }}>
                 No thanks
               </button>
             </div>
@@ -223,7 +225,7 @@ export default function HolidayGiftPopup({
               type="button"
               onClick={close}
               aria-label="Close"
-              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-xl text-white hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full border-0 bg-black/45 text-2xl leading-none text-white hover:bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
               <span aria-hidden="true">×</span>
             </button>
