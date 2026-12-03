@@ -66,7 +66,8 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // The holiday gift pop-up on location pages (app/components/gift/HolidayGiftPopup.tsx, 12/3/2026):
     // popup-shown (variant <location>-auto = opened by itself, <location>-tab = the edge tab),
     // popup-click = went to the checkout from it, popup-closed. Variant = location.
-    "popup-shown", "popup-click", "popup-closed"],
+    // popup-released = a guest who had closed it got Larimer's sign-up pop-up back (once per visit).
+    "popup-shown", "popup-click", "popup-closed", "popup-released"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first

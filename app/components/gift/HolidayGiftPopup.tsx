@@ -17,23 +17,28 @@ import { trackStep } from "@/lib/ops/client";
  *
  * - On BY DATE with the holiday bonus (lib/holidayBonus.ts, through Dec 25, Denver time), read in
  *   the browser, so it is gone by itself on Dec 26 even on a cached page.
- * - Opens by itself once per visit, and not again for two days after a guest closes it.
+ * - Opens by itself once per visit. Once a guest closes it ("No thanks", the X, Escape or a click
+ *   outside), it never opens by itself again for them, on any of these pages; the edge tab stays.
  * - Never on booking, checkout, membership or founding pages (OFF_PATHS): those pages sell something
  *   else and a second ask costs the first.
  * - While it runs, Larimer's Attentive sign-up pop-up is held on these pages (two pop-ups fight; in
- *   December a gift card is worth more than a sign-up, John's call on the Spavia site 12/3). It
- *   comes back by itself on Dec 26. Chat is left alone.
+ *   December a gift card is worth more than a sign-up, John's call on the Spavia site 12/3), EXCEPT
+ *   for a guest who has said no to the gift card: from the next page they open, Attentive shows as
+ *   normal (John 12/3, same change as the Spavia site: a no to the gift goes back into the sign-up
+ *   flow). Not on the same page, so one pop-up never follows the other. Everyone else gets Attentive
+ *   back by itself on Dec 26. Chat is left alone.
  * - On the homepage (no `slug`): Sway has three locations selling gift cards, so the pop-up carries
  *   three buttons, each straight to that location's checkout (John 12/3: "your call"). A guest who
  *   has already picked one of the three sees just that one.
  * - Preview before or after the dates: ?giftpopup=1.
  *
  * Tracked (flow gift): popup-shown (variant <location>-auto | <location>-tab), popup-click,
- * popup-closed. On the homepage the location reads `home`, and popup-click reads home-<location>. The checkout link carries ?from=popup.
+ * popup-closed, popup-released (a guest who said no got the sign-up pop-up back; once per visit). On the homepage the location reads `home`, and popup-click reads home-<location>. The checkout link carries ?from=popup.
  */
 
 const OPEN_AFTER_MS = 4000;
-const SNOOZE_MS = 2 * 24 * 60 * 60 * 1000;
+// One note for all of these pages: this guest closed the gift pop-up
+const DECLINED = "sway_gift_popup_declined";
 const OFF_PATHS = /\/(book|book-[a-z-]+|checkout|join|membership|founding-membership|dashboard)(\/|$)/;
 const key = (slug: string) => `sway_gift_popup:${slug}`;
 // The look is the Spavia pop-up's (John 12/3: "i like spavias a lot more"): near-black and gold, so it
@@ -61,6 +66,8 @@ export default function HolidayGiftPopup({
   const allowed = !OFF_PATHS.test(pathname);
   const [live, setLive] = useState(false);
   const [open, setOpen] = useState(false);
+  // Read once when the page loads: null = not read yet, true = this guest already said no
+  const [declined, setDeclined] = useState<boolean | null>(null);
   // Homepage only: the location the guest already picked, when it is one of the three
   const [picked, setPicked] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +87,7 @@ export default function HolidayGiftPopup({
     setOpen(false);
     trackStep("gift", "popup-closed", where);
     try {
-      localStorage.setItem(key(where), String(Date.now()));
+      localStorage.setItem(DECLINED, String(Date.now()));
     } catch {
       /* private mode: it just may open again next visit */
     }
@@ -95,15 +102,36 @@ export default function HolidayGiftPopup({
     if (chosen && !HOLIDAY_BONUS_LOCATIONS.has(chosen)) return;
     setLive(preview || (slug ? holidayBonusOpen(slug, "America/Denver") : holidayBonusOn()));
     setPicked(chosen && HOLIDAY_BONUS_LOCATIONS.has(chosen) ? chosen : null);
-  }, [slug]);
+    let no = false;
+    try {
+      // key(where) = a close from before 12/3 evening, when the note was kept per page
+      no = Boolean(localStorage.getItem(DECLINED) || localStorage.getItem(key(where)));
+    } catch {
+      /* storage off: behave like a first visit */
+    }
+    setDeclined(no);
+  }, [slug, where]);
 
-  // Opens by itself once per visit, unless closed in the last two days
+  // A guest who said no gets the sign-up pop-up back: counted once per visit
   useEffect(() => {
-    if (!live || !allowed) return;
+    // Only where the sign-up pop-up exists: the homepage and Larimer's pages (the club layouts keep it off)
+    if (!live || !allowed || !declined || (where !== "home" && where !== "denver-larimer")) return;
+    try {
+      if (sessionStorage.getItem(`${DECLINED}:counted`)) return;
+      sessionStorage.setItem(`${DECLINED}:counted`, "1");
+    } catch {
+      /* fine */
+    }
+    trackStep("gift", "popup-released", where);
+  }, [live, allowed, declined, where]);
+
+  // Opens by itself once per visit, and never again once the guest has closed it
+  useEffect(() => {
+    if (!live || !allowed || declined !== false) return;
     let snoozed = false;
     let seen = false;
     try {
-      snoozed = Date.now() - Number(localStorage.getItem(key(where)) || 0) < SNOOZE_MS;
+      snoozed = Boolean(localStorage.getItem(DECLINED));
       seen = sessionStorage.getItem(key(where)) === "1";
     } catch {
       /* storage off: behave like a first visit */
@@ -118,7 +146,7 @@ export default function HolidayGiftPopup({
       show("auto");
     }, OPEN_AFTER_MS);
     return () => window.clearTimeout(t);
-  }, [live, allowed, where, show]);
+  }, [live, allowed, declined, where, show]);
 
   // Escape closes; Tab stays inside the dialog (aria-modal)
   useEffect(() => {
@@ -151,7 +179,8 @@ export default function HolidayGiftPopup({
 
   return (
     <>
-      <HideFloatingWidgets attentiveOnly />
+      {/* Attentive stays off unless this guest had already said no when the page loaded */}
+      {!declined && <HideFloatingWidgets attentiveOnly />}
       {!open && (
         <button
           type="button"
