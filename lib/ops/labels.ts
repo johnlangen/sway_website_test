@@ -48,7 +48,9 @@ export const FLOW_STEPS: Record<string, string[]> = {
   maven: ["session", "time", "email", "card", "confirm", "booking", "done"],
   // popup-hidden = homepage view where Larimer's sign-up popup was hidden because the guest has
   // another location selected (variant = that location; lib/locationPopups.ts)
-  lead: ["popup-hidden"],
+  // launch-seen = a section of a coming-soon location page scrolled into view, once per page view
+  // (variant = um|kh + -circuit | -founding | -map | -ticket; app/components/LaunchLocationPage.tsx)
+  lead: ["popup-hidden", "launch-seen"],
   gift: ["loading", "gift", "delivery", "email", "code", "profiles", "profile", "payment", "review", "done",
     "result-purchased", "result-pending", "result-unconfirmed", "result-released",
     // Detail, not funnel stages (11/24/2026): amount / design = what they went on with from the first
