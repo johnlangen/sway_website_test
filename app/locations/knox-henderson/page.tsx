@@ -70,7 +70,7 @@ const cfg: LaunchPageConfig = {
     },
     {
       q: "Does Sway Knox/Henderson have a sauna and cold plunge?",
-      a: "Yes. The Remedy Room at Sway Knox/Henderson will feature a sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots. You can book individual sessions or get unlimited access through a Remedy Room membership.",
+      a: "Yes. The Remedy Room at Sway Knox/Henderson will feature a sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots. You can book individual sessions or join a Remedy Room membership for a set number of visits each month.",
     },
     {
       q: "How much are Sway Knox/Henderson memberships?",
