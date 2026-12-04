@@ -18,27 +18,42 @@ import { trackStep } from "@/lib/ops/client";
  * - On BY DATE with the holiday bonus (lib/holidayBonus.ts, through Dec 25, Denver time), read in
  *   the browser, so it is gone by itself on Dec 26 even on a cached page.
  * - Opens by itself once per visit. Once a guest closes it ("No thanks", the X, Escape or a click
- *   outside), it never opens by itself again for them, on any of these pages; the edge tab stays.
+ *   outside), it waits 3 days before opening by itself again, 1 day from Dec 20 (the last-minute
+ *   week: gift cards are emailed right away). John 12/4/2026 on the Spavia site (their 3aefd77):
+ *   someone who closes it on Dec 4 often isn't shopping yet and may be on Dec 18. The edge tab stays.
  * - Never on booking, checkout, membership or founding pages (OFF_PATHS): those pages sell something
  *   else and a second ask costs the first.
  * - While it runs, Larimer's Attentive sign-up pop-up is held on these pages (two pop-ups fight; in
  *   December a gift card is worth more than a sign-up, John's call on the Spavia site 12/3), EXCEPT
  *   for a guest who has said no to the gift card: from the next page they open, Attentive shows as
  *   normal (John 12/3, same change as the Spavia site: a no to the gift goes back into the sign-up
- *   flow). Not on the same page, so one pop-up never follows the other. Everyone else gets Attentive
- *   back by itself on Dec 26. Chat is left alone.
+ *   flow). Not on the same page, so one pop-up never follows the other. That lasts as long as the
+ *   wait does: when the gift pop-up is due again, the sign-up is held again, so the two take turns.
+ *   Everyone else gets Attentive back by itself on Dec 26. Chat is left alone.
  * - On the homepage (no `slug`): Sway has three locations selling gift cards, so the pop-up carries
  *   three buttons, each straight to that location's checkout (John 12/3: "your call"). A guest who
  *   has already picked one of the three sees just that one.
  * - Preview before or after the dates: ?giftpopup=1.
  *
- * Tracked (flow gift): popup-shown (variant <location>-auto | <location>-tab), popup-click,
+ * Tracked (flow gift): popup-shown (variant <location>-auto | <location>-again = opened by itself
+ * after an earlier close | <location>-tab), popup-click, popup-reclick (a click on a re-shown one),
  * popup-closed, popup-released (a guest who said no got the sign-up pop-up back; once per visit). On the homepage the location reads `home`, and popup-click reads home-<location>. The checkout link carries ?from=popup.
  */
 
 const OPEN_AFTER_MS = 4000;
 // One note for all of these pages: this guest closed the gift pop-up
 const DECLINED = "sway_gift_popup_declined";
+// How long it stays closed after a guest closes it (same numbers as the Spavia site's gift-popup-snooze.ts)
+const SNOOZE_MS = 3 * 86400000;
+const RUSH_SNOOZE_MS = 86400000;
+const RUSH_FROM = Date.parse("2026-12-20T00:00:00-07:00"); // Dec 20, Denver time
+/** Still closed for this guest? `closedAt` is what a close writes (ms since 1970). A value that isn't a time counts as closed. */
+function stillClosed(closedAt: string | null, now: number) {
+  if (closedAt === null) return false;
+  const t = Number(closedAt);
+  if (!(t > 0)) return true;
+  return now - t < (now >= RUSH_FROM ? RUSH_SNOOZE_MS : SNOOZE_MS);
+}
 const OFF_PATHS = /\/(book|book-[a-z-]+|checkout|join|membership|founding-membership|dashboard)(\/|$)/;
 const key = (slug: string) => `sway_gift_popup:${slug}`;
 // The look is the Spavia pop-up's (John 12/3: "i like spavias a lot more"): near-black and gold, so it
@@ -66,8 +81,11 @@ export default function HolidayGiftPopup({
   const allowed = !OFF_PATHS.test(pathname);
   const [live, setLive] = useState(false);
   const [open, setOpen] = useState(false);
-  // Read once when the page loads: null = not read yet, true = this guest already said no
+  // Read once when the page loads: null = not read yet, true = this guest said no and the wait isn't over
   const [declined, setDeclined] = useState<boolean | null>(null);
+  // This guest closed it on an earlier visit (so an automatic open now is a second look)
+  const closedBefore = useRef(false);
+  const openedAs = useRef<"auto" | "again" | "tab">("auto");
   // Homepage only: the location the guest already picked, when it is one of the three
   const [picked, setPicked] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -75,8 +93,9 @@ export default function HolidayGiftPopup({
   const lastFocus = useRef<HTMLElement | null>(null);
 
   const show = useCallback(
-    (how: "auto" | "tab") => {
+    (how: "auto" | "again" | "tab") => {
       lastFocus.current = document.activeElement as HTMLElement | null;
+      openedAs.current = how;
       setOpen(true);
       trackStep("gift", "popup-shown", `${where}-${how}`);
     },
@@ -105,7 +124,9 @@ export default function HolidayGiftPopup({
     let no = false;
     try {
       // key(where) = a close from before 12/3 evening, when the note was kept per page
-      no = Boolean(localStorage.getItem(DECLINED) || localStorage.getItem(key(where)));
+      const closedAt = localStorage.getItem(DECLINED) ?? localStorage.getItem(key(where));
+      closedBefore.current = closedAt !== null;
+      no = stillClosed(closedAt, Date.now());
     } catch {
       /* storage off: behave like a first visit */
     }
@@ -125,25 +146,23 @@ export default function HolidayGiftPopup({
     trackStep("gift", "popup-released", where);
   }, [live, allowed, declined, where]);
 
-  // Opens by itself once per visit, and never again once the guest has closed it
+  // Opens by itself once per visit, and not again until the wait after a close is over
   useEffect(() => {
     if (!live || !allowed || declined !== false) return;
-    let snoozed = false;
     let seen = false;
     try {
-      snoozed = Boolean(localStorage.getItem(DECLINED));
       seen = sessionStorage.getItem(key(where)) === "1";
     } catch {
       /* storage off: behave like a first visit */
     }
-    if (snoozed || seen) return;
+    if (seen) return;
     const t = window.setTimeout(() => {
       try {
         sessionStorage.setItem(key(where), "1");
       } catch {
         /* fine */
       }
-      show("auto");
+      show(closedBefore.current ? "again" : "auto");
     }, OPEN_AFTER_MS);
     return () => window.clearTimeout(t);
   }, [live, allowed, declined, where, show]);
@@ -176,10 +195,15 @@ export default function HolidayGiftPopup({
 
   const buy = "flex min-h-12 items-center justify-center bg-[#d6b26e] px-5 text-sm font-semibold !text-[#1d1813] no-underline transition-colors hover:bg-[#e6c98d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6c98d]";
   const one = slug ?? picked;
+  const clicked = (variant: string) => {
+    trackStep("gift", "popup-click", variant);
+    // Counted apart, to see whether the second look sells
+    if (openedAs.current === "again") trackStep("gift", "popup-reclick", variant);
+  };
 
   return (
     <>
-      {/* Attentive stays off unless this guest had already said no when the page loaded */}
+      {/* Attentive stays off unless this guest had said no, and is still inside the wait, when the page loaded */}
       {!declined && <HideFloatingWidgets attentiveOnly />}
       {!open && (
         <button
@@ -221,7 +245,7 @@ export default function HolidayGiftPopup({
                 <a
                   href={`/locations/${one}/gift-cards/checkout/?from=popup`}
                   data-track="gift-popup-buy"
-                  onClick={() => trackStep("gift", "popup-click", slug ? slug : `home-${one}`)}
+                  onClick={() => clicked(slug ? slug : `home-${one}`)}
                   className={`mt-6 w-full ${buy}`}
                 >
                   Purchase a gift card<span aria-hidden="true">&nbsp;→</span>
@@ -235,7 +259,7 @@ export default function HolidayGiftPopup({
                         key={spa.slug}
                         href={`/locations/${spa.slug}/gift-cards/checkout/?from=popup`}
                         data-track={`gift-popup-buy-${spa.slug}`}
-                        onClick={() => trackStep("gift", "popup-click", `home-${spa.slug}`)}
+                        onClick={() => clicked(`home-${spa.slug}`)}
                         className={`${buy} px-2 text-center leading-tight`}
                       >
                         {spa.short}

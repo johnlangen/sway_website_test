@@ -66,10 +66,14 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // strip-shown = saw the dated holiday band (variant = <page>-<bonus|late>)
     "bonus-shown", "bonus-nudge", "bonus-continue", "bonus-who", "bonus-notice", "strip-shown",
     // The holiday gift pop-up on location pages (app/components/gift/HolidayGiftPopup.tsx, 12/3/2026):
-    // popup-shown (variant <location>-auto = opened by itself, <location>-tab = the edge tab),
-    // popup-click = went to the checkout from it, popup-closed. Variant = location.
+    // popup-shown (variant <location>-auto = opened by itself, <location>-again = opened by itself
+    // again 3 days after a close (1 day from Dec 20), <location>-tab = the edge tab),
+    // popup-click = went to the checkout from it, popup-reclick = that click on a re-shown one,
+    // popup-closed. Variant = location.
+    // popup-checkout = a gift checkout opened from the pop-up's button, popup-purchased = that
+    // checkout ended in a purchase (12/4/2026). Variant = location.
     // popup-released = a guest who had closed it got Larimer's sign-up pop-up back (once per visit).
-    "popup-shown", "popup-click", "popup-closed", "popup-released"],
+    "popup-shown", "popup-click", "popup-reclick", "popup-closed", "popup-released", "popup-checkout", "popup-purchased"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first

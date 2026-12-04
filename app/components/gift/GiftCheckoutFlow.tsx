@@ -119,6 +119,32 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   useEffect(() => {
     if (step === "done" && result?.state) trackStep("gift", `result-${result.state}`);
   }, [step, result?.state]);
+  // Did this checkout start from the holiday pop-up's button (?from=popup)? Remembered for the tab, so
+  // the purchase at the end counts too (John 12/3 on the Spavia site: "how many clicked it and
+  // purchased after clicking"). Tracking only.
+  const fromPopup = useRef(false);
+  useEffect(() => {
+    try {
+      const k = "sway_gift_from_popup";
+      if (new URLSearchParams(window.location.search).get("from") === "popup" && sessionStorage.getItem(k) !== site.slug) {
+        sessionStorage.setItem(k, site.slug);
+        trackStep("gift", "popup-checkout", site.slug);
+      }
+      fromPopup.current = sessionStorage.getItem(k) === site.slug;
+    } catch {
+      /* storage off: the checkout works, it just isn't tied to the pop-up */
+    }
+  }, [site.slug]);
+  useEffect(() => {
+    if (step !== "done" || result?.state !== "purchased" || !fromPopup.current) return;
+    fromPopup.current = false;
+    try {
+      sessionStorage.removeItem("sway_gift_from_popup");
+    } catch {
+      /* fine */
+    }
+    trackStep("gift", "popup-purchased", site.slug);
+  }, [step, result?.state, site.slug]);
 
   async function api<T>(action: string, data: Record<string, unknown> = {}): Promise<T> {
     let r: Response;
