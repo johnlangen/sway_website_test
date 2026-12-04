@@ -31,16 +31,16 @@ export const INK: Record<string, string> = { [DEEP]: "#FFFFFF", [LIGHT]: "#113D3
 // Light green is a fill, never a text color: on cream it is 1.5:1. Words in the light state use this sage (4.6:1).
 export const LIGHT_TEXT = "#4A776D";
 
-type Props = { short: string; base: string; loungePhoto: { src: string; alt: string; position: string } };
+type Props = { short: string; base: string; loungePhoto: { src: string; alt: string; position: string }; hasPemf?: boolean };
 
-export function ClubThreeWays({ short, base, loungePhoto }: Props) {
+export function ClubThreeWays({ short, base, loungePhoto, hasPemf }: Props) {
   const book = `${base}/book`;
   const ways = [
     {
       key: "lounge",
       state: "Hot + cold",
       title: "Remedy Lounge",
-      line: "Traditional and infrared saunas, a cold plunge, compression and PEMF. You move between them.",
+      line: `Traditional and infrared saunas, a cold plunge${hasPemf ? ", compression and PEMF" : " and compression"}. You move between them.`,
       meta: "75 min · $49 · $25 first visit, locals only",
       href: `${base}/book-remedy-lounge`,
       cta: "Book the Lounge",

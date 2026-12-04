@@ -22,6 +22,7 @@ import { parseWall, peakOverlap, type ApptInterval } from "@/lib/clubOccupancy";
 import { myAccountUrl } from "@/lib/myAccount";
 import { readGclid } from "@/lib/gclid";
 import { fireClubAdsConversion } from "@/lib/clubAds";
+import { CLUB_PAGES } from "@/lib/clubLocationPages";
 
 /* ---------------------------------------------
    Sway Wellness Club — Remedy Lounge booking flow
@@ -303,6 +304,8 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
   const SUB_SLOT_MIN = 25;
   const SUB_SLOTS = Math.floor(SERVICE_MIN / SUB_SLOT_MIN); // 3
   const basePath = `/locations/${club.key}`;
+  // Display only: RiNo's Lounge has no PEMF mats since 12/3/2026 (lib/clubLocationPages.ts hasPemf)
+  const hasPemf = CLUB_PAGES[club.key].hasPemf;
   const contactEmail = club.contactEmail;
 
   const today = useMemo(() => new Date(), []);
@@ -1310,7 +1313,7 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
                   The Remedy Lounge
                 </h1>
                 <p className="hidden sm:block text-base md:text-lg text-gray-300 max-w-xl mx-auto mb-4">
-                  Your 75-minute Remedy Circuit. Cold plunge, lymphatic compression, and PEMF recovery in one shared wellness lounge. Add a traditional or infrared sauna session if you&apos;d like.
+                  Your 75-minute Remedy Circuit. {hasPemf ? "Cold plunge, lymphatic compression, and PEMF recovery" : "Cold plunge and lymphatic compression"} in one shared wellness lounge. Add a traditional or infrared sauna session if you&apos;d like.
                 </p>
                 {/* Mobile: compact duration · price meta line to cut clutter. */}
                 <div className="sm:hidden flex items-center justify-center flex-wrap gap-x-2 gap-y-0.5 text-sm text-white/70 mb-1">
@@ -1537,7 +1540,7 @@ export default function ClubRemedyLoungeFlow({ clubKey }: { clubKey: ClubLocatio
                 Included with your session
               </div>
               <div className="space-y-2 mb-8">
-                {REMEDY_INCLUDED.map((item) => (
+                {REMEDY_INCLUDED.filter((item) => hasPemf || item.label !== "PEMF Recovery").map((item) => (
                   <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#113D33]/10 bg-white shadow-sm px-3 py-2.5">
                     <div className="w-9 h-9 rounded-xl bg-[#113D33]/5 flex items-center justify-center shrink-0 text-[#113D33]/70">
                       {item.icon}

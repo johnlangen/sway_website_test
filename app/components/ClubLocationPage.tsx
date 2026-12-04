@@ -60,7 +60,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
     { name: "Traditional sauna", line: "Dry heat, in a 25-minute window you book.", color: "#113D33" },
     { name: "Infrared sauna cabins", line: "A gentler heat, also in a 25-minute window.", color: "#2F5D50" },
     ...(cfg.hasWarmSoak ? [{ name: "Warm soak", line: "One tub runs warm instead of cold.", color: "#4A776D" }] : []),
-    { name: "PEMF mats", line: "Included with every session.", color: "#7FA596" },
+    ...(cfg.hasPemf ? [{ name: "PEMF mats", line: "Included with every session.", color: "#7FA596" }] : []),
     { name: "Compression therapy", line: "Included with every session.", color: "#9ABFB3" },
     {
       name: cfg.plungeLabel,
@@ -90,7 +90,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
     },
     {
       q: "What's included in the Sway Remedy Lounge?",
-      a: `Access to the traditional dry sauna, infrared sauna cabins, ${cfg.hasWarmSoak ? "cold plunges, a warm soak" : "cold plunge"}, PEMF mats, and compression therapy.`,
+      a: `Access to the traditional dry sauna, infrared sauna cabins, ${cfg.hasWarmSoak ? "cold plunges, a warm soak" : "cold plunge"},${cfg.hasPemf ? " PEMF mats," : ""} and compression therapy.`,
     },
     {
       q: "How much is my first visit?",
@@ -180,7 +180,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
       </section>
 
       {servicesLive ? (
-        <ClubThreeWays short={short} base={base} loungePhoto={cfg.cold} />
+        <ClubThreeWays short={short} base={base} loungePhoto={cfg.cold} hasPemf={cfg.hasPemf} />
       ) : (
         <LocationExperienceNav location={clubKey} />
       )}
@@ -243,7 +243,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
       </section>
 
       {/* ========================= THE SESSION ========================= */}
-      <ClubLoungeStrip hasWarmSoak={cfg.hasWarmSoak} plungeLabel={cfg.plungeLabel} />
+      <ClubLoungeStrip hasWarmSoak={cfg.hasWarmSoak} hasPemf={cfg.hasPemf} plungeLabel={cfg.plungeLabel} />
 
       {/* ========================= WHAT'S INSIDE, HOTTEST TO COLDEST ========================= */}
       <section className="py-12 md:py-28">
@@ -457,9 +457,14 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
             <p className="mt-6 text-sm leading-relaxed text-[#113D33]/85">
               New to cold plunging? Read our{" "}
               <Link href="/blog/cold-plunge-denver-guide/" className="underline underline-offset-4">guide to the best cold plunges in Denver</Link>
-              , with temps, first-timer tips, and how to pair it with the sauna. Curious about the PEMF mats in every session? Here&apos;s{" "}
-              <Link href="/blog/infrared-pemf-mat/" className="underline underline-offset-4">what PEMF mats do</Link>
-              , and how our{" "}
+              , with temps, first-timer tips, and how to pair it with the sauna.{" "}
+              {cfg.hasPemf && (
+                <>
+                  Curious about the PEMF mats in every session? Here&apos;s{" "}
+                  <Link href="/blog/infrared-pemf-mat/" className="underline underline-offset-4">what PEMF mats do</Link>.{" "}
+                </>
+              )}
+              See how our{" "}
               <Link href="/infrared-sauna/" className="underline underline-offset-4">infrared sauna cabins</Link>{" "}
               compare to the traditional sauna.
             </p>

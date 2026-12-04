@@ -35,6 +35,9 @@ export type ClubPageConfig = {
   loungePhoto: { src: string; alt: string; position: string };
   whereNote: string;
   hasWarmSoak: boolean;
+  /** PEMF mats are part of a Remedy Lounge session here. RiNo: no since 12/3/2026 (Emily: the mats
+   *  moved to the members lounge, away from the plunge and saunas). Central Park: still yes, undecided. */
+  hasPemf: boolean;
   plungeLabel: string;
   week: WeekHours;
 };
@@ -55,7 +58,7 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
     introLive:
       "Massage, facials, sauna and a cold plunge, under one roof in the RiNo Art District. Come in for one, or make an afternoon of all four.",
     srSummary:
-      "Sway Wellness Spa RiNo is a recovery-led wellness club at 3636 Blake St. in Denver's RiNo Art District, CO 80205, formerly Upswell Studio. The Sway Remedy Lounge is open daily with sauna, cold plunge, infrared, compression therapy, and PEMF, and massage and facials are now bookable online with licensed massage therapists and estheticians. Memberships are available for unlimited Sway Remedy Lounge access or a monthly massage or facial. Existing Upswell members were carried over automatically.",
+      "Sway Wellness Spa RiNo is a recovery-led wellness club at 3636 Blake St. in Denver's RiNo Art District, CO 80205, formerly Upswell Studio. The Sway Remedy Lounge is open daily with sauna, cold plunge, infrared, and compression therapy, and massage and facials are now bookable online with licensed massage therapists and estheticians. Memberships are available for unlimited Sway Remedy Lounge access or a monthly massage or facial. Existing Upswell members were carried over automatically.",
     mapUrl: "https://www.google.com/maps?q=3636+Blake+St,+Denver,+CO+80205",
     reviewsUrl: "https://www.google.com/maps/place/?q=place_id:ChIJSYpObGF5bIcRFVlb08RlL8I",
     hot: {
@@ -75,6 +78,7 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
     },
     whereNote: "RiNo Art District. Walkable from the 38th & Blake light rail station.",
     hasWarmSoak: false,
+    hasPemf: false,
     plungeLabel: "Cold plunge",
     week: {
       Mon: [hours(t(10), t(20))],
@@ -114,6 +118,7 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
     },
     whereNote: "Serving the Central Park, Stapleton, and northwest Aurora communities.",
     hasWarmSoak: true,
+    hasPemf: true,
     plungeLabel: "Cold plunges",
     week: {
       Mon: [hours(t(16), t(20))],

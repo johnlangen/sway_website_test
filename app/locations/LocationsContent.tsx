@@ -113,9 +113,8 @@ function offering(slug: string, service: Service): { note: string; action: strin
   const base = `/locations/${slug}`;
   if (isClub(slug)) {
     const { opensLabel } = CLUB_FOUNDING[slug];
-    const recovery = CLUB_PAGES[slug].hasWarmSoak
-      ? "Saunas, cold plunges, a warm soak, compression and PEMF"
-      : "Saunas, cold plunge, compression and PEMF";
+    const rest = CLUB_PAGES[slug].hasPemf ? ", compression and PEMF" : " and compression";
+    const recovery = (CLUB_PAGES[slug].hasWarmSoak ? "Saunas, cold plunges, a warm soak" : "Saunas, cold plunge") + rest;
     if (CLUB_LOCATIONS[slug].servicesLive && service !== "recovery") {
       if (service === "all") return { note: "Remedy Lounge, massage and facials.", action: "Book", href: `${base}/book` };
       if (service === "massage") return { note: "Massage with licensed massage therapists.", action: "Book", href: `${base}/book?category=massage` };

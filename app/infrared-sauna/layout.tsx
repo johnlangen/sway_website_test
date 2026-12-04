@@ -8,7 +8,7 @@ import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 export const metadata: Metadata = {
   title: { absolute: "Infrared Sauna in Denver: RiNo + Central Park | Sway" },
   description:
-    "Private infrared sauna cabins at Sway RiNo and Sway Central Park, paired with a traditional sauna, cold plunge, PEMF mats, and compression therapy in one 75-minute Remedy Lounge session. $49 drop-in.",
+    "Private infrared sauna cabins at Sway RiNo and Sway Central Park, paired with a traditional sauna, cold plunge, and compression therapy in one 75-minute Remedy Lounge session. $49 drop-in.",
   alternates: {
     canonical: "https://swaywellnessspa.com/infrared-sauna/",
   },
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     url: "https://swaywellnessspa.com/infrared-sauna/",
     title: "Infrared Sauna in Denver: RiNo + Central Park | Sway",
     description:
-      "Infrared sauna cabins plus a traditional sauna, cold plunge, PEMF, and compression in one 75-minute session at Sway's Denver clubs.",
+      "Infrared sauna cabins plus a traditional sauna, cold plunge, and compression in one 75-minute session at Sway's Denver clubs.",
     images: [
       {
         url: "/assets/rino2.jpeg",
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Infrared Sauna in Denver: RiNo + Central Park | Sway",
     description:
-      "Infrared cabins, traditional sauna, cold plunge, PEMF, and compression. One 75-minute session.",
+      "Infrared cabins, traditional sauna, cold plunge, and compression. One 75-minute session.",
     images: ["/assets/rino2.jpeg"],
   },
   robots: { index: true, follow: true },
@@ -53,7 +53,7 @@ const serviceJsonLd = {
   serviceType: "Infrared Sauna",
   name: "Infrared sauna in the Sway Remedy Lounge",
   description:
-    "Reserved infrared sauna cabin windows inside a 75-minute Remedy Lounge session that also includes a traditional sauna, cold plunge, PEMF mats, compression therapy, and lounge access.",
+    "Reserved infrared sauna cabin windows inside a 75-minute Remedy Lounge session that also includes a traditional sauna, cold plunge, compression therapy, and lounge access.",
   areaServed: [
     { "@type": "City", name: "Denver" },
     { "@type": "City", name: "Aurora" },
@@ -87,7 +87,7 @@ const faqJsonLd = {
       name: "How much is an infrared sauna session?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "A 75-minute Remedy Lounge session is $49 as a drop-in and includes the infrared cabins, traditional sauna, cold plunge, PEMF mats, and compression therapy. Unlimited membership is $129 a month.",
+        text: "A 75-minute Remedy Lounge session is $49 as a drop-in and includes the infrared cabins, traditional sauna, cold plunge, and compression therapy. Unlimited membership is $129 a month.",
       },
     },
     {

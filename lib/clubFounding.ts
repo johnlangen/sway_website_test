@@ -117,7 +117,7 @@ export const CLUB_FOUNDING: Record<ClubLocationKey, ClubFoundingConfig> = {
     },
     clubImage: "/assets/rino1.jpeg",
     clubImageAlt: "Recovery pool at Sway RiNo",
-    lounge: "Traditional and infrared saunas, cold plunge, compression therapy and PEMF, in one 75-minute session.",
+    lounge: "Traditional and infrared saunas, cold plunge and compression therapy, in one 75-minute session.",
   },
   "denver-central-park": {
     shortName: "Sway Central Park",

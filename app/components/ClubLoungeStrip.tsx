@@ -24,7 +24,9 @@ const HEAT: Record<LoungeStep["heat"], { color: string; text: string }> = {
 // The longest plan has five steps. Keeping five slots is what lets blocks morph between plans.
 const SLOTS = [0, 1, 2, 3, 4];
 
-export default function ClubLoungeStrip({ hasWarmSoak, plungeLabel }: { hasWarmSoak: boolean; plungeLabel: string }) {
+export default function ClubLoungeStrip({ hasWarmSoak, hasPemf, plungeLabel }: { hasWarmSoak: boolean; hasPemf: boolean; plungeLabel: string }) {
+  // RiNo's Lounge has no PEMF mats since 12/3/2026 (lib/clubLocationPages.ts hasPemf)
+  const rest = hasPemf ? "Compression + PEMF" : "Compression";
   const plunge = plungeLabel.replace(/s$/, "");
   const plans: { id: string; label: string; steps: LoungeStep[] }[] = [
     {
@@ -33,7 +35,7 @@ export default function ClubLoungeStrip({ hasWarmSoak, plungeLabel }: { hasWarmS
       steps: [
         { label: "Traditional sauna", minutes: 25, heat: "hot" },
         { label: plunge, minutes: 5, heat: "cold" },
-        { label: "Compression + PEMF", minutes: 15, heat: "rest" },
+        { label: rest, minutes: 15, heat: "rest" },
         { label: "Infrared sauna", minutes: 25, heat: "warm" },
         { label: plunge, minutes: 5, heat: "cold" },
       ],
@@ -46,12 +48,12 @@ export default function ClubLoungeStrip({ hasWarmSoak, plungeLabel }: { hasWarmS
             { label: "Infrared sauna", minutes: 25, heat: "warm" },
             { label: "Warm soak", minutes: 15, heat: "warm" },
             { label: plunge, minutes: 5, heat: "cold" },
-            { label: "Compression + PEMF", minutes: 30, heat: "rest" },
+            { label: rest, minutes: 30, heat: "rest" },
           ]
         : [
             { label: "Infrared sauna", minutes: 25, heat: "warm" },
             { label: plunge, minutes: 5, heat: "cold" },
-            { label: "Compression + PEMF", minutes: 45, heat: "rest" },
+            { label: rest, minutes: 45, heat: "rest" },
           ],
     },
   ];

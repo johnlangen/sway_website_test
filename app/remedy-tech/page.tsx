@@ -15,7 +15,8 @@ import { SwayCurve } from "../components/SwayCurve";
 /* ------------------------------------------------------------------
    CLUB VARIANT — RiNo + Central Park have the Remedy LOUNGE, not the
    Remedy Room: self-guided 75-min sessions (up to two 25-min sauna
-   windows booked in the flow), no LED — they have PEMF mats instead
+   windows booked in the flow), no LED — Central Park has PEMF mats instead;
+   RiNo's moved to the members lounge 12/3/2026, so its block lists none
    (confirmed Aug 2026; the ClubRemedyLoungeFlow "included" band is the
    source of truth). Infrared sauna language is ALLOWED for these two
    locations (Glow cabins are genuinely infrared) — never for Larimer.
@@ -65,15 +66,15 @@ const CLUB_STEPS_BASE = [
 const CLUB_VARIANTS: Record<string, ClubVariant> = {
   "denver-rino": {
     name: "The Remedy Lounge",
-    kicker: "Sauna · Cold Plunge · Compression · PEMF",
+    kicker: "Sauna · Cold Plunge · Compression",
     heroImg: "/assets/rino1.jpeg",
     heroSub:
-      "A 75-minute self-guided recovery session. Reserve your sauna time, then move through cold plunge, compression, and PEMF at your own pace.",
+      "A 75-minute self-guided recovery session. Reserve your sauna time, then move between the cold plunge and compression at your own pace.",
     srBlurb:
-      "The Remedy Lounge at Sway Wellness Club RiNo is a 75-minute self-guided recovery session combining traditional and infrared saunas, cold plunge, compression therapy, and PEMF mats. Located at 3636 Blake St in Denver's RiNo Arts District. $49 drop-in, $25 first visit for locals (code FTVORL), unlimited with the $129/month Remedy Lounge membership. Book at swaywellnessspa.com.",
+      "The Remedy Lounge at Sway Wellness Club RiNo is a 75-minute self-guided recovery session combining traditional and infrared saunas, cold plunge, and compression therapy. Located at 3636 Blake St in Denver's RiNo Arts District. $49 drop-in, $25 first visit for locals (code FTVORL), unlimited with the $129/month Remedy Lounge membership. Book at swaywellnessspa.com.",
     bookHref: "/locations/denver-rino/book-remedy-lounge",
     stats: [
-      { value: "5", label: "Recovery Modalities" },
+      { value: "4", label: "Recovery Modalities" },
       { value: "75", label: "Minute Session" },
       { value: "$25", label: "First Visit \u00b7 Locals" },
       { value: "$49", label: "Drop-In" },
@@ -90,9 +91,9 @@ const CLUB_VARIANTS: Record<string, ClubVariant> = {
       },
       {
         step: "04",
-        label: "Compression + PEMF",
+        label: "Compression",
         time: "Included",
-        desc: "Compression boots and PEMF mats are open throughout your session.",
+        desc: "Compression boots are open throughout your session.",
       },
     ],
     remedies: [
@@ -128,23 +129,15 @@ const CLUB_VARIANTS: Record<string, ClubVariant> = {
           "Compression therapy boosts circulation, supports lymphatic drainage, and reduces muscle soreness.",
         img: "/assets/compression_therapy.jpg",
       },
-      {
-        id: 5,
-        name: "PEMF Mats",
-        time: "Open access",
-        description:
-          "Pulsed electromagnetic field mats that support circulation and deep relaxation while you rest.",
-        img: "/assets/pemf.jpg",
-      },
     ],
     faqs: [
       {
         q: "What is the Remedy Lounge?",
-        a: "The Remedy Lounge at Sway RiNo is a 75-minute self-guided recovery session combining traditional and infrared saunas, cold plunge, compression therapy, and PEMF mats. Reserve your sauna time; everything else is open throughout your visit.",
+        a: "The Remedy Lounge at Sway RiNo is a 75-minute self-guided recovery session combining traditional and infrared saunas, cold plunge, and compression therapy. Reserve your sauna time; everything else is open throughout your visit.",
       },
       {
         q: "What's included in a session?",
-        a: "Every session includes up to two 25-minute sauna reservations in a traditional or infrared cabin, plus open access to the cold plunge, compression therapy, and PEMF mats for your full 75 minutes.",
+        a: "Every session includes up to two 25-minute sauna reservations in a traditional or infrared cabin, plus open access to the cold plunge and compression therapy for your full 75 minutes.",
       },
       {
         q: "Do I need experience?",

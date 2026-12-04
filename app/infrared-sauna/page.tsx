@@ -11,7 +11,7 @@ const CLUBS = [
     area: "RiNo Art District, Denver",
     address: "3636 Blake St, Denver, CO 80205",
     cabins: "3 infrared cabins",
-    extras: "Traditional sauna, cold plunge, PEMF mats, compression therapy",
+    extras: "Traditional sauna, cold plunge, compression therapy",
     hours: "Weekdays 6:30 to 10 AM and 4 to 8 PM (Mon evenings only). Weekends 11 AM to 5 PM.",
     image: "/assets/rino2.jpeg",
     imageAlt: "Sauna at Sway Wellness Spa RiNo",
@@ -45,7 +45,7 @@ const STEPS = [
   },
   {
     title: "Come down slowly",
-    body: "Finish on a PEMF mat or in compression boots, then take a few minutes in the lounge before you head out.",
+    body: "Finish in compression boots, then take a few minutes in the lounge before you head out.",
   },
 ];
 
@@ -70,7 +70,7 @@ const COMPARE = [
 const FAQS = [
   {
     q: "How much is an infrared sauna session?",
-    a: "A 75-minute Remedy Lounge session is $49 as a drop-in and includes the infrared cabins, traditional sauna, cold plunge, PEMF mats, and compression therapy. Unlimited membership is $129 a month.",
+    a: "A 75-minute Remedy Lounge session is $49 as a drop-in and includes the infrared cabins, traditional sauna, cold plunge, and compression therapy. Unlimited membership is $129 a month.",
   },
   {
     q: "Do I have to book the infrared cabin separately?",
@@ -108,7 +108,7 @@ export default function InfraredSaunaPage() {
           </h1>
           <p className="mt-5 text-lg sm:text-xl max-w-2xl mx-auto opacity-90 leading-relaxed">
             Private infrared cabins at our two Denver clubs, with a traditional
-            sauna, cold plunge, PEMF mats, and compression therapy in the same
+            sauna, cold plunge, and compression therapy in the same
             75-minute session. $49 drop-in.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
