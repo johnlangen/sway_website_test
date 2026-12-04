@@ -26,6 +26,9 @@ const cfg: LaunchPageConfig = {
   shortName: "Sway Union Market",
   eyebrowPlace: "Washington, DC",
   whereLine: "Union Market district, Washington, DC",
+  heroLine: ON_SALE
+    ? "Massage, facials and the Remedy Room are coming to DC. Founding memberships are open now, ahead of opening day."
+    : "Massage, facials and the Remedy Room are coming to DC. Join the waitlist to hear first.",
   intro: (
     <>
       <strong>Sway Union Market</strong> is bringing our award-winning wellness experience to Washington, DC. Expect targeted facials, deeply effective massage,

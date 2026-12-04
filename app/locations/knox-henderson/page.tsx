@@ -13,6 +13,7 @@ const cfg: LaunchPageConfig = {
   shortName: "Sway Knox/Henderson",
   eyebrowPlace: "Dallas, TX",
   whereLine: "2323 Henderson Ave, Dallas, TX 75206",
+  heroLine: "Massage, facials and the Remedy Room are coming to Knox/Henderson. Join the waitlist to hear first.",
   intro: (
     <>
       <strong>Sway Knox/Henderson</strong> is bringing our award-winning wellness experience to the Knox/Henderson neighborhood. Expect targeted facials, deeply

@@ -15,3 +15,19 @@ export function useFoundingSpots(clubKey: ClubLocationKey) {
   }, [clubKey]);
   return label;
 }
+
+/**
+ * Founding spots taken at a launch site (Union Market), from the same Mindbody count. null until it
+ * loads, when Mindbody can't be read, or when `slug` is null (a spa with nothing on sale yet).
+ */
+export function useLaunchSpots(slug: string | null) {
+  const [spots, setSpots] = useState<{ claimed: number; cap: number } | null>(null);
+  useEffect(() => {
+    if (!slug) return;
+    fetch(`/api/founding/count/?club=${slug}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && typeof d.claimed === "number" && typeof d.cap === "number" && setSpots({ claimed: d.claimed, cap: d.cap }))
+      .catch(() => {});
+  }, [slug]);
+  return spots;
+}

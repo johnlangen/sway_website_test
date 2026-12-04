@@ -6,15 +6,19 @@
  * and you have fun? ... or do you think the location page should be plain and boring". Before
  * this, both pages were a text hero and three stacks of same-shaped text cards.
  *
- * Each section is drawn as what it is:
- * - Where the spa stands today: a three-stop rail (waitlist, founding memberships, doors open).
- * - The membership tiers: bars on one 90-minute ruler, since a tier IS time on the table (50, up
- *   to 70, up to 90 minutes). With prices and the single-visit price when founding is on sale.
+ * John 12/4/2026, on the first version: the Remedy Room's red, amber and blue bar was "cheesy" and
+ * "not our colors" (Emily has said the same of another page: brand palette only); the first screen
+ * was "extremely busy"; the founding dots should "go down with the spots taken and sync with
+ * mindbody" and sit on the first screen; their animation played too fast.
+ *
+ * So, top to bottom:
+ * - Hero: the name, one line, and (on sale) the founding spots card: the real number left, read from
+ *   Mindbody (/api/founding/count/), one dot per spot, taken ones hollow. Nothing else.
+ * - The tiers: bars on one 90-minute ruler, since a tier IS time on the table (50, up to 70, up to
+ *   90 minutes), with prices when founding is on sale, beside how joining goes.
  * - What's coming: photos, not paragraphs. Taken at Sway Larimer and labeled so: neither spa has
  *   rooms to photograph yet.
- * - The Remedy Room: its 40 minutes as one bar to scale (15 + 20 + 5), in the colors of what
- *   happens (red light, heat, cold). The only off-palette colors on the page, on purpose.
- * - Founding spots: one dot per spot.
+ * - The Remedy Room: its three stops with their minutes, in brand colors.
  * - The neighborhood: a compass map, neighbors placed by direction. No distances are drawn or
  *   claimed (Union Market has no public address yet).
  * - The giveaway: a ticket with a tear line.
@@ -22,15 +26,17 @@
  * Everything that differs between the two spas is in the config each page passes in. Metadata and
  * JSON-LD stay in each location's layout.tsx; the FAQ text here must keep matching it.
  *
- * Tracking: every link carries data-track `<track>-…` (um / kh). The hero tier rows, hero buttons,
+ * Tracking: every link carries data-track `<track>-…` (um / kh). The tier rows (`um-hero-tier-…`,
+ * now in the second section), the hero founding link (`um-hero-founding`, now the spots card),
  * membership and final buttons keep the names the old Union Market page used, so their history
  * continues. Sections below the fold report once when they scroll into view: flow `lead`, step
- * `launch-seen`, variant `<track>-<section>` (circuit, founding, map, ticket).
+ * `launch-seen`, variant `<track>-<section>` (circuit, founding, map, ticket). The spots card
+ * reports once when the live count has loaded: `<track>-spots-live`.
  */
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import GoogleReviews, { ReviewBadge } from "@/app/components/GoogleReviews";
 import WaitlistForm from "@/app/components/WaitlistForm";
@@ -38,6 +44,7 @@ import GiveawayBanner from "@/app/components/GiveawayBanner";
 import InstagramCallout from "@/app/components/InstagramCallout";
 import { SwayCurve } from "@/app/components/SwayCurve";
 import { trackStep } from "@/lib/ops/client";
+import { useLaunchSpots } from "@/lib/useFoundingSpots";
 
 export type LaunchTierRow = {
   key: string;
@@ -74,6 +81,9 @@ export type LaunchPageConfig = {
   eyebrowPlace: string;
   /** The line under the name: the address when there is one */
   whereLine: string;
+  /** The one sentence in the hero */
+  heroLine: string;
+  /** The longer introduction, shown with "What's coming" */
   intro: ReactNode;
   onSale: boolean;
   /** Founding spots, when on sale */
@@ -81,7 +91,7 @@ export type LaunchPageConfig = {
   /** Dollars under a single visit, when known */
   saving: number | null;
   tiers: LaunchTierRow[];
-  /** Under the hero's founding card (Union Market: the Remedy Room membership box) */
+  /** Under the founding tiers card (Union Market: the Remedy Room membership box) */
   heroExtra?: ReactNode;
   /** The Remedy Room membership sold before opening */
   remedy?: { price: number; visits: number; href: string };
@@ -97,11 +107,6 @@ export type LaunchPageConfig = {
   finalBody: string;
   instagram?: { title: string; subtitle: string };
 };
-
-// What happens in the Remedy Room, as color: red light, heat, cold
-const GLOW = "#D8603A";
-const HEAT = "#E3A655";
-const COLD = "#8CC7D6";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -138,41 +143,54 @@ function Eyebrow({ children, dark, className = "" }: { children: ReactNode; dark
   );
 }
 
-/* ── where the spa stands today ─────────────────────────────────────────── */
+/* ── founding spots: the real number left, one dot per spot ─────────────── */
 
-function StatusRail({ onSale }: { onSale: boolean }) {
-  const stops = [
-    { name: "Waitlist", note: onSale ? "Still open" : "Open now" },
-    { name: "Founding memberships", note: onSale ? "Open now" : "Next" },
-    { name: "Doors open", note: "Date announced here" },
-  ];
-  const now = onSale ? 1 : 0;
+function SpotsCard({ cap, claimed, fromPrice, saving, href, track }: { cap: number; claimed: number | null; fromPrice?: number; saving: number | null; href: string; track: string }) {
+  const taken = Math.min(claimed ?? 0, cap);
+  const left = cap - taken;
+  // The taken dots empty one after another once the count is in, slowly enough to follow
+  const [emptied, setEmptied] = useState(false);
+  useEffect(() => {
+    if (claimed === null) return;
+    const t = setTimeout(() => setEmptied(true), 500);
+    return () => clearTimeout(t);
+  }, [claimed]);
+  const step = taken > 0 ? Math.min(90, 2400 / taken) : 0;
   return (
-    <ol className="mt-7 grid max-w-lg grid-cols-3" aria-label="Where this location stands today">
-      {stops.map((s, i) => {
-        const reached = i <= now;
-        return (
-          <li key={s.name} className="relative pr-3">
-            {/* the line to the next stop */}
-            {i < stops.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={`absolute left-[14px] right-0 top-[6px] h-[2px] ${i < now ? "bg-[#113D33]" : "border-t-2 border-dashed border-[#113D33]/30"}`}
-              />
-            )}
-            <span className="relative block h-[14px] w-[14px]">
-              {i === now && <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-[#4A776D]/60" />}
-              <span className={`absolute inset-0 rounded-full border-2 border-[#113D33] ${reached ? "bg-[#113D33]" : "bg-[#E9EDDF]"}`} />
-            </span>
-            <span className={`mt-3 block text-[13px] leading-tight md:text-sm ${i === now ? "font-semibold" : ""}`}>{s.name}</span>
-            <span className={`mt-0.5 block text-[11px] leading-tight md:text-xs ${i === now ? "font-semibold text-[#4A776D]" : "text-[#113D33]/70"}`}>
-              {s.note}
-              {i === now && <span className="sr-only"> (current)</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <Link
+      href={href}
+      data-track={`${track}-hero-founding`}
+      className="group block rounded-[1.75rem] bg-[#113D33] p-6 text-white shadow-[0_30px_60px_-30px_rgba(17,61,51,0.6)] md:p-8"
+    >
+      <Eyebrow dark>Founding membership</Eyebrow>
+      <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-semibold tracking-tight" style={{ fontSize: "clamp(56px, 6vw, 84px)", lineHeight: 1 }}>
+          {claimed === null ? cap : left}
+        </span>
+        <span className="text-base text-white/85 md:text-lg">
+          {claimed === null ? "founding spots" : `of ${cap} founding spots left`}
+        </span>
+      </p>
+      <div aria-hidden="true" className="mt-6 grid gap-[6px]" style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}>
+        {Array.from({ length: cap }).map((_, i) => {
+          const gone = emptied && i < taken;
+          return (
+            <span
+              key={i}
+              className={`aspect-square rounded-full border-[1.5px] transition-colors duration-700 ease-out motion-reduce:transition-none ${gone ? "border-white/25 bg-transparent" : "border-[#A9D2C5] bg-[#A9D2C5]"}`}
+              style={{ transitionDelay: gone ? `${Math.round(i * step)}ms` : "0ms" }}
+            />
+          );
+        })}
+      </div>
+      <p className="mt-6 text-sm text-white/85 md:text-base" style={{ lineHeight: 1.55 }}>
+        One massage or facial every month{fromPrice !== undefined ? `, from $${fromPrice}` : ""}
+        {saving !== null ? `. Every tier is $${saving} less than a single visit` : ""}. When the {cap} are gone, the founding rate is gone.
+      </p>
+      <span className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#F7F4E9] px-6 font-semibold text-[#113D33] transition group-hover:bg-white">
+        Become a Founding Member&nbsp;<span aria-hidden="true" className="transition-transform group-hover:translate-x-1">&rarr;</span>
+      </span>
+    </Link>
   );
 }
 
@@ -318,6 +336,12 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
   const mapRef = useSeen(`${track}-map`);
   const ticketRef = useSeen(`${track}-ticket`);
   const lead = cfg.tiers[0];
+  const spots = useLaunchSpots(onSale && cfg.cap ? cfg.slug : null);
+  const claimed = spots ? spots.claimed : null;
+  // Once per visit, when the real count is on screen (so "shown with a live number" can be told from "shown")
+  useEffect(() => {
+    if (claimed !== null) trackStep("lead", "launch-seen", `${track}-spots-live`);
+  }, [claimed, track]);
 
   const coming = [
     {
@@ -359,18 +383,18 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
   ];
 
   const circuit = [
-    { min: 15, name: "Compression + LED light", line: "Compression boots on, red light overhead. Both at once.", color: GLOW, img: "/assets/homepage-remedy.jpg", alt: "A lounge chair under red LED light in the Remedy Room at Sway Larimer", w: 2400, h: 1600 },
-    { min: 20, name: "Sauna", line: "Dry heat, long enough to matter.", color: HEAT, img: "/assets/sauna.jpg", alt: "The inside of a wood-lined sauna", w: 1080, h: 1080 },
-    { min: 5, name: "Cold plunge", line: "Five minutes. You walk out awake.", color: COLD, img: "/assets/cold_plunge.jpg", alt: "Cold plunge water with ice", w: 1920, h: 1920 },
+    { min: 15, name: "Compression + LED light", line: "Compression boots with LED light therapy overhead.", img: "/assets/homepage-remedy.jpg", alt: "A lounge chair under red LED light in the Remedy Room at Sway Larimer", w: 2400, h: 1600 },
+    { min: 20, name: "Sauna", line: "Time in the sauna to warm all the way through.", img: "/assets/sauna.jpg", alt: "The inside of a wood-lined sauna", w: 1080, h: 1080 },
+    { min: 5, name: "Cold plunge", line: "A short cold plunge to finish.", img: "/assets/cold_plunge.jpg", alt: "Cold plunge water with ice", w: 1920, h: 1920 },
   ];
 
   return (
     <div className="min-h-screen bg-[#F7F4E9] font-vance text-[#113D33]">
       <GiveawayBanner location={cfg.slug} />
 
-      {/* ====== HERO: the name, where it stands today, and the offer ====== */}
+      {/* ====== HERO: the name and, when founding is on sale, the spots left ====== */}
       <section className="bg-[#E9EDDF] px-5 pb-14 pt-10 md:px-8 md:pb-20 md:pt-16">
-        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,470px)] md:items-center md:gap-14">
+        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:items-center md:gap-16">
           <motion.div {...fadeUp}>
             <Eyebrow>Coming soon &middot; {cfg.eyebrowPlace}</Eyebrow>
             <SwayCurve width={120} strokeWidth={2} animate className="my-4 block text-[#4A776D]/85" />
@@ -378,59 +402,45 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
               {shortName}
             </h1>
             <p className="mt-3 text-base md:text-lg">{cfg.whereLine}</p>
-
-            <StatusRail onSale={onSale} />
-
-            <p className="mt-7 max-w-xl text-base md:text-lg" style={{ lineHeight: 1.65 }}>
-              {cfg.intro}
+            <p className="mt-6 max-w-md text-lg md:text-xl" style={{ lineHeight: 1.5 }}>
+              {cfg.heroLine}
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link
-                href={cfg.foundingHref}
-                data-track={onSale ? `${track}-hero-founding` : `${track}-hero-memberships`}
-                className="inline-flex min-h-12 items-center rounded-full bg-[#113D33] px-6 font-semibold text-white transition hover:bg-[#0c2a23]"
-              >
-                {onSale ? "Become a Founding Member" : "Explore Memberships"}
-              </Link>
-              <Link
-                href="/treatments"
-                data-track={`${track}-hero-treatments`}
-                className="inline-flex min-h-12 items-center rounded-full border border-[#113D33] px-6 transition hover:bg-[#113D33]/5"
-              >
-                Explore Treatments
-              </Link>
-            </div>
-            <div className="mt-5">
+            {onSale ? (
+              <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm md:text-base">
+                <Link href="/treatments" data-track={`${track}-hero-treatments`} className="font-semibold underline underline-offset-4">
+                  Explore treatments
+                </Link>
+                <a href="#waitlist" data-track={`${track}-hero-waitlist`} className="underline underline-offset-4">
+                  Not ready? Join the waitlist
+                </a>
+              </p>
+            ) : (
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link
+                  href={cfg.foundingHref}
+                  data-track={`${track}-hero-memberships`}
+                  className="inline-flex min-h-12 items-center rounded-full bg-[#113D33] px-6 font-semibold text-white transition hover:bg-[#0c2a23]"
+                >
+                  Explore Memberships
+                </Link>
+                <Link
+                  href="/treatments"
+                  data-track={`${track}-hero-treatments`}
+                  className="inline-flex min-h-12 items-center rounded-full border border-[#113D33] px-6 transition hover:bg-[#113D33]/5"
+                >
+                  Explore Treatments
+                </Link>
+              </div>
+            )}
+            <div className="mt-6">
               <ReviewBadge attribution="Sway Larimer in Denver" />
             </div>
           </motion.div>
 
           <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.1 }}>
-            {onSale ? (
-              <>
-                <div className="rounded-[1.75rem] bg-[#113D33] p-6 text-white shadow-[0_30px_60px_-30px_rgba(17,61,51,0.6)] md:p-8">
-                  <Eyebrow dark>Founding membership{cfg.cap ? ` · first ${cfg.cap} members` : ""}</Eyebrow>
-                  <h2 className="mt-3 text-white" style={{ fontSize: "clamp(26px, 2.6vw, 34px)", lineHeight: 1.1 }}>
-                    Time that&apos;s yours, every month.
-                  </h2>
-                  <p className="mt-2 text-sm text-white/85" style={{ lineHeight: 1.55 }}>
-                    {cfg.saving !== null && lead?.visit !== undefined && lead.price !== undefined
-                      ? `One massage or facial a month. A $${lead.visit} visit is $${lead.price} at the founding rate, and every tier is $${cfg.saving} less than a single visit.`
-                      : "One massage or facial every month at the founding rate."}
-                  </p>
-                  <div className="mt-6">
-                    <TimeRuler tiers={cfg.tiers} dark />
-                  </div>
-                  <p className="mt-5 text-xs text-white/75" style={{ lineHeight: 1.55 }}>
-                    Your first month is charged when you join.{" "}
-                    <a href="#waitlist" data-track={`${track}-hero-waitlist`} className="underline underline-offset-2">
-                      Not ready? Join the waitlist.
-                    </a>
-                  </p>
-                </div>
-                {cfg.heroExtra}
-              </>
+            {onSale && cfg.cap ? (
+              <SpotsCard cap={cfg.cap} claimed={claimed} fromPrice={lead?.price} saving={cfg.saving} href={cfg.foundingHref} track={track} />
             ) : (
               <WaitlistForm location={cfg.slug} source="location-page" variant="compact" />
             )}
@@ -438,177 +448,33 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
         </div>
       </section>
 
-      {/* ====== WHAT'S COMING: photos of the real thing ====== */}
-      <section className="bg-white px-5 py-16 md:px-8 md:py-24">
-        <div className="mx-auto max-w-6xl">
-          <div className="md:flex md:items-end md:justify-between md:gap-10">
-            <div>
-              <Eyebrow>Three ways to feel better</Eyebrow>
-              <h2 className="mt-3" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
-                What&apos;s coming to {shortName}
-              </h2>
-            </div>
-            <p className="mt-3 max-w-xs text-sm text-[#113D33]/75 md:mt-0 md:text-right" style={{ lineHeight: 1.5 }}>
-              Photographed at Sway Larimer, our Denver flagship. Same treatments, new address.
-            </p>
-          </div>
-
-          <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-3 md:gap-5">
-            {coming.map((c, i) => (
-              <motion.div key={c.key} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.08 }} className={i === 1 ? "md:mt-10" : ""}>
-                <Link href={c.href} data-track={`${track}-coming-${c.key}`} className="group block">
-                  <span className="relative block aspect-[16/11] overflow-hidden rounded-2xl md:aspect-[4/5]">
-                    <Image
-                      src={c.img}
-                      alt={c.alt}
-                      width={c.w}
-                      height={c.h}
-                      sizes="(min-width: 768px) 380px, 100vw"
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      style={{ objectPosition: c.pos }}
-                    />
-                    <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                    <span className="absolute left-4 top-4 rounded-full bg-[#F7F4E9] px-3 py-1 text-xs font-semibold text-[#113D33]">{c.chip}</span>
-                    <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
-                      <span className="text-2xl font-semibold leading-tight md:text-3xl">{c.title}</span>
-                      <span aria-hidden="true" className="mb-1 text-xl transition-transform group-hover:translate-x-1">&rarr;</span>
-                    </span>
-                  </span>
-                  <span className="mt-3 block text-sm text-[#113D33]/80" style={{ lineHeight: 1.55 }}>
-                    {c.desc}
-                  </span>
-                </Link>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ====== THE REMEDY ROOM, MINUTE BY MINUTE ====== */}
-      <section ref={circuitRef} className="bg-[#113D33] px-5 py-16 text-white md:px-8 md:py-24">
-        <div className="mx-auto max-w-6xl">
-          <div className="md:flex md:items-end md:justify-between md:gap-10">
-            <div>
-              <Eyebrow dark>The Remedy Room</Eyebrow>
-              <h2 className="mt-3 text-white" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
-                Forty minutes, drawn to scale.
-              </h2>
-            </div>
-            <p className="mt-3 max-w-sm text-sm text-white/80 md:mt-0 md:text-right" style={{ lineHeight: 1.55 }}>
-              A guided recovery circuit: warm up, heat through, finish cold. This is how it runs at our Denver flagship today.
-            </p>
-          </div>
-
-          {/* the 40 minutes */}
-          <div className="mt-9 md:mt-12" role="img" aria-label="15 minutes of compression and LED light, then 20 minutes of sauna, then 5 minutes of cold plunge: 40 minutes in all">
-            <div className="flex h-14 gap-1 overflow-hidden rounded-full md:h-16">
-              {circuit.map((s, i) => (
-                <motion.div
-                  key={s.name}
-                  initial={{ opacity: 0, scaleX: 0.4 }}
-                  whileInView={{ opacity: 1, scaleX: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, delay: i * 0.18 }}
-                  className="flex origin-left items-center justify-center text-base font-semibold text-[#113D33] md:text-xl"
-                  style={{ width: `${(s.min / 40) * 100}%`, backgroundColor: s.color }}
-                >
-                  {s.min}
-                  <span className="hidden sm:inline">&nbsp;min</span>
-                </motion.div>
-              ))}
-            </div>
-            <div aria-hidden="true" className="mt-2 flex justify-between text-xs text-white/60">
-              <span>Start</span>
-              <span>40 minutes</span>
-            </div>
-          </div>
-
-          <ol className="mt-8 grid gap-4 md:mt-10 md:grid-cols-3 md:gap-5">
-            {circuit.map((s, i) => (
-              <motion.li key={s.name} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.1 }} className="relative flex items-center gap-4 md:block">
-                <span className="relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl md:h-auto md:w-full md:aspect-[16/10]">
-                  <Image src={s.img} alt={s.alt} width={s.w} height={s.h} sizes="(min-width: 768px) 380px, 96px" className="absolute inset-0 h-full w-full object-cover" />
-                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5" style={{ backgroundColor: s.color }} />
-                </span>
-                <span className="block md:mt-4">
-                  <span className="flex items-baseline gap-2">
-                    <span className="text-3xl font-semibold leading-none md:text-4xl" style={{ color: s.color }}>
-                      {s.min}
-                    </span>
-                    <span className="text-xs uppercase tracking-[0.2em] text-white/70">min</span>
-                  </span>
-                  <span className="mt-1.5 block text-lg font-semibold leading-tight">{s.name}</span>
-                  <span className="mt-1 block text-sm text-white/80" style={{ lineHeight: 1.5 }}>
-                    {s.line}
-                  </span>
-                </span>
-                {i < circuit.length - 1 && (
-                  <span aria-hidden="true" className="absolute -right-4 top-[38%] hidden text-xl text-white/50 md:block">
-                    &rarr;
-                  </span>
-                )}
-              </motion.li>
-            ))}
-          </ol>
-
-          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-6">
-            {cfg.remedy ? (
-              <>
-                <p className="text-sm text-white/85 md:text-base">
-                  Remedy Room membership: {cfg.remedy.visits} visits a month for ${cfg.remedy.price}. Open now, at the regular rate.
-                </p>
-                <Link href={cfg.remedy.href} data-track={`${track}-circuit-remedy`} className="inline-flex min-h-11 items-center rounded-full bg-[#F7F4E9] px-5 text-sm font-semibold text-[#113D33] transition hover:bg-white">
-                  Join the Remedy Room&nbsp;&rarr;
-                </Link>
-              </>
-            ) : (
-              <Link href="/remedy-tech" data-track={`${track}-circuit-more`} className="inline-flex min-h-11 items-center rounded-full border border-white/40 px-5 text-sm font-semibold transition hover:bg-white/10">
-                See the Remedy Room&nbsp;&rarr;
-              </Link>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ====== FOUNDING: the spots, and how it goes ====== */}
-      <section ref={foundingRef} className="px-5 py-16 md:px-8 md:py-24">
+      {/* ====== FOUNDING: the tiers, and how it goes ====== */}
+      <section ref={foundingRef} id="founding" className="scroll-mt-28 px-5 py-16 md:px-8 md:py-24">
         <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-2 md:gap-16">
           <motion.div {...fadeUp}>
             <Eyebrow>{onSale ? "Founding memberships are open" : "Membership tiers coming soon"}</Eyebrow>
-            {onSale && cfg.cap ? (
+            {onSale ? (
               <>
                 <h2 className="mt-3" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
-                  {cfg.cap} spots. Each dot is one.
+                  Three tiers. One treatment a month.
                 </h2>
-                <div aria-hidden="true" className="mt-7 grid max-w-md gap-[7px]" style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}>
-                  {Array.from({ length: cfg.cap }).map((_, i) => (
-                    <motion.span
-                      key={i}
-                      initial={{ opacity: 0, scale: 0.3 }}
-                      whileInView={{ opacity: 1, scale: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.3, delay: (i % 15) * 0.02 + Math.floor(i / 15) * 0.05 }}
-                      className="aspect-square rounded-full border-[1.5px] border-[#113D33] bg-[#A9D2C5]"
-                    />
-                  ))}
-                </div>
-                <p className="mt-6 max-w-md text-base" style={{ lineHeight: 1.6 }}>
-                  Founding memberships are for the first {cfg.cap} members only
-                  {cfg.saving !== null ? `: one massage or facial every month for $${cfg.saving} less than a single visit` : ""}. When they&apos;re gone, the founding rate is gone.
+                <p className="mt-4 max-w-md text-base" style={{ lineHeight: 1.6 }}>
+                  {cfg.saving !== null && lead?.visit !== undefined && lead.price !== undefined
+                    ? `A $${lead.visit} visit is $${lead.price} a month at the founding rate, and every tier is $${cfg.saving} less than a single visit.`
+                    : "One massage or facial every month at the founding rate."}
                 </p>
-                {cfg.remedy && (
-                  <p className="mt-3 max-w-md text-sm text-[#113D33]/80" style={{ lineHeight: 1.6 }}>
-                    The Remedy Room membership is open too: {cfg.remedy.visits} recovery visits a month for ${cfg.remedy.price}, at the regular rate.{" "}
-                    <Link href={cfg.remedy.href} data-track={`${track}-membership-remedy`} className="font-semibold underline underline-offset-4">
-                      See it
-                    </Link>
+                <div className="mt-7 rounded-[1.75rem] bg-[#113D33] p-6 text-white md:p-8">
+                  <TimeRuler tiers={cfg.tiers} dark />
+                  <p className="mt-5 text-xs text-white/75" style={{ lineHeight: 1.55 }}>
+                    Your first month is charged when you join.
                   </p>
-                )}
+                </div>
+                {cfg.heroExtra}
               </>
             ) : (
               <>
                 <h2 className="mt-3" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
-                  Three tiers, measured in time.
+                  Three membership tiers.
                 </h2>
                 <p className="mt-4 max-w-md text-base" style={{ lineHeight: 1.6 }}>
                   Essential, Premier and Ultimate: one massage or facial every month, plus a Remedy Room membership for the recovery circuit. Founding members will
@@ -650,6 +516,116 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
               {onSale ? "Become a Founding Member" : "Join the Waitlist"}
             </Link>
           </motion.div>
+        </div>
+      </section>
+
+      {/* ====== WHAT'S COMING: photos of the real thing ====== */}
+      <section className="bg-white px-5 py-16 md:px-8 md:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="md:flex md:items-end md:justify-between md:gap-10">
+            <div>
+              <Eyebrow>Three ways to feel better</Eyebrow>
+              <h2 className="mt-3" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
+                What&apos;s coming to {shortName}
+              </h2>
+              <p className="mt-4 max-w-2xl text-base md:text-lg" style={{ lineHeight: 1.65 }}>
+                {cfg.intro}
+              </p>
+            </div>
+            <p className="mt-3 max-w-xs text-sm text-[#113D33]/75 md:mt-0 md:text-right" style={{ lineHeight: 1.5 }}>
+              Photographed at Sway Larimer, our Denver flagship. Same treatments, new address.
+            </p>
+          </div>
+
+          <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-3 md:gap-5">
+            {coming.map((c, i) => (
+              <motion.div key={c.key} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.08 }} className={i === 1 ? "md:mt-10" : ""}>
+                <Link href={c.href} data-track={`${track}-coming-${c.key}`} className="group block">
+                  <span className="relative block aspect-[16/11] overflow-hidden rounded-2xl md:aspect-[4/5]">
+                    <Image
+                      src={c.img}
+                      alt={c.alt}
+                      width={c.w}
+                      height={c.h}
+                      sizes="(min-width: 768px) 380px, 100vw"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      style={{ objectPosition: c.pos }}
+                    />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                    <span className="absolute left-4 top-4 rounded-full bg-[#F7F4E9] px-3 py-1 text-xs font-semibold text-[#113D33]">{c.chip}</span>
+                    <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
+                      <span className="text-2xl font-semibold leading-tight md:text-3xl">{c.title}</span>
+                      <span aria-hidden="true" className="mb-1 text-xl transition-transform group-hover:translate-x-1">&rarr;</span>
+                    </span>
+                  </span>
+                  <span className="mt-3 block text-sm text-[#113D33]/80" style={{ lineHeight: 1.55 }}>
+                    {c.desc}
+                  </span>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ====== THE REMEDY ROOM: three stops, brand colors only ====== */}
+      <section ref={circuitRef} className="bg-[#113D33] px-5 py-16 text-white md:px-8 md:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="md:flex md:items-end md:justify-between md:gap-10">
+            <div>
+              <Eyebrow dark>The Remedy Room</Eyebrow>
+              <h2 className="mt-3 text-white" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
+                A 40-minute recovery circuit.
+              </h2>
+            </div>
+            <p className="mt-3 max-w-sm text-sm text-white/80 md:mt-0 md:text-right" style={{ lineHeight: 1.55 }}>
+              Three stops, in this order. This is how it runs at Sway Larimer, our Denver flagship, today.
+            </p>
+          </div>
+
+          <ol className="mt-8 grid gap-4 md:mt-10 md:grid-cols-3 md:gap-5">
+            {circuit.map((s, i) => (
+              <motion.li key={s.name} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.1 }} className="relative flex items-center gap-4 md:block">
+                <span className="relative block h-24 w-24 shrink-0 overflow-hidden rounded-2xl md:h-auto md:w-full md:aspect-[16/10]">
+                  <Image src={s.img} alt={s.alt} width={s.w} height={s.h} sizes="(min-width: 768px) 380px, 96px" className="absolute inset-0 h-full w-full object-cover" />
+                </span>
+                <span className="block md:mt-4">
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-3xl font-semibold leading-none text-[#A9D2C5] md:text-4xl">
+                      {s.min}
+                    </span>
+                    <span className="text-xs uppercase tracking-[0.2em] text-white/70">min</span>
+                  </span>
+                  <span className="mt-1.5 block text-lg font-semibold leading-tight">{s.name}</span>
+                  <span className="mt-1 block text-sm text-white/80" style={{ lineHeight: 1.5 }}>
+                    {s.line}
+                  </span>
+                </span>
+                {i < circuit.length - 1 && (
+                  <span aria-hidden="true" className="absolute -right-4 top-[38%] hidden text-xl text-white/50 md:block">
+                    &rarr;
+                  </span>
+                )}
+              </motion.li>
+            ))}
+          </ol>
+
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-6">
+            {cfg.remedy ? (
+              <>
+                <p className="text-sm text-white/85 md:text-base">
+                  Remedy Room membership: {cfg.remedy.visits} visits a month for ${cfg.remedy.price}. Open now, at the regular rate.
+                </p>
+                <Link href={cfg.remedy.href} data-track={`${track}-circuit-remedy`} className="inline-flex min-h-11 items-center rounded-full bg-[#F7F4E9] px-5 text-sm font-semibold text-[#113D33] transition hover:bg-white">
+                  Join the Remedy Room&nbsp;&rarr;
+                </Link>
+              </>
+            ) : (
+              <Link href="/remedy-tech" data-track={`${track}-circuit-more`} className="inline-flex min-h-11 items-center rounded-full border border-white/40 px-5 text-sm font-semibold transition hover:bg-white/10">
+                See the Remedy Room&nbsp;&rarr;
+              </Link>
+            )}
+          </div>
         </div>
       </section>
 
