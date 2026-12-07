@@ -92,7 +92,9 @@ export function giftSites(): GiftSite[] {
       phone: "",
       // The street address is announced closer to opening (the location page says so)
       address: "Union Market, Washington, DC",
-      contactEmail: um.helpEmail,
+      // The owner's inbox: sale notes, guest replies and the address printed on the page and emails
+      // (Emily 12/7/2026: "Anything Union Market can go to Rebecca's right now")
+      contactEmail: "rebecca@swayunionmarket.com",
       timezone: um.timezone,
       zone: "Eastern",
       opening: "Sway Union Market is coming soon to Washington, DC. Until it opens, the gift card can be used at any open Sway or Spavia spa in the United States.",

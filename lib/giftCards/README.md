@@ -35,8 +35,9 @@ gift cards hub's Union Market card now says Purchase Gift Card. What is differen
 - `zone` "Eastern": a scheduled gift goes at 9 a.m. Eastern and every label says so.
 - No holiday bonus (not in `HOLIDAY_BONUS_LOCATIONS`): the free treatment is used at the selling
   location from Jan 1, and it isn't open.
-- Sale notes and reply-to go to the launch site's `helpEmail` (contact@swaywellnessspa.com) until the
-  owner names an inbox.
+- Sale notes, reply-to and the printed contact address go to the owner's inbox, rebecca@swayunionmarket.com
+  (Emily 12/7/2026); set in `lib/giftCards/sites.ts`. The founding checkout's help lines still use the
+  launch site's `helpEmail`.
 - AT OPENING: add the phone and street address, drop `opening`, and the booking link comes back by itself.
 - Staff login: the same one the founding checkout uses there (`lib/launchSites.ts`).
 - Test: `npx tsx scripts/test-gift-launch-site.mts` (add `--env-file=.env.local` and `--live` to

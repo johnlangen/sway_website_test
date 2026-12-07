@@ -25,6 +25,7 @@ assert.equal(um.siteId, "5757939");
 assert.equal(um.locationId, 1);
 assert.equal(um.timezone, "America/New_York");
 assert.equal(um.phone, "");
+assert.equal(um.contactEmail, "rebecca@swayunionmarket.com");
 assert.ok(um.opening && /coming soon/.test(um.opening) && !/—/.test(um.opening));
 assert.ok(um.mindbodyUrl.includes("studioid=5757939"));
 ok("Union Market is a gift site on its own Mindbody, with no phone and an opening line");
