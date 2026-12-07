@@ -64,6 +64,8 @@ const locations = [
     status: "coming-soon" as const,
     image: "/assets/SWAY.jpg",
     href: "/locations/union-market",
+    // Sells gift cards on the site before it opens (12/7/2026, lib/giftCards/sites.ts)
+    giftHref: "/locations/union-market/gift-cards",
   },
 ];
 
@@ -90,9 +92,9 @@ export default function GiftCardsHubPage() {
         // time (no picker flash) for visitors who only have localStorage.
         if (loc?.slug) document.cookie = `sway_loc=${loc.slug}; path=/; max-age=${60 * 60 * 24 * 365}`;
         setSelectedLocation(loc);
-        const match = locations.find((l) => l.slug === loc?.slug && l.status === "open");
+        const match = locations.find((l) => l.slug === loc?.slug && (l.status === "open" || "giftHref" in l));
         if (match && !choosing) {
-          window.location.replace(match.href);
+          window.location.replace("giftHref" in match && match.giftHref ? match.giftHref : match.href);
           return;
         }
       }
@@ -193,7 +195,8 @@ export default function GiftCardsHubPage() {
             ) : (
               <Link
                 key={loc.slug}
-                href={loc.href}
+                href={"giftHref" in loc && loc.giftHref ? loc.giftHref : loc.href}
+                data-track={"giftHref" in loc && loc.giftHref ? `gift-hub-${loc.slug}` : undefined}
                 onClick={() => saveLocation(loc.slug, loc.name)}
                 className={`group relative bg-white/80 text-[#113D33] rounded-2xl overflow-hidden shadow-md transition hover:shadow-xl hover:-translate-y-1 flex flex-col ${
                   isSelected ? "ring-2 ring-[#9ABFB3]" : ""
@@ -223,7 +226,13 @@ export default function GiftCardsHubPage() {
                   </p>
 
                   <div className="mt-auto flex items-center justify-center gap-2 w-full rounded-full py-3 px-5 bg-[#113D33]/80 text-white font-semibold text-sm group-hover:bg-[#113D33] transition">
-                    Learn More<span className="sr-only"> about {loc.name}</span>
+                    {"giftHref" in loc && loc.giftHref ? (
+                      "Purchase Gift Card"
+                    ) : (
+                      <>
+                        Learn More<span className="sr-only"> about {loc.name}</span>
+                      </>
+                    )}
                     <ArrowRight className="w-4 h-4" />
                   </div>
                 </div>

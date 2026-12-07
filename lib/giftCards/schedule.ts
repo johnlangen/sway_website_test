@@ -58,9 +58,10 @@ export function giftScheduledAt(date: string, zone: string, now = new Date()): s
   return new Date(time).toISOString();
 }
 
-export function giftDeliveryLabel(date: string, scheduled: boolean) {
+/** `zone` is the location's own name for its time ("Mountain", "Eastern"; GiftSite.zone) */
+export function giftDeliveryLabel(date: string, scheduled: boolean, zone = "Mountain") {
   return scheduled
-    ? `${new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" })} at 9:00 a.m. Mountain time`
+    ? `${new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" })} at 9:00 a.m. ${zone} time`
     : // The email goes right away; the card itself has the 24-hour activation hold (gift terms)
       "Emailed right after purchase, ready to use 24 hours later";
 }

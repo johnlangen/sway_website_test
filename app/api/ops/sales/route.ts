@@ -12,6 +12,7 @@
 // 5754020, denver-central-park 5754021), always with founding false:
 //   {"at","day","flow":"gift","spa","siteId","saleId":"<Mindbody sale id>","amount",
 //    "founding":false,"attribution":{"first","last"}}                      gift cards, from 10/28/2026
+//      (gift rows also come from union-market 5757939 since 12/7/2026: gift cards on sale before opening)
 //   {"at","day","flow":"membership","spa","siteId","clientContractId","amount":<monthly>,"plan",
 //    "founding":false,"attribution":{"first","last"}}                      memberships
 // saleId / clientContractId are Mindbody's ids at that site (ids repeat across sites: pair them with

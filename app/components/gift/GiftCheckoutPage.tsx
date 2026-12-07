@@ -20,6 +20,8 @@ export default function GiftCheckoutPage({ slug }: { slug: string }) {
           phone: site.phone,
           contactEmail: site.contactEmail,
           timezone: site.timezone,
+          zone: site.zone,
+          opening: site.opening,
           mindbodyUrl: site.mindbodyUrl,
         }}
       />

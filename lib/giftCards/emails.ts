@@ -12,7 +12,8 @@ import { HOLIDAY_BONUS, bonusTerms, bonusWhereLine } from "@/lib/holidayBonus";
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 export type GiftEmailInput = {
-  spa: { name: string; address: string; phone: string; pageUrl: string; bookUrl: string; contactEmail: string };
+  /** phone is empty and `opening` set for a spa that isn't open yet (lib/giftCards/sites.ts) */
+  spa: { name: string; address: string; phone: string; pageUrl: string; bookUrl: string; contactEmail: string; opening?: string };
   title: string;
   recipientName: string;
   senderName: string;
@@ -108,13 +109,13 @@ ${
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.giftUrl, "View, download & print your gift")}</td></tr>
 <tr><td style="padding:26px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>How to use it</strong><br>
-Book a massage, facial or recovery session online or by phone, then give this number at checkout. Your gift card works at any Sway or Spavia spa in the United States, never expires, and is ready to use 24 hours after purchase while the payment is verified.
+Book a massage, facial or recovery session online or by phone, then give this number at checkout. Your gift card works at any Sway or Spavia spa in the United States, never expires, and is ready to use 24 hours after purchase while the payment is verified.${i.spa.opening ? ` ${esc(i.spa.opening)}` : ""}
 </td></tr>
-<tr><td style="padding:22px 32px 0;text-align:center;">${button(i.spa.bookUrl, "Book your visit", false)}</td></tr>
+<tr><td style="padding:22px 32px 0;text-align:center;">${button(i.spa.bookUrl, i.spa.opening ? `See ${i.spa.name}` : "Book your visit", false)}</td></tr>
 <tr><td style="padding:26px 32px 30px;font-size:14px;line-height:1.6;color:${FOREST};">
 <strong>${esc(i.spa.name)}</strong><br>
 ${esc(i.spa.address)}<br>
-<a href="tel:${i.spa.phone.replace(/\D/g, "")}" style="color:${FOREST};">${esc(i.spa.phone)}</a> &middot; <a href="${esc(i.spa.pageUrl)}" style="color:${SAGE};">Hours and details</a><br>
+${i.spa.phone ? `<a href="tel:${i.spa.phone.replace(/\D/g, "")}" style="color:${FOREST};">${esc(i.spa.phone)}</a>` : `<a href="mailto:${esc(i.spa.contactEmail)}" style="color:${FOREST};">${esc(i.spa.contactEmail)}</a>`} &middot; <a href="${esc(i.spa.pageUrl)}" style="color:${SAGE};">${i.spa.opening ? "About this location" : "Hours and details"}</a><br>
 <span style="font-size:12px;color:${MUTED};">Keep this email: the number is your gift card. Treat it like cash.</span>
 </td></tr>`;
   const text = [
@@ -125,9 +126,9 @@ ${esc(i.spa.address)}<br>
     `\nGift card number: ${code}`,
     `Value: ${money(i.value)}, from ${i.spa.name}`,
     `\nView, download or print your gift: ${i.giftUrl}`,
-    `\nHow to use it: book a massage, facial or recovery session online or by phone, then give this number at checkout. Your gift card works at any Sway or Spavia spa in the United States, never expires, and is ready to use 24 hours after purchase while the payment is verified.`,
-    `\nBook: ${i.spa.bookUrl}`,
-    `\n${i.spa.name}\n${i.spa.address}\n${i.spa.phone}\n${i.spa.pageUrl}`,
+    `\nHow to use it: book a massage, facial or recovery session online or by phone, then give this number at checkout. Your gift card works at any Sway or Spavia spa in the United States, never expires, and is ready to use 24 hours after purchase while the payment is verified.${i.spa.opening ? ` ${i.spa.opening}` : ""}`,
+    i.spa.opening ? "" : `\nBook: ${i.spa.bookUrl}`,
+    `\n${i.spa.name}\n${i.spa.address}\n${i.spa.phone || i.spa.contactEmail}\n${i.spa.pageUrl}`,
     `\nKeep this email: the number is your gift card. Treat it like cash.`,
     `\nGift card terms: ${GIFT_CARD_TERMS}`,
   ]
@@ -228,7 +229,7 @@ ${row("Order", `#${i.saleId} &middot; ${esc(i.purchasedOn)}`)}
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.giftUrl, "View, download or print the gift")}</td></tr>
 <tr><td style="padding:22px 32px 30px;font-size:14px;line-height:1.6;color:${FOREST};">
-Want to hand it over yourself? Print it from the link above. Need a change, or did it not arrive? Contact ${esc(i.spa.name)} at <a href="mailto:${esc(i.spa.contactEmail)}" style="color:${SAGE};">${esc(i.spa.contactEmail)}</a> or ${esc(i.spa.phone)}.
+Want to hand it over yourself? Print it from the link above. Need a change, or did it not arrive? Contact ${esc(i.spa.name)} at <a href="mailto:${esc(i.spa.contactEmail)}" style="color:${SAGE};">${esc(i.spa.contactEmail)}</a>${i.spa.phone ? ` or ${esc(i.spa.phone)}` : ""}.
 </td></tr>`;
   const text = [
     `Thank you, ${i.buyerName}. You bought a ${money(i.value)} gift card from ${i.spa.name} for ${i.recipientName}. ${when}`,
@@ -239,7 +240,7 @@ Want to hand it over yourself? Print it from the link above. Need a change, or d
     `From: ${i.spa.name}, ${i.spa.address}`,
     `Order: #${i.saleId}, ${i.purchasedOn}`,
     `\nView, download or print the gift: ${i.giftUrl}`,
-    `\nNeed a change, or did it not arrive? Contact ${i.spa.name} at ${i.spa.contactEmail} or ${i.spa.phone}.`,
+    `\nNeed a change, or did it not arrive? Contact ${i.spa.name} at ${i.spa.contactEmail}${i.spa.phone ? ` or ${i.spa.phone}` : ""}.`,
     `\nGift card terms: ${GIFT_CARD_TERMS}`,
   ].join("\n");
   return { subject, html: shell(subject, `${money(i.value)} gift card for ${i.recipientName}. ${when}`, i.logoUrl, body), text };

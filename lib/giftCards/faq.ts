@@ -22,9 +22,18 @@ const AMOUNT_GUIDE: Record<string, string> = {
   "denver-central-park": "At Sway Central Park, a Remedy Lounge visit is $49.",
 };
 
-export function giftFaqs(opts: { slug?: string; spaName?: string; holidayOn?: boolean } = {}): GiftFaqItem[] {
-  const { slug, spaName, holidayOn } = opts;
+/**
+ * `zone` = the location's name for its time (GiftSite.zone). `opening` = a spa that isn't open yet:
+ * its own first question, in the page's words (GiftSite.opening).
+ */
+export function giftFaqs(opts: { slug?: string; spaName?: string; holidayOn?: boolean; zone?: string; opening?: string } = {}): GiftFaqItem[] {
+  const { slug, spaName, holidayOn, zone = "Mountain", opening } = opts;
   const items: GiftFaqItem[] = [];
+  if (opening && spaName)
+    items.push({
+      q: `Can I buy a ${spaName} gift card before it opens?`,
+      a: `Yes. ${opening} It never expires, so it will be ready for opening day.`,
+    });
   if (holidayOn)
     items.push({
       q: spaName ? `Is there a holiday gift card offer at ${spaName}?` : "Is there a holiday gift card offer at Sway?",
@@ -35,7 +44,7 @@ export function giftFaqs(opts: { slug?: string; spaName?: string; holidayOn?: bo
   items.push(
     {
       q: "Can I schedule a Sway gift card to arrive on a certain day, like Christmas morning or a birthday?",
-      a: `Yes. At checkout, choose "Pick a date" and select any day up to ${GIFT_SCHEDULE_DAYS} days ahead. The gift card email arrives at 9 a.m. Mountain time that day, and your receipt comes right away.`,
+      a: `Yes. At checkout, choose "Pick a date" and select any day up to ${GIFT_SCHEDULE_DAYS} days ahead. The gift card email arrives at 9 a.m. ${zone} time that day, and your receipt comes right away.`,
     },
     {
       q: "Is it too late to buy a gift card for the holidays?",

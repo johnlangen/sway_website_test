@@ -20,6 +20,31 @@ everything Mindbody did wrong in production.
 7. **Done**: the gift (view, download PDF, print) at its private link `#gift=<token>`, the recipient's
    email (now, or scheduled through Resend) and the buyer's receipt.
 
+## Union Market: on sale before opening (12/7/2026)
+
+Emily, 12/7: "Should for sure make gift card available for Union Market!"; John: "ok go ahead". Sway
+Union Market (its own Mindbody, site 5757939, the same five gift cards sold online) is the fourth gift
+site: page `/locations/union-market/gift-cards/` (`LaunchGiftCardsPage`), checkout under it, and the
+gift cards hub's Union Market card now says Purchase Gift Card. What is different, all from
+`lib/giftCards/sites.ts`:
+
+- `opening`: the "coming soon, usable at any open Sway or Spavia spa until then" line. Shown on the
+  page, on the checkout's first screen, review and confirmation, in the gift email (whose button goes
+  to the location page, not a booking page), and as the first question on the page.
+- `phone` is empty (no line before opening): `giftHelp` / `giftReach` give the email instead.
+- `zone` "Eastern": a scheduled gift goes at 9 a.m. Eastern and every label says so.
+- No holiday bonus (not in `HOLIDAY_BONUS_LOCATIONS`): the free treatment is used at the selling
+  location from Jan 1, and it isn't open.
+- Sale notes and reply-to go to the launch site's `helpEmail` (contact@swaywellnessspa.com) until the
+  owner names an inbox.
+- AT OPENING: add the phone and street address, drop `opening`, and the booking link comes back by itself.
+- Staff login: the same one the founding checkout uses there (`lib/launchSites.ts`).
+- Test: `npx tsx scripts/test-gift-launch-site.mts` (add `--env-file=.env.local` and `--live` to
+  read Union Market's Mindbody too). A real-card purchase there is still owed (John).
+- Tracking: nothing new to wire. Flow `gift` with location `union-market`
+  (`node scripts/ops.mjs --loc union-market --funnel gift`), buy buttons `union-market-gc-buy-*`,
+  the hub card `gift-hub-union-market`, sales on the ledger like the other three.
+
 ## Safety rules (don't remove)
 
 - One purchase per order (`purchase:<order>` set NX), across tabs and repeated taps.

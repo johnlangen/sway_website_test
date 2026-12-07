@@ -74,7 +74,7 @@ function fillTerms(raw: unknown, site: GiftSite) {
   return plain(
     raw
       .replace(/<STUDIONAME>/gi, site.name)
-      .replace(/<STUDIOPHONE>/gi, site.phone)
+      .replace(/<STUDIOPHONE>/gi, site.phone || site.contactEmail)
       .replace(/<WEBPAGE>/gi, `https://swaywellnessspa.com/locations/${site.slug}/`),
   );
 }

@@ -22,7 +22,7 @@ import { newCardPayment, sampleCardPayment, storedCardPayment, validateGiftCard,
 import { buyerProfile, giftCardBalance, giftCardRows, giftSaleSince, purchaseGiftCard, purchasesSince } from "./mindbody";
 import { alert, clearUncertain, noteRelease, noteUncertain } from "./alerts";
 import type { GiftSession } from "./auth";
-import type { GiftSite } from "./sites";
+import { giftHelp, type GiftSite } from "./sites";
 
 export type GiftQuote = GiftDetails & {
   id: string;
@@ -298,7 +298,7 @@ export async function commitGift(
   if (open && open !== order) {
     const other = await store.get<PurchaseRecord>(`purchase:${open}`);
     if (other && !other.receipt && other.result.state !== "purchased")
-      throw new GiftError("purchase", `Your earlier gift purchase is still being confirmed, so please don't buy again yet. Check back in a few minutes, or call ${site.name} at ${site.phone}.`, 409);
+      throw new GiftError("purchase", `Your earlier gift purchase is still being confirmed, so please don't buy again yet. Check back in a few minutes, or ${giftHelp(site)}.`, 409);
   }
   // One submission per order, across tabs, sessions and quotes. An uncertain charge is never retried.
   if (!(await store.put(`purchase:${order}`, record, RECORD_TTL, true))) return { ...(await giftStatus(store, site, s, order))!, replay: true };
@@ -327,7 +327,7 @@ export async function commitGift(
         "payment",
         declined
           ? `Your card was declined, so nothing was charged. Check the card details and billing address, try a different card, or check with your bank.`
-          : `Nothing was charged: the spa's system couldn't complete this purchase online just now. Please try again, or call ${site.name} at ${site.phone}.`,
+          : `Nothing was charged: the spa's system couldn't complete this purchase online just now. Please try again, or ${giftHelp(site)}.`,
         409,
       );
     }

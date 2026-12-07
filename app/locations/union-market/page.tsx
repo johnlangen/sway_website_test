@@ -122,7 +122,7 @@ const cfg: LaunchPageConfig = {
         },
     {
       q: "Are Sway gift cards valid at the Union Market location?",
-      a: "Yes. Sway gift cards are valid at all participating Sway locations. Gift cards purchased now can be redeemed at Sway Union Market once we open in DC.",
+      a: "Yes, and you can buy a Sway Union Market gift card online now, on our Union Market gift cards page. It can be used at Sway Union Market once we open in DC, and until then at any open Sway or Spavia spa in the United States. Gift cards never expire.",
     },
   ],
   crossLinks: [

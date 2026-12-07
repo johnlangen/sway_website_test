@@ -105,7 +105,7 @@ async function sendCode(to: string, code: string, site: GiftSite): Promise<boole
         "",
         "If you didn't request this, you can ignore this email. Nothing happens without the code.",
         "",
-        `${site.name} · ${site.phone}`,
+        `${site.name} · ${site.phone || site.contactEmail}`,
       ].join("\n"),
       html: `<div style="font-family:Helvetica,Arial,sans-serif;color:#113D33;max-width:440px;margin:0 auto;padding:24px">
   <p style="font-size:13px;letter-spacing:.15em;text-transform:uppercase;color:#4A776D;margin:0 0 16px">Sway Wellness</p>

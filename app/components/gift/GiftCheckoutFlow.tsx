@@ -27,9 +27,14 @@ import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSugge
 export type PublicGiftSite = {
   slug: string;
   name: string;
+  /** Empty for a spa with no phone line yet */
   phone: string;
   contactEmail: string;
   timezone: string;
+  /** "Mountain", "Eastern": how the 9 a.m. send time is named */
+  zone: string;
+  /** Not open yet: the line shown on the first screen, the review and the confirmation */
+  opening?: string;
   mindbodyUrl: string;
 };
 
@@ -76,6 +81,8 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   const [recovered, setRecovered] = useState(false);
   const [checkFeedback, setCheckFeedback] = useState("");
   const today = giftDate(site.timezone);
+  // "call Sway Larimer at …", or "email Sway Union Market at …" where there is no phone line yet
+  const help = site.phone ? `call ${site.name} at ${site.phone}` : `email ${site.name} at ${site.contactEmail}`;
   const [details, setDetails] = useState<GiftDetails>({
     productId: 0,
     amount: 200,
@@ -408,7 +415,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
         </p>
         {details.message && <p className="mt-3 whitespace-pre-wrap break-words text-sm italic">“{details.message}”</p>}
         <p className="mt-5 border-t border-[#113D33]/10 pt-5 text-xs leading-relaxed text-[#113D33]/75">
-          {giftDeliveryLabel(details.deliveryDate, scheduled)}. Print or download it anytime from its private link.
+          {giftDeliveryLabel(details.deliveryDate, scheduled, site.zone)}. Print or download it anytime from its private link.
         </p>
       </div>
     </div>
@@ -445,6 +452,13 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
           {titles[step]}
         </h1>
 
+        {/* A spa that isn't open yet says so before the amount, on the review and with the confirmation */}
+        {site.opening && ["gift", "review", "done"].includes(step) && (
+          <p role="note" className="mt-5 max-w-2xl rounded-2xl bg-[#D7E5DD] px-5 py-4 text-sm leading-relaxed">
+            {site.opening}
+          </p>
+        )}
+
         {!["done", "loading"].includes(step) && product && (
           <details className="mt-5 rounded-2xl bg-white p-4 shadow-sm lg:hidden">
             <summary className="cursor-pointer text-sm font-semibold">
@@ -469,7 +483,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
             {step === "loading" &&
               (paused ? (
                 <div className="rounded-2xl bg-white p-6 shadow-sm">
-                  <p className="leading-relaxed">Online gift cards are paused for a moment. You can still buy one through our Mindbody store, or call {site.name} at {site.phone}.</p>
+                  <p className="leading-relaxed">Online gift cards are paused for a moment. You can still buy one through our Mindbody store, or {help}.</p>
                   <a href={site.mindbodyUrl} className={`${button} mt-5`}>
                     Buy a gift card on Mindbody
                   </a>
@@ -755,7 +769,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         onChange={(e) => setDetails((d) => ({ ...d, deliveryDate: e.target.value }))}
                         className={field}
                       />
-                      <p className="mt-1.5 text-sm text-[#113D33]/75">Sent at 9 a.m. Mountain time, up to 29 days ahead. Your receipt comes today.</p>
+                      <p className="mt-1.5 text-sm text-[#113D33]/75">Sent at 9 a.m. {site.zone} time, up to 29 days ahead. Your receipt comes today.</p>
                       {fieldError("deliveryDate")}
                     </div>
                   )}
@@ -1084,7 +1098,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     </div>
                     <div>
                       <dt className="text-[#113D33]/75">Delivery</dt>
-                      <dd>{giftDeliveryLabel(quote.deliveryDate, quote.deliveryDate !== today)}</dd>
+                      <dd>{giftDeliveryLabel(quote.deliveryDate, quote.deliveryDate !== today, site.zone)}</dd>
                     </div>
                     <div>
                       <dt className="text-[#113D33]/75">Issued by</dt>
@@ -1223,7 +1237,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 {result.saleId && <p className="mt-2 text-sm">Order number: {result.saleId}</p>}
                 {waiting && waitedLong && (
                   <p className="mt-4 text-sm" role="status">
-                    Still checking after 10 minutes. Please don’t buy again: call {site.name} at {site.phone} with reference {result.reference} and we’ll sort it out.
+                    Still checking after 10 minutes. Please don’t buy again: {help} with reference {result.reference} and we’ll sort it out.
                   </p>
                 )}
                 {(result.state === "unconfirmed" || result.state === "pending" || result.deliveryCheckNeeded) && (
@@ -1289,11 +1303,17 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
             Prefer to buy through Mindbody?<span className="sr-only"> (opens in new tab)</span>
           </a>
           <br />
-          Questions? Call {site.name} at{" "}
-          <a className="underline underline-offset-4" href={`tel:${site.phone.replace(/\D/g, "")}`}>
-            {site.phone}
-          </a>{" "}
-          or email{" "}
+          {site.phone ? (
+            <>
+              Questions? Call {site.name} at{" "}
+              <a className="underline underline-offset-4" href={`tel:${site.phone.replace(/\D/g, "")}`}>
+                {site.phone}
+              </a>{" "}
+              or email{" "}
+            </>
+          ) : (
+            <>Questions? Email {site.name} at </>
+          )}
           <a className="underline underline-offset-4" href={`mailto:${site.contactEmail}`}>
             {site.contactEmail}
           </a>

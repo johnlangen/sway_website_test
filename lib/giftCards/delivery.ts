@@ -31,7 +31,7 @@ import { issueBonusCode } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
 import { RECORD_TTL, type GiftResult, type PurchaseRecord } from "./checkout";
-import { bookPath, giftCheckoutPath, giftSite, publicOrigin, type GiftSite } from "./sites";
+import { bookPath, giftCheckoutPath, giftReach, giftSite, publicOrigin, type GiftSite } from "./sites";
 
 export type IssuedGift = {
   slug: string;
@@ -148,7 +148,8 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     slug: site.slug,
     spa: site.name,
     address: site.address,
-    phone: site.phone,
+    // How to reach the spa: its phone, or its email where there is no phone line yet
+    phone: giftReach(site),
     title: q.title,
     recipient: q.recipient,
     sender: q.sender,
@@ -168,8 +169,10 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     address: site.address,
     phone: site.phone,
     pageUrl: `${origin}/locations/${site.slug}/`,
-    bookUrl: `${origin}${bookPath(site.slug)}`,
+    // A spa that isn't open yet has nothing to book: the button goes to its page
+    bookUrl: site.opening ? `${origin}/locations/${site.slug}/` : `${origin}${bookPath(site.slug)}`,
     contactEmail: site.contactEmail,
+    opening: site.opening,
   };
   const base = {
     spa,
@@ -184,13 +187,13 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     logoUrl: `${origin}/gift-cards/sway-logo-white.png`,
   };
   const scheduled = Boolean(q.scheduledAt && Date.parse(q.scheduledAt) > Date.now());
-  const deliveryLabel = q.scheduledAt ? giftDeliveryLabel(q.deliveryDate, true) : "Right after purchase";
+  const deliveryLabel = q.scheduledAt ? giftDeliveryLabel(q.deliveryDate, true, site.zone) : "Right after purchase";
   // Holiday bonus (lib/holidayBonus.ts), fixed at quote time. The same card always gets the same
   // code, so a repeat run is safe, and a code that can't be issued never holds up the gift: the next
   // run (the guest's status check or the reconcile job) tries again.
   const bonus = q.giftBonus;
   const bonusLater = Boolean(bonus?.scheduledAt && Date.parse(bonus.scheduledAt) > Date.now());
-  const bonusWhen = bonus?.scheduledAt ? `on ${giftDeliveryLabel(bonus.date, true)}` : "right away";
+  const bonusWhen = bonus?.scheduledAt ? `on ${giftDeliveryLabel(bonus.date, true, site.zone)}` : "right away";
   let bonusCode = "";
   if (bonus) {
     try {
@@ -342,7 +345,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
           bonus: !bonusCode
             ? "Your purchase includes a free holiday bonus treatment. Its code is still being prepared: use “Check email delivery” below to check again."
             : bonusDelivery?.id
-              ? `Holiday bonus: the code for a free ${site.name} treatment is ${bonusLater ? `scheduled for ${giftDeliveryLabel(bonus.date, true)}` : "on its way"} to ${bonus.email}.`
+              ? `Holiday bonus: the code for a free ${site.name} treatment is ${bonusLater ? `scheduled for ${giftDeliveryLabel(bonus.date, true, site.zone)}` : "on its way"} to ${bonus.email}.`
               : `Holiday bonus: the code for a free ${site.name} treatment hasn't been emailed yet. Use “Check email delivery” below, or contact ${site.name}.`,
         }
       : {}),

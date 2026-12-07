@@ -238,7 +238,12 @@ export function membershipSaleFor(row: LedgerRow, day: string, siteIds: Record<s
 export async function openSpaWebsiteSales(days: string[]): Promise<(WebsiteGiftSale | WebsiteMembershipSale)[]> {
   const r = redis();
   if (!r || !days.length) return [];
-  const siteIds = Object.fromEntries(giftSites().map((s) => [s.slug, s.siteId]));
+  // Gift cards: every spa with a gift checkout, Union Market included since 12/7/2026 (not open
+  // yet). Memberships: the OPEN spas only; a launch site's memberships are foundingSales' rows, and
+  // listing them here too would send each one twice.
+  const sites = giftSites();
+  const giftIds = Object.fromEntries(sites.map((s) => [s.slug, s.siteId]));
+  const openIds = Object.fromEntries(sites.filter((s) => !s.opening).map((s) => [s.slug, s.siteId]));
   const p = r.pipeline();
   for (const d of days) p.lrange(`${OPS_PREFIX}ledger:${d}`, 0, -1);
   const lists = (await p.exec()) as unknown[][];
@@ -251,7 +256,7 @@ export async function openSpaWebsiteSales(days: string[]): Promise<(WebsiteGiftS
       } catch {
         continue;
       }
-      const sale = giftSaleFor(row, days[i], siteIds) ?? membershipSaleFor(row, days[i], siteIds);
+      const sale = giftSaleFor(row, days[i], giftIds) ?? membershipSaleFor(row, days[i], openIds);
       if (sale) out.push(sale);
     }
   });

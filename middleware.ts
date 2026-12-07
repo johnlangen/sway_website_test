@@ -29,6 +29,10 @@ const OPEN_LOCATIONS = new Set([
   "denver-central-park",
 ]);
 
+// Coming-soon locations that sell gift cards on the site (lib/giftCards/sites.ts): the gift cards
+// hub goes straight to theirs, like an open location's.
+const GIFT_LOCATIONS = new Set(["union-market"]);
+
 // Coming-soon locations with a founding membership page: where Join the Club lands for them.
 const FOUNDING_LOCATIONS = new Set(["union-market", "knox-henderson"]);
 
@@ -47,7 +51,8 @@ export function middleware(req: NextRequest) {
 
   const slug = req.cookies.get("sway_loc")?.value;
   const founding = hub === "membership" && !!slug && FOUNDING_LOCATIONS.has(slug);
-  if (!slug || !(OPEN_LOCATIONS.has(slug) || founding)) return NextResponse.next();
+  const gift = hub === "gift-cards" && !!slug && GIFT_LOCATIONS.has(slug);
+  if (!slug || !(OPEN_LOCATIONS.has(slug) || founding || gift)) return NextResponse.next();
 
   const dest = url.clone();
   dest.pathname = founding ? `/locations/${slug}/founding-membership/` : `/locations/${slug}/${hub}/`;

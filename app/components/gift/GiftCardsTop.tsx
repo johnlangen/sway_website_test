@@ -54,6 +54,7 @@ export default function GiftCardsTop({
   cityState,
   title,
   blurb,
+  note,
   badges,
   srOnly,
   buyHref,
@@ -61,13 +62,15 @@ export default function GiftCardsTop({
   holidayOn,
   tiles,
 }: {
-  /** Tracking prefix: larimer | rino | central-park */
+  /** Tracking prefix: larimer | rino | central-park | union-market */
   where: string;
   slug: string;
   spaName: string;
   cityState: string;
   title: string;
   blurb: string;
+  /** A spa that isn't open yet: the line under the blurb (GiftSite.opening) */
+  note?: string;
   /** Review badges (Larimer only: the clubs have their own Google listings) */
   badges?: ReactNode;
   /** The plain-words paragraph for screen readers and search */
@@ -97,6 +100,11 @@ export default function GiftCardsTop({
             </p>
             <h1 className="mt-4 text-4xl font-semibold leading-[1.08] tracking-tight md:text-[3.25rem]">{title}</h1>
             <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-[#113D33]/75 md:mx-0 md:text-lg">{blurb}</p>
+            {note && (
+              <p role="note" className="mx-auto mt-5 max-w-md rounded-2xl bg-[#D7E5DD] px-5 py-4 text-left text-sm leading-relaxed md:mx-0">
+                {note}
+              </p>
+            )}
             {badges && <div className="mt-4 flex flex-col items-center gap-2 sm:flex-row sm:justify-center sm:gap-4 md:justify-start">{badges}</div>}
 
             {!external && <HolidayBonusNotice where={`${where}-gift-cards`} slug={slug} spaName={spaName} className="mt-6" />}
