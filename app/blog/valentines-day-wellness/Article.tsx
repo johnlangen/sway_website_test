@@ -11,6 +11,7 @@ import { VALENTINE_FAQS } from "./faqs";
  * optimized for mobile").
  *
  * Built phone first, one column:
+ *  Feb 14, 2027 is also Super Bowl Sunday (LXI, SoFi Stadium): the Sunday plan starts at noon and ends before the game.
  *  1. A full photo opening (the lantern hallway at Larimer) with the date and a live day count.
  *  2. "Plan yours": three taps (who, what, Remedy Room or not) write the afternoon as a timeline with
  *     the real clock times, how long it takes and what it costs at Larimer drop-in prices.
@@ -41,7 +42,7 @@ const WHO: Record<Who, { label: string; n: number; forN: string; day: string; st
     n: 2,
     forN: "for two",
     day: "Sunday, February 14",
-    start: 13 * 60,
+    start: 12 * 60,
     img: "/assets/founding-massage-lamp.jpg",
     alt: "A massage therapist working on a guest's back by lamplight",
     pos: "object-center",
@@ -107,7 +108,7 @@ function buildPlan(who: Who, treat: Treat, remedy: boolean) {
     },
   };
   const endStep: Record<Who, [string, string]> = {
-    partner: ["Dinner on Larimer Square", "You are already there. Walk out the door and pick a table."],
+    partner: ["Dinner, or the game", "It is also Super Bowl Sunday. You are done hours before the late afternoon kickoff. If neither of you cares, Larimer Square is right outside."],
     friends: ["Brunch", "Compare notes. Larimer Square is right outside."],
     solo: ["The rest of the day is yours", "Monday the 15th is a holiday for a lot of people. Use it."],
   };
@@ -221,7 +222,7 @@ export default function ValentinesDayWellnessBlogLayout() {
           className="-z-10 object-cover object-[40%_center]"
         />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 via-black/20 to-black/80" />
-        <div className="sway-hero-enter mx-auto w-full max-w-[1050px] px-6 pb-10 md:pb-16">
+        <div className="sway-hero-enter mx-auto w-full max-w-[800px] px-6 pb-10 md:pb-16">
           <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]">
             <span className="rounded-[3px] bg-[#F7F4E9] px-3 py-1.5 text-[#113D33]">Sunday · February 14 · 2027</span>
             {days !== null && (
@@ -251,7 +252,7 @@ export default function ValentinesDayWellnessBlogLayout() {
           </div>
           <p className="text-xl leading-relaxed md:text-2xl md:leading-relaxed">
             Valentine&apos;s Day lands on a Sunday in 2027, which makes it a whole weekend. Friday night, Galentine&apos;s on Saturday, the day itself, and a Monday holiday
-            if you miss it.
+            if you miss it. Sunday the 14th is also Super Bowl Sunday, so there is a plan for that too.
           </p>
         </div>
 
@@ -392,7 +393,8 @@ export default function ValentinesDayWellnessBlogLayout() {
             ))}
           </ol>
           <p className="text-[15px] leading-relaxed text-[#113D33]/80">
-            Hours are Sway Larimer&apos;s. Sunday is the shortest day of the four, so its afternoon times go first.
+            Hours are Sway Larimer&apos;s. Sunday the 14th is also Super Bowl Sunday, and the game kicks off late afternoon in Denver. Book late morning or early afternoon and you
+            are home in time, or have the evening to yourselves if you are skipping it.
           </p>
         </section>
 

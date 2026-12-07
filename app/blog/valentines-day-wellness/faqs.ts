@@ -6,6 +6,10 @@ export const VALENTINE_FAQS: { q: string; a: string }[] = [
     a: "Yes. Valentine's Day is Sunday, February 14, 2027, and Sway Larimer keeps its regular Sunday hours, 11 a.m. to 6 p.m. It is open 10 a.m. to 8 p.m. on Friday the 12th and 9 a.m. to 6 p.m. on Saturday the 13th.",
   },
   {
+    q: "Is Valentine's Day 2027 the same day as the Super Bowl?",
+    a: "Yes. Super Bowl LXI is Sunday, February 14, 2027, the first time the game has landed on Valentine's Day. It kicks off in the late afternoon Denver time, so a late morning or early afternoon visit at Sway Larimer, which opens at 11 a.m., finishes well before the game.",
+  },
+  {
     q: "Can we get a couples massage in the same room?",
     a: "Not in the same room. You book two massages at the same time, and each of you has your own massage therapist in private rooms right next to each other. You do not have to choose the same massage. The Remedy Room is the shared part: sauna, cold plunge, compression therapy and LED light, together.",
   },

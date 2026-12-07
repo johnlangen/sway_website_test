@@ -6,7 +6,7 @@ import { VALENTINE_FAQS } from "./faqs";
 // the sitemap's lastModified move together.
 const title = "Valentine's Day Spa Ideas in Denver for 2027 | Sway Wellness Spa";
 const description =
-  "Valentine's Day is Sunday, February 14, 2027. Three plans at Sway in Denver, with times and prices: a spa date for two, a Galentine's day with friends, or a visit on your own. Plus gift cards.";
+  "Valentine's Day is Sunday, February 14, 2027, and Super Bowl Sunday too. Three plans at Sway in Denver, with times and prices: a spa date for two, a Galentine's day with friends, or a visit on your own. Plus gift cards.";
 const url = "https://swaywellnessspa.com/blog/valentines-day-wellness/";
 const image = "https://swaywellnessspa.com/assets/blog6.jpg";
 
