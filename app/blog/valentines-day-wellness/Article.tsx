@@ -1,202 +1,161 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { VALENTINE_FAQS } from "./faqs";
 
 /**
- * Valentine's Day 2027 (rewritten 12/7/2026; the 2025 post was five paragraphs of prose).
- * The content is three plans, so the page is three plans: pick who you are spending it with and
- * the afternoon is drawn as a timeline. Under it, February 2027 as a real calendar with the dates
- * that matter, then the gift card route. Brand palette only; the gift card art carries the color.
+ * Valentine's Day 2027. Second design, 12/7/2026 (John on the first: "this looks horrible... you just
+ * copied the fan of three images. have a very elongated image and section there. make sure its
+ * optimized for mobile").
  *
- * Every price, hour and date here is a real one (Larimer drop-in prices and hours, Dec 2026; gift
- * card rules from lib/giftCards). Check them again before each February.
+ * Built phone first, one column:
+ *  1. A full photo opening (the lantern hallway at Larimer) with the date and a live day count.
+ *  2. "Plan yours": three taps (who, what, Remedy Room or not) write the afternoon as a timeline with
+ *     the real clock times, how long it takes and what it costs at Larimer drop-in prices.
+ *  3. The four days of the weekend as large dates with that day's hours.
+ *  4. The gift card route as a preview you can change (design, amount).
+ * Brand palette only. No photo is shown wider than its file, and none in a tall column.
  *
- * Tracked (first-party clicks): plan tabs `blog-vday-tab-<plan>`, plan buttons `blog-vday-plan-<plan>`,
- * the short version `blog-vday-short-book` / `-gift`, gift section `blog-vday-gift`, questions `blog-vday-faq-<n>`, locations
- * `blog-vday-loc-<slug>`, bottom `blog-vday-bottom-book` / `-gift`.
+ * Every price, hour and date is real (Larimer, December 2026; gift rules from lib/giftCards). Check
+ * them before each February.
+ *
+ * Tracked (first-party clicks): builder taps `blog-vday-who-<who>`, `blog-vday-treat-<treat>`,
+ * `blog-vday-remedy-<yes|no>`; the plan's buttons `blog-vday-book-<who>-<treat>` and
+ * `blog-vday-book-remedy`; top `blog-vday-hero-plan` / `-gift`; gift preview `blog-vday-design-<name>`,
+ * `blog-vday-amount-<n>`, `blog-vday-gift`; `blog-vday-loc-<slug>`; `blog-vday-faq-<n>`;
+ * bottom `blog-vday-bottom-book` / `-gift`.
  */
 
-const ART = "/gift-cards/art/";
-// Real designs from the gift card checkout, each 480px wide and shown smaller
-const CARDS = [
-  { src: `${ART}xoxo-thumbnail-a34ad464e571118a.jpg`, alt: "Sway gift card design in deep red with a lipstick kiss that reads XOXO", tilt: "-rotate-6 translate-x-6 translate-y-3" },
-  { src: `${ART}with-love-thumbnail-520443b136e627f3.jpg`, alt: "Sway gift card design in forest green that reads For You, With Love", tilt: "z-10" },
-  { src: `${ART}just-for-you-thumbnail-01c8e02a0793f0b3.jpg`, alt: "Sway gift card design with two friends in spa robes that reads Just for you", tilt: "rotate-6 -translate-x-6 translate-y-3" },
-];
-
-type Step = { time: string; title: string; text: React.ReactNode };
-type Plan = {
-  key: "partner" | "friends" | "solo";
-  tab: string;
-  day: string;
-  headline: string;
-  img: string;
-  alt: string;
-  w: number;
-  h: number;
-  steps: Step[];
-  cost: string;
-  costDetail: string;
-  cta: string;
-  href: string;
-};
-
+const FOREST = "#113D33";
+const card = "rounded-[4px] bg-white shadow-[0_10px_30px_-18px_rgba(17,61,51,0.25)]";
 const link = "font-semibold underline underline-offset-4 hover:no-underline";
 
-const PLANS: Plan[] = [
-  {
-    key: "partner",
-    tab: "With a partner",
-    day: "Sunday, February 14 · Sway Larimer",
-    headline: "Two massages, then the Remedy Room together",
-    img: "/assets/homepage-massage.jpg",
-    alt: "The treatment hallway at Sway Larimer, with curtained private rooms under paper lanterns",
-    w: 2400,
-    h: 1600,
-    steps: [
-      { time: "12:45", title: "Arrive 15 minutes early", text: "Check in together and put the phones away." },
-      {
-        time: "1:00",
-        title: "Two massages at the same time",
-        text: (
-          <>
-            Each of you has your own massage therapist, in private rooms right next to each other. You do not have to pick the same{" "}
-            <Link href="/massages/" className={link}>
-              massage
-            </Link>
-            : one of you can have Salt Stone while the other has Deep Tissue.
-          </>
-        ),
-      },
-      {
-        time: "2:15",
-        title: "The Remedy Room, together",
-        text: (
-          <>
-            This part you share. Forty minutes of traditional sauna, cold plunge, compression therapy and LED light in the{" "}
-            <Link href="/remedy-tech/" className={link}>
-              Remedy Room
-            </Link>
-            . Someone always has to go in the cold plunge first.
-          </>
-        ),
-      },
-      { time: "3:15", title: "Dinner on Larimer Square", text: "You are already there. Walk out the door and pick a table." },
-    ],
-    cost: "From $376 for two",
-    costDetail: "Two 50-minute Essential massages ($139 each) and two Remedy Room visits ($49 each), at drop-in prices. Premier massages like Salt Stone and Deep Tissue are $169.",
-    cta: "Book for two at Sway Larimer",
-    href: "/locations/denver-larimer/book/",
-  },
-  {
-    key: "friends",
-    tab: "With friends",
-    day: "Saturday, February 13 · Galentine's Day",
-    headline: "Sauna and cold plunge first, treatments after",
-    img: "/assets/remedy-room3.jpg",
-    alt: "The Remedy Room at Sway Larimer, with one guest in the cold plunge and another resting nearby",
-    w: 1920,
-    h: 1280,
-    steps: [
-      { time: "9:45", title: "Meet at the door", text: "Sway Larimer opens at 9 on Saturdays. Coffee first if you need it." },
-      {
-        time: "10:00",
-        title: "The Remedy Room, together",
-        text: (
-          <>
-            Forty minutes of sauna, cold plunge, compression therapy and LED light, in the same room at the same time. Up to three of you can book together online. For
-            four or more, start with{" "}
-            <Link href="/group-events/" className={link}>
-              group events
-            </Link>
-            .
-          </>
-        ),
-      },
-      {
-        time: "11:00",
-        title: "Split up, same start time",
-        text: (
-          <>
-            A{" "}
-            <Link href="/facials/" className={link}>
-              facial
-            </Link>{" "}
-            for one, a massage for another, and{" "}
-            <Link href="/aescape/" className={link}>
-              Aescape robot massage
-            </Link>{" "}
-            for whoever is curious. Everyone finishes around the same time.
-          </>
-        ),
-      },
-      { time: "12:15", title: "Brunch", text: "Compare notes. Larimer Square is right outside." },
-    ],
-    cost: "From $188 each",
-    costDetail: "A Remedy Room visit ($49) and a 50-minute Essential massage or facial ($139), at drop-in prices.",
-    cta: "Book at Sway Larimer",
-    href: "/locations/denver-larimer/book/",
-  },
-  {
-    key: "solo",
-    tab: "On your own",
-    day: "Any day you like · Monday, February 15 is Presidents' Day",
-    headline: "One treatment you would not book for anyone else",
-    img: "/assets/facialExperiences.jpg",
-    alt: "Close-up of a guest's skin with a dab of hydrating treatment, seen through green leaves",
-    w: 2400,
-    h: 1593,
-    steps: [
-      { time: "0:00", title: "Arrive 15 minutes early", text: "Nobody to coordinate with. Settle in." },
-      {
-        time: "0:15",
-        title: "Pick one treatment",
-        text: (
-          <>
-            For dry winter skin, the Glow Getter Hydration Facial. For your shoulders, a Signature Massage, which is light to medium pressure. If you want deep
-            pressure, book Deep Tissue. If you would rather not talk to anyone at all, Aescape robot massage runs 15, 30, 45 or 60 minutes.
-          </>
-        ),
-      },
-      { time: "1:15", title: "Add the Remedy Room", text: "Forty minutes of sauna, cold plunge, compression therapy and LED light." },
-      {
-        time: "2:00",
-        title: "Make it a habit",
-        text: (
-          <>
-            If this is the best hour of your month, a{" "}
-            <Link href="/membership/" className={link}>
-              membership
-            </Link>{" "}
-            puts one on the calendar every month.
-          </>
-        ),
-      },
-    ],
-    cost: "From $188",
-    costDetail: "A 50-minute Essential massage or facial ($139) and a Remedy Room visit ($49), at drop-in prices. Glow Getter is a Premier facial at $169.",
-    cta: "Book at Sway Larimer",
-    href: "/locations/denver-larimer/book/",
-  },
-];
+type Who = "partner" | "friends" | "solo";
+type Treat = "massage" | "facial" | "aescape";
 
-// February 2027 starts on a Monday. Sunday-first grid: one blank, then 1 to 28.
-const CAL_NOTES: Record<number, { label: string; tone: string }> = {
-  12: { label: "Open until 8", tone: "bg-[#C9DDD2] text-[#113D33]" },
-  13: { label: "Galentine's", tone: "bg-[#4A776D] text-white" },
-  14: { label: "Valentine's", tone: "bg-[#113D33] text-white" },
-  15: { label: "Presidents' Day", tone: "bg-[#C9DDD2] text-[#113D33]" },
+const WHO: Record<Who, { label: string; n: number; forN: string; day: string; start: number; img: string; alt: string; pos: string }> = {
+  partner: {
+    label: "A partner",
+    n: 2,
+    forN: "for two",
+    day: "Sunday, February 14",
+    start: 13 * 60,
+    img: "/assets/founding-massage-lamp.jpg",
+    alt: "A massage therapist working on a guest's back by lamplight",
+    pos: "object-center",
+  },
+  friends: {
+    label: "Friends",
+    n: 3,
+    forN: "for three",
+    day: "Saturday, February 13 · Galentine's Day",
+    start: 10 * 60,
+    img: "/assets/blog6.jpg",
+    alt: "Two friends in white spa robes, smiling",
+    pos: "object-top",
+  },
+  solo: {
+    label: "Just me",
+    n: 1,
+    forN: "for one",
+    day: "Monday, February 15 · Presidents' Day",
+    start: 11 * 60,
+    img: "/assets/facialExperiences.jpg",
+    alt: "Close-up of a guest's skin with a dab of hydrating treatment",
+    pos: "object-center",
+  },
 };
 
-const DATES = [
-  { date: "Jan 16", title: "Gift card scheduling opens", text: "Delivery dates open 29 days ahead. From January 16 you can set a gift card to arrive at 9 a.m. on Valentine's morning." },
-  { date: "Fri, Feb 12", title: "The easy night", text: "Sway Larimer is open 10 a.m. to 8 p.m. An after-work visit, then dinner." },
-  { date: "Sat, Feb 13", title: "Galentine's Day", text: "Open 9 a.m. to 6 p.m. Also the last day to buy a gift card they can book with on the 14th." },
-  { date: "Sun, Feb 14", title: "Valentine's Day", text: "Open 11 a.m. to 6 p.m. A shorter day, so the afternoon times go first." },
-  { date: "Mon, Feb 15", title: "Presidents' Day", text: "Open 10 a.m. to 8 p.m. If the weekend is full, celebrate a day late." },
+const TREAT: Record<Treat, { label: string; price: number; mins: number; item: string; href: string }> = {
+  massage: { label: "Massage", price: 139, mins: 50, item: "50-minute Essential massage", href: "/locations/denver-larimer/book/" },
+  facial: { label: "Facial", price: 139, mins: 50, item: "50-minute Essential facial", href: "/locations/denver-larimer/book/" },
+  aescape: { label: "Aescape robot massage", price: 69, mins: 30, item: "30-minute Aescape session", href: "/locations/denver-larimer/book-aescape/" },
+};
+const REMEDY = { price: 49, mins: 40 };
+
+const clock = (m: number) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`;
+const up15 = (m: number) => Math.ceil(m / 15) * 15;
+const span = (m: number) => {
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return `${h ? `${h} hr` : ""}${h && r ? " " : ""}${r ? `${r} min` : ""}`;
+};
+
+/** What the three taps add up to: the steps with clock times, the time it takes, the price. */
+function buildPlan(who: Who, treat: Treat, remedy: boolean) {
+  const w = WHO[who];
+  const t = TREAT[treat];
+  const count = who === "partner" ? "Two" : who === "friends" ? "Three" : "One";
+
+  const treatStep: Record<Treat, Record<Who, [string, string]>> = {
+    massage: {
+      partner: ["Two massages at the same time", "Each of you has your own massage therapist, in private rooms right next to each other. You do not have to pick the same massage."],
+      friends: ["A massage each, same start time", "Each of you has your own massage therapist and your own private room. Three at once depends on what is open, so book early."],
+      solo: ["A Signature Massage", "Light to medium pressure. If you want deep pressure, book Deep Tissue instead, a Premier massage at $169."],
+    },
+    facial: {
+      partner: ["A facial each", "With a licensed esthetician. If two at the same time are not open, book them back to back. Glow Getter Hydration, a Premier facial at $169, is the one for dry winter skin."],
+      friends: ["A facial each", "With a licensed esthetician. Three at once is rare, so book them back to back, or mix in a massage and finish together."],
+      solo: ["A facial", "With a licensed esthetician. Glow Getter Hydration, a Premier facial at $169, is the one for dry winter skin."],
+    },
+    aescape: {
+      partner: ["Aescape robot massage", "A 30-minute full body session each. Book your times next to each other. Sessions also come in 15, 45 and 60 minutes."],
+      friends: ["Aescape robot massage", "A 30-minute full body session each. Book your times next to each other. Sessions also come in 15, 45 and 60 minutes."],
+      solo: ["Aescape robot massage", "A 30-minute full body session, and you do not have to talk to anyone. Sessions also come in 15, 45 and 60 minutes."],
+    },
+  };
+  const endStep: Record<Who, [string, string]> = {
+    partner: ["Dinner on Larimer Square", "You are already there. Walk out the door and pick a table."],
+    friends: ["Brunch", "Compare notes. Larimer Square is right outside."],
+    solo: ["The rest of the day is yours", "Monday the 15th is a holiday for a lot of people. Use it."],
+  };
+
+  const steps: { at: number; title: string; text: string }[] = [
+    { at: w.start - 15, title: "Arrive 15 minutes early", text: who === "solo" ? "Nobody to coordinate with. Settle in." : "Check in together and put the phones away." },
+    { at: w.start, title: treatStep[treat][who][0], text: treatStep[treat][who][1] },
+  ];
+  let end = w.start + up15(t.mins + 15);
+  if (remedy) {
+    steps.push({
+      at: end,
+      title: who === "solo" ? "The Remedy Room" : "The Remedy Room, together",
+      text:
+        who === "solo"
+          ? "Forty minutes of traditional sauna, cold plunge, compression therapy and LED light."
+          : `This part you share: 40 minutes of traditional sauna, cold plunge, compression therapy and LED light.${who === "friends" ? " Up to three can book the same time online." : ""}`,
+    });
+    end += up15(REMEDY.mins + 20);
+  }
+  steps.push({ at: end, title: endStep[who][0], text: endStep[who][1] });
+
+  const treatWord = treat === "aescape" ? "Aescape" : treat === "massage" ? (who === "solo" ? "A massage" : `${count} massages`) : who === "solo" ? "A facial" : `${count} facials`;
+  const headline = `${treat === "aescape" && who !== "solo" ? "Aescape for each of you" : treatWord}${remedy ? `, then the Remedy Room${who === "solo" ? "" : " together"}` : ""}`;
+  const total = w.n * (t.price + (remedy ? REMEDY.price : 0));
+  const sum = `${w.n} × $${t.price} ${t.item}${remedy ? `, ${w.n} × $${REMEDY.price} Remedy Room` : ""}`;
+  return { w, t, steps, headline, total, sum, length: span(end - (w.start - 15)) };
+}
+
+// The weekend, as the four days it is. Hours are Sway Larimer's regular hours.
+const DAYS = [
+  { n: "12", dow: "Friday", name: "The easy night", hours: "10 a.m. to 8 p.m.", tone: "bg-white text-[#113D33]" },
+  { n: "13", dow: "Saturday", name: "Galentine's Day", hours: "9 a.m. to 6 p.m.", tone: "bg-[#C9DDD2] text-[#113D33]" },
+  { n: "14", dow: "Sunday", name: "Valentine's Day", hours: "11 a.m. to 6 p.m.", tone: "bg-[#113D33] text-white" },
+  { n: "15", dow: "Monday", name: "Presidents' Day", hours: "10 a.m. to 8 p.m.", tone: "bg-white text-[#113D33]" },
+];
+
+const ART = "/gift-cards/art/";
+// Real designs from the gift card checkout (480px files, shown at 280px or less)
+const DESIGNS = [
+  { key: "with-love", name: "With Love", src: `${ART}with-love-thumbnail-520443b136e627f3.jpg`, alt: "Sway gift card design in forest green that reads For You, With Love" },
+  { key: "xoxo", name: "XOXO", src: `${ART}xoxo-thumbnail-a34ad464e571118a.jpg`, alt: "Sway gift card design in deep red with a lipstick kiss that reads XOXO" },
+  { key: "just-for-you", name: "Just for you", src: `${ART}just-for-you-thumbnail-01c8e02a0793f0b3.jpg`, alt: "Sway gift card design with two friends in spa robes that reads Just for you" },
+];
+const AMOUNTS = [
+  { amount: 150, covers: "A 50-minute massage or facial ($139)." },
+  { amount: 200, covers: "A massage or facial and a Remedy Room visit ($188)." },
+  { amount: 400, covers: "The whole date for two: two massages and two Remedy Room visits ($376)." },
 ];
 
 const LOCATIONS = [
@@ -212,305 +171,370 @@ const RELATED = [
   { href: "/blog/bachelorette-spa-day/", title: "Bachelorette Spa Packages in Denver", note: "For when the group is bigger than three." },
 ];
 
+/** Days until February 14, 2027 on Denver's calendar. Null until the browser has counted, and after the day. */
+function useDaysAway() {
+  const [days, setDays] = useState<number | null>(null);
+  useEffect(() => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
+    const n = Math.round((Date.UTC(2027, 1, 14) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+    setDays(n >= 0 ? n : null);
+  }, []);
+  return days;
+}
+
+function Choice({ on, onClick, track, children }: { on: boolean; onClick: () => void; track: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      data-track={track}
+      onClick={onClick}
+      className={`min-h-12 rounded-[4px] border px-4 text-[15px] font-semibold leading-tight transition-colors duration-300 ${
+        on ? "border-[#113D33] bg-[#113D33] text-white" : "border-[#113D33]/25 bg-white text-[#113D33] hover:border-[#113D33]"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function ValentinesDayWellnessBlogLayout() {
-  const [open, setOpen] = useState<Plan["key"]>("partner");
+  const days = useDaysAway();
+  const [who, setWho] = useState<Who>("partner");
+  const [treat, setTreat] = useState<Treat>("massage");
+  const [remedy, setRemedy] = useState(true);
+  const [design, setDesign] = useState(0);
+  const [amount, setAmount] = useState(1);
+  const plan = buildPlan(who, treat, remedy);
 
   return (
     <div className="bg-[#F7F4E9] font-vance text-[#113D33]">
-      {/* Banner */}
-      <div className="sway-article-banner flex w-full flex-col items-center justify-center gap-4 bg-[#113D33] px-4 pb-20 pt-32 text-white">
-        <h1 className="max-w-4xl text-center text-3xl font-bold md:text-5xl">Valentine&apos;s Day at Sway</h1>
-        <p className="max-w-2xl text-center text-white/70">Sunday, February 14, 2027 · three ways to spend it in Denver</p>
-      </div>
-
-      <div className="sway-article-body mx-auto max-w-4xl space-y-12 px-6 py-16 text-[17px] leading-relaxed">
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <Link href="/blog" className="font-semibold text-[#113D33] hover:underline">
-            &larr; Back to Blog
-          </Link>
-          <span className="rounded-full bg-[#113D33] px-3 py-1 text-xs font-semibold tracking-wide text-white">Holiday</span>
-          <span className="text-[#113D33]/70">Updated December 2026 · By Sway Wellness Team</span>
-        </div>
-
-        {/* Three real gift card designs, fanned like cards in a hand */}
-        <div className="flex justify-center pt-2" aria-label="Three Sway gift card designs for Valentine's Day">
-          {CARDS.map((c) => (
-            <Image
-              key={c.src}
-              src={c.src}
-              alt={c.alt}
-              width={480}
-              height={480}
-              sizes="(min-width: 768px) 220px, 30vw"
-              className={`relative w-[30vw] max-w-[220px] rounded-2xl shadow-[0_18px_40px_-18px_rgba(17,61,51,0.6)] ring-4 ring-white ${c.tilt}`}
-              priority
-            />
-          ))}
-        </div>
-
-        <p>
-          Valentine&apos;s Day lands on a Sunday in 2027, which makes it a whole weekend. Here is how to spend it at Sway with a partner, with friends, or on your own,
-          with real times and real prices, plus what to do if you would rather hand over a gift card.
-        </p>
-
-        {/* The Short Version */}
-        <div className="space-y-4 rounded-xl bg-[#113D33] p-8 text-white">
-          <p className="text-xl font-bold">The Short Version</p>
-          <ul className="space-y-3 text-[15px]">
-            {[
-              ["With a partner:", "two massages at the same time in private rooms right next to each other, then the Remedy Room together. From $376 for two."],
-              ["With friends:", "Galentine's Day is Saturday, February 13. Sauna and cold plunge together, then a treatment each. From $188 each."],
-              ["On your own:", "one facial or massage and 40 minutes in the Remedy Room. From $188."],
-              ["Hours that weekend:", "Sway Larimer is open until 8 on Friday, 9 to 6 on Saturday, and 11 to 6 on Valentine's Day."],
-              ["Left it late?", "A gift card is emailed in minutes, or at 9 a.m. on the 14th if you schedule it."],
-            ].map(([lead, rest]) => (
-              <li key={lead} className="flex gap-3">
-                <span className="pt-0.5 text-[#9CB7A9]">&#9679;</span>
-                <span>
-                  <strong>{lead}</strong> {rest}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link href="/book/" data-track="blog-vday-short-book" className="inline-block rounded-full bg-[#F7F4E9] px-6 py-3 text-sm font-bold text-[#113D33] transition hover:bg-white">
-              Book a visit &rarr;
-            </Link>
-            <Link href="/gift-cards/" data-track="blog-vday-short-gift" className="inline-block rounded-full border border-white/50 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10">
-              Give a gift card
-            </Link>
-          </div>
-        </div>
-
-        {/* ============== The three plans: pick one, the afternoon is drawn as a timeline ============== */}
-        <section className="space-y-6">
-          <h2 id="plans" className="scroll-mt-24 text-2xl font-bold">
-            Who Are You Spending It With?
-          </h2>
-          <div role="tablist" aria-label="Choose a Valentine's plan" className="grid grid-cols-3 gap-1 rounded-full bg-[#EBE4D1] p-1">
-            {PLANS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                role="tab"
-                id={`vday-tab-${p.key}`}
-                aria-selected={open === p.key}
-                aria-controls={`vday-panel-${p.key}`}
-                data-track={`blog-vday-tab-${p.key}`}
-                onClick={() => setOpen(p.key)}
-                className={`min-h-11 rounded-full px-2 text-sm font-bold transition-colors duration-300 sm:text-base ${
-                  open === p.key ? "bg-[#113D33] text-white" : "text-[#113D33] hover:bg-white/60"
-                }`}
-              >
-                {p.tab}
-              </button>
-            ))}
-          </div>
-
-          {PLANS.map((p) => (
-            <div
-              key={p.key}
-              role="tabpanel"
-              id={`vday-panel-${p.key}`}
-              aria-labelledby={`vday-tab-${p.key}`}
-              hidden={open !== p.key}
-              className="overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]"
-            >
-              <div className="grid md:grid-cols-5">
-                <div className="relative h-52 md:col-span-2 md:h-auto">
-                  <Image src={p.img} alt={p.alt} width={p.w} height={p.h} sizes="(min-width: 768px) 360px, 100vw" className="h-full w-full object-cover" />
-                </div>
-                <div className="space-y-6 p-6 md:col-span-3 md:p-8">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#4A776D]">{p.day}</p>
-                    <h3 className="mt-2 text-xl font-bold leading-snug">{p.headline}</h3>
-                  </div>
-                  <ol className="relative">
-                    {p.steps.map((s, i) => (
-                      <li key={s.title} className="relative flex gap-4 pb-6 last:pb-0">
-                        {/* the rail */}
-                        {i < p.steps.length - 1 && <span aria-hidden="true" className="absolute left-[27px] top-9 h-[calc(100%-2.25rem)] border-l-2 border-dotted border-[#4A776D]/50" />}
-                        <span className="flex h-8 w-14 shrink-0 items-center justify-center rounded-full bg-[#113D33] text-xs font-bold tabular-nums text-white">{s.time}</span>
-                        <span>
-                          <span className="block font-bold leading-snug">{s.title}</span>
-                          <span className="mt-1 block text-[15px] text-[#113D33]/80">{s.text}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="rounded-xl bg-[#F7F4E9] p-4">
-                    <p className="text-lg font-bold">{p.cost}</p>
-                    <p className="mt-1 text-sm text-[#113D33]/80">{p.costDetail}</p>
-                  </div>
-                  <Link href={p.href} data-track={`blog-vday-plan-${p.key}`} className="inline-block rounded-full bg-[#113D33] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#0c2a23]">
-                    {p.cta} &rarr;
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-          <p className="text-[15px] text-[#113D33]/80">
-            The times are a sample afternoon. Treatments and the Remedy Room are booked separately, so pick the massage or facial time first and add the Remedy Room after
-            it.
+      {/* ============== Opening: one real photo, the date, the day count ============== */}
+      <section className="relative isolate flex min-h-[86svh] items-end overflow-hidden bg-[#113D33] pt-[72px] text-white md:min-h-[680px]">
+        <Image
+          src="/assets/homepage-massage.jpg"
+          alt="A warm hallway at Sway Larimer lit by woven lanterns, with curtained rooms along one side"
+          fill
+          priority
+          sizes="100vw"
+          className="-z-10 object-cover object-[40%_center]"
+        />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 via-black/20 to-black/80" />
+        <div className="sway-hero-enter mx-auto w-full max-w-[1050px] px-6 pb-10 md:pb-16">
+          <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em]">
+            <span className="rounded-[3px] bg-[#F7F4E9] px-3 py-1.5 text-[#113D33]">Sunday · February 14 · 2027</span>
+            {days !== null && (
+              <span className="rounded-[3px] border border-white/40 px-3 py-1.5 tabular-nums">{days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"} away`}</span>
+            )}
           </p>
-        </section>
+          <h1 className="mt-5 text-white">Valentine&apos;s Day at Sway</h1>
+          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-white/85">With a partner, with friends, or on your own. Plan it below in three taps, with real times and prices.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href="#plan" data-track="blog-vday-hero-plan" className="sway-button sway-button-light">
+              Plan yours <span aria-hidden="true">&darr;</span>
+            </a>
+            <Link href="/gift-cards/" data-track="blog-vday-hero-gift" className="sway-text-link text-white">
+              Or send a gift card
+            </Link>
+          </div>
+        </div>
+      </section>
 
-        {/* ============== February 2027, as the calendar it is ============== */}
-        <section className="space-y-6">
-          <h2 id="dates" className="scroll-mt-24 text-2xl font-bold">
-            The Dates to Know
-          </h2>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl bg-white p-5 shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]" role="img" aria-label="Calendar of February 2027. Friday the 12th: open until 8. Saturday the 13th: Galentine's Day. Sunday the 14th: Valentine's Day. Monday the 15th: Presidents' Day.">
-              <p className="text-center font-bold">February 2027</p>
-              <div aria-hidden="true" className="mt-3 grid grid-cols-7 gap-1 text-center text-xs">
-                {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-                  <span key={i} className="pb-1 font-semibold text-[#4A776D]">
-                    {d}
-                  </span>
-                ))}
-                <span />
-                {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => {
-                  const note = CAL_NOTES[n];
-                  return (
-                    <span key={n} className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm tabular-nums ${note ? `${note.tone} font-bold` : "text-[#113D33]/60"}`}>
-                      {n}
+      <div className="sway-article-body mx-auto space-y-16 px-6 pb-16 md:space-y-20">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <Link href="/blog" className="font-semibold hover:underline">
+              &larr; Back to Blog
+            </Link>
+            <span className="text-[#113D33]/70">Updated December 2026 · By Sway Wellness Team</span>
+          </div>
+          <p className="text-xl leading-relaxed md:text-2xl md:leading-relaxed">
+            Valentine&apos;s Day lands on a Sunday in 2027, which makes it a whole weekend. Friday night, Galentine&apos;s on Saturday, the day itself, and a Monday holiday
+            if you miss it.
+          </p>
+        </div>
+
+        {/* ============== Plan yours: three taps write the afternoon ============== */}
+        <section id="plan" className="scroll-mt-24 space-y-7">
+          <h2 className="font-bold">Plan Yours</h2>
+
+          <div className="space-y-3">
+            <p id="vday-who" className="sway-eyebrow text-[#4A776D]">
+              1 · Who is it with?
+            </p>
+            <div role="radiogroup" aria-labelledby="vday-who" className="grid grid-cols-3 gap-2 md:gap-3">
+              {(Object.keys(WHO) as Who[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={who === k}
+                  data-track={`blog-vday-who-${k}`}
+                  onClick={() => setWho(k)}
+                  className={`group relative aspect-[4/5] overflow-hidden rounded-[4px] text-left outline-offset-2 transition-shadow duration-300 sm:aspect-[4/3] ${
+                    who === k ? "ring-2 ring-[#113D33] ring-offset-2 ring-offset-[#F7F4E9]" : ""
+                  }`}
+                >
+                  <Image src={WHO[k].img} alt={WHO[k].alt} fill sizes="(min-width: 768px) 260px, 33vw" className={`object-cover ${WHO[k].pos} transition-opacity duration-500 ${who === k ? "" : "opacity-70"}`} />
+                  <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                  <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 p-2.5 text-sm font-bold leading-tight text-white md:p-4 md:text-lg">
+                    {WHO[k].label}
+                    <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${who === k ? "bg-[#F7F4E9] text-[#113D33]" : "border border-white/70"}`}>
+                      {who === k ? "✓" : ""}
                     </span>
-                  );
-                })}
-              </div>
-              <div aria-hidden="true" className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-[#113D33]/80">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded bg-[#4A776D]" /> Galentine&apos;s
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded bg-[#113D33]" /> Valentine&apos;s
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded bg-[#C9DDD2]" /> Good alternatives
-                </span>
-              </div>
+                  </span>
+                </button>
+              ))}
             </div>
-            <ol className="divide-y divide-[#113D33]/10">
-              {DATES.map((d) => (
-                <li key={d.date} className="flex gap-4 py-3 first:pt-0 last:pb-0">
-                  <span className="w-24 shrink-0 text-sm font-bold text-[#4A776D]">{d.date}</span>
+          </div>
+
+          <div className="space-y-3">
+            <p id="vday-treat" className="sway-eyebrow text-[#4A776D]">
+              2 · What sounds good?
+            </p>
+            <div role="radiogroup" aria-labelledby="vday-treat" className="grid grid-cols-3 gap-2 md:gap-3">
+              {(Object.keys(TREAT) as Treat[]).map((k) => (
+                <Choice key={k} on={treat === k} onClick={() => setTreat(k)} track={`blog-vday-treat-${k}`}>
+                  {k === "aescape" ? "Aescape" : TREAT[k].label}
+                </Choice>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <p id="vday-remedy" className="sway-eyebrow text-[#4A776D]">
+              3 · Sauna and cold plunge after?
+            </p>
+            <div role="radiogroup" aria-labelledby="vday-remedy" className="grid grid-cols-2 gap-2 md:gap-3">
+              <Choice on={remedy} onClick={() => setRemedy(true)} track="blog-vday-remedy-yes">
+                Yes, the Remedy Room
+              </Choice>
+              <Choice on={!remedy} onClick={() => setRemedy(false)} track="blog-vday-remedy-no">
+                Not this time
+              </Choice>
+            </div>
+          </div>
+
+          {/* The plan, written out */}
+          <div aria-live="polite" className={`${card} overflow-hidden`}>
+            <div className="bg-[#113D33] px-5 py-6 text-white md:px-8">
+              <p className="sway-eyebrow text-[#A9D2C5]">{plan.w.day} · Sway Larimer</p>
+              <p className="mt-2 text-2xl font-bold leading-snug md:text-3xl">{plan.headline}</p>
+            </div>
+            <ol className="px-5 py-6 md:px-8">
+              {plan.steps.map((s, i) => (
+                <li key={s.title} className="relative flex gap-4 pb-6 last:pb-0">
+                  {i < plan.steps.length - 1 && <span aria-hidden="true" className="absolute left-[27px] top-9 h-[calc(100%-2.25rem)] border-l-2 border-dotted border-[#4A776D]/50" />}
+                  <span className="flex h-8 w-14 shrink-0 items-center justify-center rounded-full bg-[#EBE4D1] text-xs font-bold tabular-nums">{clock(s.at)}</span>
                   <span>
-                    <span className="block font-bold leading-snug">{d.title}</span>
-                    <span className="block text-[15px] text-[#113D33]/80">{d.text}</span>
+                    <span className="block font-bold leading-snug">{s.title}</span>
+                    <span className="mt-1 block text-[15px] leading-relaxed text-[#113D33]/80">{s.text}</span>
                   </span>
                 </li>
               ))}
             </ol>
+            {/* tear line */}
+            <div aria-hidden="true" className="relative border-t-2 border-dashed border-[#113D33]/20">
+              <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#F7F4E9]" />
+              <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#F7F4E9]" />
+            </div>
+            <div className="grid gap-5 px-5 py-6 md:grid-cols-[1fr_auto] md:items-end md:px-8">
+              <div>
+                <p className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="text-5xl font-bold tabular-nums tracking-tight">${plan.total}</span>
+                  <span className="text-[15px] text-[#113D33]/80">
+                    {plan.w.forN} · about {plan.length}
+                  </span>
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#113D33]/70">{plan.sum}. Drop-in prices at Sway Larimer.</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Link href={plan.t.href} data-track={`blog-vday-book-${who}-${treat}`} className="sway-button">
+                  Book the {treat === "aescape" ? "Aescape" : treat} <span aria-hidden="true">&rarr;</span>
+                </Link>
+                {remedy && (
+                  <Link href="/locations/denver-larimer/book-remedy-room/" data-track="blog-vday-book-remedy" className="sway-text-link self-start">
+                    Then add the Remedy Room
+                  </Link>
+                )}
+              </div>
+            </div>
           </div>
+          <p className="text-[15px] leading-relaxed text-[#113D33]/80">
+            The times are a sample. Treatments and the Remedy Room are booked separately, so pick the treatment time first.
+            {who === "friends" && (
+              <>
+                {" "}
+                Four or more of you? Start with{" "}
+                <Link href="/group-events/" className={link}>
+                  group events
+                </Link>
+                .
+              </>
+            )}
+          </p>
         </section>
 
-        {/* ============== The gift card route ============== */}
-        <section className="space-y-6">
-          <h2 id="gift-cards" className="scroll-mt-24 text-2xl font-bold">
-            Giving It Instead
+        {/* ============== The weekend, as four dates ============== */}
+        <section className="space-y-7">
+          <h2 id="dates" className="scroll-mt-24 font-bold">
+            Pick Your Day
           </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              { amount: "$150", covers: "A 50-minute massage or facial", detail: "Essential treatments are $139.", tone: "bg-[#C9DDD2] text-[#113D33]" },
-              { amount: "$200", covers: "A massage or facial plus the Remedy Room", detail: "$139 and $49, with change.", tone: "bg-[#4A776D] text-white" },
-              { amount: "$400", covers: "The whole date for two", detail: "Two massages and two Remedy Room visits: $376.", tone: "bg-[#113D33] text-white" },
-            ].map((a) => (
-              <div key={a.amount} className={`flex flex-col rounded-2xl p-5 ${a.tone}`}>
-                <span className="text-3xl font-bold tracking-tight">{a.amount}</span>
-                <span className="mt-3 font-semibold leading-snug">{a.covers}</span>
-                <span className="mt-1 text-sm opacity-80">{a.detail}</span>
-              </div>
+          <ol className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+            {DAYS.map((d) => (
+              <li key={d.n} className={`flex flex-col rounded-[4px] p-4 shadow-[0_10px_30px_-18px_rgba(17,61,51,0.25)] md:p-5 ${d.tone}`}>
+                <span className="sway-eyebrow opacity-80">{d.dow} · Feb</span>
+                <span className="mt-1 text-6xl font-light tabular-nums tracking-tight md:text-7xl">{d.n}</span>
+                <span className="mt-3 font-bold leading-snug">{d.name}</span>
+                <span className="mt-1 text-sm opacity-80">{d.hours}</span>
+              </li>
             ))}
+          </ol>
+          <p className="text-[15px] leading-relaxed text-[#113D33]/80">
+            Hours are Sway Larimer&apos;s. Sunday is the shortest day of the four, so its afternoon times go first.
+          </p>
+        </section>
+
+        {/* ============== Or send it: a gift card you can preview ============== */}
+        <section className="space-y-7">
+          <h2 id="gift-cards" className="scroll-mt-24 font-bold">
+            Or Send a Gift Card
+          </h2>
+          <div className={`${card} grid gap-6 p-5 md:grid-cols-[280px_1fr] md:gap-8 md:p-8`}>
+            <div className="mx-auto w-full max-w-[280px]">
+              <Image src={DESIGNS[design].src} alt={DESIGNS[design].alt} width={480} height={480} sizes="280px" className="h-auto w-full shadow-[0_18px_40px_-18px_rgba(17,61,51,0.6)]" />
+              <p className="mt-3 text-center text-sm text-[#113D33]/70">Arrives Sunday, February 14 at 9:00 a.m.</p>
+            </div>
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <p id="vday-design" className="sway-eyebrow text-[#4A776D]">
+                  Design
+                </p>
+                <div role="radiogroup" aria-labelledby="vday-design" className="flex gap-2">
+                  {DESIGNS.map((d, i) => (
+                    <button
+                      key={d.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={design === i}
+                      aria-label={d.name}
+                      data-track={`blog-vday-design-${d.key}`}
+                      onClick={() => setDesign(i)}
+                      className={`h-16 w-16 overflow-hidden rounded-[4px] transition-shadow duration-300 ${design === i ? "ring-2 ring-[#113D33] ring-offset-2" : "opacity-80"}`}
+                    >
+                      <Image src={d.src} alt="" width={480} height={480} sizes="64px" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <p id="vday-amount" className="sway-eyebrow text-[#4A776D]">
+                  Amount
+                </p>
+                <div role="radiogroup" aria-labelledby="vday-amount" className="grid grid-cols-3 gap-2">
+                  {AMOUNTS.map((a, i) => (
+                    <Choice key={a.amount} on={amount === i} onClick={() => setAmount(i)} track={`blog-vday-amount-${a.amount}`}>
+                      ${a.amount}
+                    </Choice>
+                  ))}
+                </div>
+                <p aria-live="polite" className="text-[15px] leading-relaxed text-[#113D33]/80">
+                  {AMOUNTS[amount].covers} Any amount from $1 to $2,000 works.
+                </p>
+              </div>
+              <Link href="/gift-cards/" data-track="blog-vday-gift" className="sway-button">
+                Give a gift card <span aria-hidden="true">&rarr;</span>
+              </Link>
+            </div>
           </div>
-          <p>
-            Pick any amount, choose a design (With Love and XOXO are both in the checkout), and add a message. It is emailed within minutes, or at 9 a.m. Mountain time on
-            the day you choose. It never expires, and it works at every Sway and at Spavia Day Spa locations across the United States.
-          </p>
-          <p className="rounded-xl border border-[#113D33]/15 bg-white p-5 text-[15px]">
-            <strong>One thing to plan around:</strong> a gift card can be used 24 hours after it is purchased, while the payment is verified. If they will want to book
-            with it on Valentine&apos;s Day, buy it by Saturday the 13th.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link href="/gift-cards/" data-track="blog-vday-gift" className="inline-block rounded-full bg-[#113D33] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#0c2a23]">
-              Give a gift card &rarr;
-            </Link>
-            <Link href="/blog/how-sway-gift-cards-work/" className={`text-[15px] ${link}`}>
+          <ul className="grid gap-3 text-[15px] leading-relaxed md:grid-cols-3">
+            {[
+              ["From January 16", "you can schedule one to arrive at 9 a.m. Mountain time on Valentine's morning."],
+              ["On the day", "it is emailed within minutes, and you can print it from your receipt."],
+              ["Buy by the 13th", "if they will want to book with it on the 14th. A card is ready 24 hours after purchase."],
+            ].map(([lead, rest]) => (
+              <li key={lead} className="border-t-2 border-[#113D33] pt-3">
+                <strong>{lead}</strong> {rest}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[15px] leading-relaxed text-[#113D33]/80">
+            It never expires, and it works at every Sway and at Spavia Day Spa locations across the United States.{" "}
+            <Link href="/blog/how-sway-gift-cards-work/" className={link}>
               How Sway gift cards work
             </Link>
-          </div>
+          </p>
         </section>
 
-        {/* ============== Where: one card, divided rows ============== */}
-        <section className="space-y-6">
-          <h2 id="where" className="scroll-mt-24 text-2xl font-bold">
+        {/* ============== Where ============== */}
+        <section className="space-y-7">
+          <h2 id="where" className="scroll-mt-24 font-bold">
             Where to Go
           </h2>
-          <div className="divide-y divide-[#113D33]/10 overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]">
+          <div className={`${card} divide-y divide-[#113D33]/10 overflow-hidden`}>
             {LOCATIONS.map((l) => (
-              <Link key={l.slug} href={l.href} data-track={`blog-vday-loc-${l.slug}`} className="group flex flex-col gap-1 px-5 py-4 transition hover:bg-[#F7F4E9] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <Link key={l.slug} href={l.href} data-track={`blog-vday-loc-${l.slug}`} className="group flex flex-col gap-1 px-5 py-4 transition-colors hover:bg-[#F7F4E9] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
                 <span className="shrink-0">
                   <span className="font-bold">{l.name}</span> <span className="text-sm text-[#113D33]/70">· {l.place}</span>
                 </span>
-                <span className="text-[15px] text-[#113D33]/80 sm:text-right">
+                <span className="text-[15px] leading-relaxed text-[#113D33]/80 sm:text-right">
                   {l.what} <span className="whitespace-nowrap font-semibold underline underline-offset-4 group-hover:no-underline">Book here</span>
                 </span>
               </Link>
             ))}
           </div>
-          <p className="text-[15px] text-[#113D33]/80">
-            The plans above use Sway Larimer at 1428 Larimer St., where massage, facials, Aescape and the Remedy Room are all under one roof. Arrive 15 minutes early.
+          <p className="text-[15px] leading-relaxed text-[#113D33]/80">
+            The plans above use Sway Larimer at 1428 Larimer St., where massage, facials, Aescape and the Remedy Room are under one roof.
           </p>
         </section>
 
         {/* ============== Questions (the same list as the FAQ schema) ============== */}
-        <section className="space-y-6">
-          <h2 id="questions" className="scroll-mt-24 text-2xl font-bold">
+        <section className="space-y-7">
+          <h2 id="questions" className="scroll-mt-24 font-bold">
             Questions
           </h2>
-          <div className="divide-y divide-[#113D33]/10 overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]">
+          <div className={`${card} divide-y divide-[#113D33]/10 overflow-hidden`}>
             {VALENTINE_FAQS.map((f, i) => (
               <details key={f.q} className="group px-5 py-4">
-                <summary data-track={`blog-vday-faq-${i + 1}`} className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold [&::-webkit-details-marker]:hidden">
+                <summary data-track={`blog-vday-faq-${i + 1}`} className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-bold leading-snug [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <span aria-hidden="true" className="text-xl text-[#4A776D] transition-transform duration-300 group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className="mt-3 text-[15px] text-[#113D33]/80">{f.a}</p>
+                <p className="mt-2 text-[15px] leading-relaxed text-[#113D33]/80">{f.a}</p>
               </details>
             ))}
           </div>
         </section>
 
-        {/* ============== Keep reading: one card, divided rows ============== */}
-        <section className="space-y-6">
-          <h2 className="text-2xl font-bold">Keep Reading</h2>
-          <div className="divide-y divide-[#113D33]/10 overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]">
+        {/* ============== Keep reading ============== */}
+        <section className="space-y-7">
+          <h2 className="font-bold">Keep Reading</h2>
+          <div className={`${card} divide-y divide-[#113D33]/10 overflow-hidden`}>
             {RELATED.map((r) => (
-              <Link key={r.href} href={r.href} className="group flex flex-col gap-1 px-5 py-4 transition hover:bg-[#F7F4E9] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+              <Link key={r.href} href={r.href} className="group flex flex-col gap-1 px-5 py-4 transition-colors hover:bg-[#F7F4E9] sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
                 <span className="font-bold group-hover:underline">{r.title}</span>
                 <span className="text-[15px] text-[#113D33]/80 sm:text-right">{r.note}</span>
               </Link>
             ))}
           </div>
         </section>
-      </div>
 
-      {/* Closing CTA */}
-      <div className="mx-auto max-w-4xl px-6 pb-20">
-        <div className="rounded-2xl bg-[#113D33] px-6 py-10 text-center text-white">
-          <h2 className="text-2xl font-bold md:text-3xl">Valentine&apos;s Day is Sunday, February 14.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-white/80">Book the time you want before someone else does, or send a gift card and let them choose.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href="/book/" data-track="blog-vday-bottom-book" className="inline-block rounded-full bg-[#F7F4E9] px-8 py-3.5 font-bold text-[#113D33] transition hover:bg-white">
-              Book a visit &rarr;
+        {/* Closing */}
+        <section className="rounded-[4px] px-6 py-10 text-white md:px-10 md:py-14" style={{ background: FOREST }}>
+          <p className="sway-eyebrow text-[#A9D2C5]">Sunday · February 14 · 2027</p>
+          <p className="mt-3 max-w-lg text-3xl font-bold leading-tight md:text-4xl">Book the time you want before someone else does.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href="/book/" data-track="blog-vday-bottom-book" className="sway-button sway-button-light">
+              Book a visit <span aria-hidden="true">&rarr;</span>
             </Link>
-            <Link href="/gift-cards/" data-track="blog-vday-bottom-gift" className="inline-block rounded-full border border-white/50 px-8 py-3.5 font-bold text-white transition hover:bg-white/10">
+            <Link href="/gift-cards/" data-track="blog-vday-bottom-gift" className="sway-text-link text-white">
               Give a gift card
             </Link>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
