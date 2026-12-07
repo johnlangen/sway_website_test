@@ -158,6 +158,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // crawlers see the update; matches each post's JSON-LD dateModified.
   const blogLastModified: Record<string, string> = {
     "how-sway-gift-cards-work": "2026-11-24",
+    "valentines-day-wellness": "2026-12-07",
     "cold-plunge-denver-guide": "2026-09-24",
     "infrared-pemf-mat": "2026-09-24",
     "bachelorette-spa-day": "2026-10-01",

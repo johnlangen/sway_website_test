@@ -189,9 +189,9 @@ const blogs = [
   },
   {
     slug: "valentines-day-wellness",
-    title: "Celebrate Valentine's Day Through Wellness",
+    title: "Valentine's Day at Sway: Three Ways to Spend It",
     summary:
-      "Reimagine Valentine's Day as a celebration of connection, self-care, and wellness. Explore date ideas, Galentine's spa days, and self-love rituals at Sway.",
+      "Valentine's Day is Sunday, February 14, 2027. A spa date for two, a Galentine's day with friends, or a visit on your own, with real times and prices.",
     tag: "Holiday",
     image: "/assets/blog6.jpg",
   },
