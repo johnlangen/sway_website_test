@@ -56,6 +56,13 @@ const cfg: LaunchPageConfig = {
   heroExtra: ON_SALE && REMEDY ? <RemedyRoomBox base="/locations/union-market" offer={REMEDY} /> : undefined,
   remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/union-market/founding-membership",
+  // Gift cards are on sale before opening (John 12/9/2026: "go ahead and build it"). Same claims as the gift card page.
+  gift: {
+    href: "/locations/union-market/gift-cards/",
+    title: "Give Sway Union Market as a gift",
+    body: "Any amount, emailed in minutes or on the date you pick. Until we open, it works at any open Sway or Spavia spa in the U.S. Never expires.",
+    cta: "Buy a Gift Card",
+  },
   timeline: ON_SALE
     ? [
         { when: "Today", what: "Pick a tier and join online in about two minutes. Your first month is charged when you join." },

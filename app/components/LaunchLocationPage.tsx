@@ -31,7 +31,8 @@
  * membership and final buttons keep the names the old Union Market page used, so their history
  * continues. Sections below the fold report once when they scroll into view: flow `lead`, step
  * `launch-seen`, variant `<track>-<section>` (circuit, founding, map, ticket). The spots card
- * reports once when the live count has loaded: `<track>-spots-live`.
+ * reports once when the live count has loaded: `<track>-spots-live`. The optional gift card strip
+ * reports `<track>-gift` when seen, and its button is data-track `<track>-gift`.
  */
 
 import Image from "next/image";
@@ -106,6 +107,8 @@ export type LaunchPageConfig = {
   finalTitle: string;
   finalBody: string;
   instagram?: { title: string; subtitle: string };
+  /** A slim gift card strip under the hero, for a spa that sells gift cards before it opens. */
+  gift?: { href: string; title: string; body: string; cta: string };
 };
 
 const fadeUp = {
@@ -335,6 +338,7 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
   const foundingRef = useSeen(`${track}-founding`);
   const mapRef = useSeen(`${track}-map`);
   const ticketRef = useSeen(`${track}-ticket`);
+  const giftRef = useSeen(`${track}-gift`);
   const lead = cfg.tiers[0];
   const spots = useLaunchSpots(onSale && cfg.cap ? cfg.slug : null);
   const claimed = spots ? spots.claimed : null;
@@ -447,6 +451,33 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
           </motion.div>
         </div>
       </section>
+
+      {/* ====== GIFT CARDS: a slim strip, so a gift buyer finds it without hunting ====== */}
+      {cfg.gift && (
+        <section ref={giftRef} className="px-5 pt-10 md:px-8 md:pt-14">
+          <motion.div
+            {...fadeUp}
+            className="mx-auto flex max-w-6xl flex-col gap-5 rounded-[1.75rem] bg-white p-6 shadow-[0_10px_30px_rgba(17,61,51,0.08)] md:flex-row md:items-center md:justify-between md:gap-10 md:px-10 md:py-8"
+          >
+            <div className="max-w-2xl">
+              <Eyebrow>Gift cards</Eyebrow>
+              <h2 className="mt-2 text-2xl md:text-3xl" style={{ lineHeight: 1.15 }}>
+                {cfg.gift.title}
+              </h2>
+              <p className="mt-2 text-base" style={{ lineHeight: 1.55 }}>
+                {cfg.gift.body}
+              </p>
+            </div>
+            <Link
+              href={cfg.gift.href}
+              data-track={`${track}-gift`}
+              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[#113D33] px-7 font-semibold text-white transition hover:bg-[#0c2a23]"
+            >
+              {cfg.gift.cta}
+            </Link>
+          </motion.div>
+        </section>
+      )}
 
       {/* ====== FOUNDING: the tiers, and how it goes ====== */}
       <section ref={foundingRef} id="founding" className="scroll-mt-28 px-5 py-16 md:px-8 md:py-24">
