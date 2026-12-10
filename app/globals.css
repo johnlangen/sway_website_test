@@ -21,15 +21,12 @@ body {
 /* Prevent horizontal scrolling */
 html, body {
   overflow-x: hidden;
-  max-width: 100vw;
-}
-/* overflow-x: hidden on both html and body makes body its own scroll box, and nothing inside it can
-   stay put while the page scrolls (position: sticky never sticks). Pages marked data-sticky-page
-   (the gift checkouts' summary card, John 12/10/2026) use clip instead: same "no sideways scroll",
-   without the scroll box. Browsers without clip keep hidden. */
-html:has([data-sticky-page]),
-body:has([data-sticky-page]) {
+  /* clip, not hidden, where the browser has it (John 12/10/2026): hidden on both html and body made
+     body its own scroll box, so nothing on the site could stay put while scrolling (position: sticky
+     never stuck: booking step bars, checkout summary cards, the Locations map). clip stops sideways
+     scrolling the same way without the scroll box. Older browsers ignore it and keep hidden. */
   overflow-x: clip;
+  max-width: 100vw;
 }
 
 
