@@ -437,7 +437,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   ) : null;
 
   return (
-    <div className="min-h-screen bg-[#F7F4E9] px-5 pb-44 pt-28 font-vance text-[#113D33] md:pt-32">
+    <div className="min-h-screen bg-[#F7F4E9] px-5 pb-44 pt-28 font-vance text-[#113D33] md:pt-32" data-sticky-page>
       <style>{`@media print{body *{visibility:hidden}#sway-issued-gift,#sway-issued-gift *{visibility:visible}#sway-issued-gift{position:absolute;left:0;top:0;width:100%}}`}</style>
       <div className="mx-auto max-w-6xl">
         <a href={`/locations/${site.slug}/gift-cards/`} className="text-sm font-semibold underline underline-offset-4 print:hidden">

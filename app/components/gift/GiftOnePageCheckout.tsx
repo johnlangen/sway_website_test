@@ -586,6 +586,7 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
     <div
       className="min-h-screen bg-[#F7F4E9] px-5 pb-48 pt-[calc(56px+env(safe-area-inset-top)+1.75rem)] text-[#113D33] sm:pt-[calc(56px+env(safe-area-inset-top)+3rem)] lg:pb-24"
       data-ops-private
+      data-sticky-page
     >
       <style>{`@media print{body *{visibility:hidden}#sway-issued-gift,#sway-issued-gift *{visibility:visible}#sway-issued-gift{position:absolute;left:0;top:0;width:100%}}`}</style>
       <div className="mx-auto max-w-6xl">

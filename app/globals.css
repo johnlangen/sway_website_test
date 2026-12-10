@@ -23,6 +23,14 @@ html, body {
   overflow-x: hidden;
   max-width: 100vw;
 }
+/* overflow-x: hidden on both html and body makes body its own scroll box, and nothing inside it can
+   stay put while the page scrolls (position: sticky never sticks). Pages marked data-sticky-page
+   (the gift checkouts' summary card, John 12/10/2026) use clip instead: same "no sideways scroll",
+   without the scroll box. Browsers without clip keep hidden. */
+html:has([data-sticky-page]),
+body:has([data-sticky-page]) {
+  overflow-x: clip;
+}
 
 
 @font-face {
