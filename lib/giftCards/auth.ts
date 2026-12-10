@@ -18,6 +18,12 @@ export type GiftSession = {
   /** The Mindbody client the buyer chose (or created) at this location */
   clientId?: string;
   expires: number;
+  /**
+   * "guest": the one-page checkout without the email code (12/10/2026, the Spavia site's gift_guest).
+   * It pays with a new card only and never sees, picks or changes anything on a profile: the
+   * account / choose / profile actions and saved cards need the code (no identity = verified).
+   */
+  identity?: "guest";
 };
 
 type Challenge = { email: string; slug: string; digest: string; expires: number };

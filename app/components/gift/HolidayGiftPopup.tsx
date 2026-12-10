@@ -35,6 +35,11 @@ import { trackStep } from "@/lib/ops/client";
  *   has already picked one of the three sees just that one.
  * - Preview before or after the dates: ?giftpopup=1.
  *
+ * Light look since 12/10/2026 (John, after the Spavia site's light vs dark test with Lincoln Park's
+ * Hownd pop-up beside it; Sway skips the test and takes the light one): a cream panel on a darker
+ * overlay, one line with an exclamation, one short line, and the X only (no "No thanks"). Counts from
+ * 12/10 on are the light look; earlier ones were the dark.
+ *
  * Tracked (flow gift): popup-shown (variant <location>-auto | <location>-again = opened by itself
  * after an earlier close | <location>-tab), popup-click, popup-reclick (a click on a re-shown one),
  * popup-closed, popup-released (a guest who said no got the sign-up pop-up back; once per visit). On the homepage the location reads `home`, and popup-click reads home-<location>. The checkout link carries ?from=popup.
@@ -60,7 +65,6 @@ const key = (slug: string) => `sway_gift_popup:${slug}`;
 // stands apart from the green page behind it, with the holiday gifts photo and not a photo the page
 // already shows. Type sizes are set inline because the site's page styles resize any h2 and p.
 const PHOTO = "/assets/popupHoliday.jpg";
-const INK = "#1d1813";
 const SPAS = [
   { slug: "denver-larimer", short: "Larimer" },
   { slug: "denver-rino", short: "RiNo" },
@@ -193,7 +197,7 @@ export default function HolidayGiftPopup({
 
   if (!live || !allowed) return null;
 
-  const buy = "flex min-h-12 items-center justify-center bg-[#d6b26e] px-5 text-sm font-semibold !text-[#1d1813] no-underline transition-colors hover:bg-[#e6c98d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6c98d]";
+  const buy = "flex min-h-12 items-center justify-center rounded-full bg-[#113D33] px-5 text-sm font-semibold !text-white no-underline transition-colors hover:bg-[#0c2a23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#113D33]";
   const one = slug ?? picked;
   const clicked = (variant: string) => {
     trackStep("gift", "popup-click", variant);
@@ -216,30 +220,27 @@ export default function HolidayGiftPopup({
         </button>
       )}
       {open && (
-        <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-black/60 p-4" onClick={close}>
+        <div className="fixed inset-0 z-[2147483000] flex items-center justify-center bg-black/70 p-4" onClick={close}>
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="gift-popup-title"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[680px] overflow-hidden text-[#f5efe6] shadow-2xl sm:flex"
-            style={{ backgroundColor: INK }}
+            className="relative w-full max-w-[640px] overflow-hidden rounded-2xl bg-[#FBF8F1] text-[#113D33] shadow-2xl sm:flex"
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(214,178,110,0.28),transparent_45%),radial-gradient(circle_at_10%_100%,rgba(179,138,95,0.22),transparent_50%)]"
-            />
-            <div className="relative h-44 shrink-0 sm:h-auto sm:min-h-[400px] sm:w-[40%]">
-              <Image src={PHOTO} alt="Hands stacking gifts wrapped in brown paper with pine sprigs" fill sizes="(min-width: 640px) 272px, 100vw" className="object-cover object-[50%_30%]" />
+            <div className="relative h-44 shrink-0 sm:h-auto sm:min-h-[340px] sm:w-[40%]">
+              <Image src={PHOTO} alt="Hands stacking gifts wrapped in brown paper with pine sprigs" fill sizes="(min-width: 640px) 256px, 100vw" className="object-cover object-[50%_30%]" />
             </div>
-            <div className="relative flex-1 px-6 pb-6 pt-5 sm:px-8 sm:py-8">
-              <p className="font-semibold uppercase tracking-[0.22em]" style={{ color: "#e2c58f", fontSize: 11, lineHeight: 1.4, margin: 0 }}>Holiday offer · through Dec 25</p>
-              <h2 id="gift-popup-title" style={{ fontSize: "clamp(22px, 2.4vw, 28px)", lineHeight: 1.2, letterSpacing: "-0.01em", margin: "12px 0 0", color: "#f5efe6" }}>
-                Purchase a ${HOLIDAY_BONUS.minValue}+ gift card, receive a free 30&#8209;minute express facial or massage
+            <div className="relative flex-1 px-6 pb-7 pt-6 sm:px-8 sm:py-9">
+              <p className="pr-10 font-semibold uppercase tracking-[0.22em]" style={{ color: "#8a6a2f", fontSize: 11, lineHeight: 1.4, margin: 0 }}>
+                Holiday offer · <span className="whitespace-nowrap">through Dec 25</span>
+              </p>
+              <h2 id="gift-popup-title" className="font-vance" style={{ fontSize: "clamp(26px, 3vw, 32px)", lineHeight: 1.15, letterSpacing: "-0.01em", margin: "12px 0 0", color: "#113D33" }}>
+                Give ${HOLIDAY_BONUS.minValue}, receive a free 30&#8209;minute massage or facial!
               </h2>
-              <p style={{ fontSize: 14, lineHeight: 1.55, margin: "12px 0 0", color: "#e9dfd0" }}>
-                Emailed right after purchase, or scheduled for the day you choose. The free treatment is at {spaName ?? "the location you purchase from"}, to enjoy {HOLIDAY_BONUS.windowLabel}.
+              <p style={{ fontSize: 14, lineHeight: 1.55, margin: "12px 0 0", color: "#113D33" }}>
+                Yours to enjoy at {spaName ?? "the Sway you purchase from"}, {HOLIDAY_BONUS.windowLabel.replace(/, \d{4}$/, "")}.
               </p>
               {one ? (
                 <a
@@ -252,7 +253,7 @@ export default function HolidayGiftPopup({
                 </a>
               ) : (
                 <>
-                  <p className="font-semibold uppercase tracking-[0.22em]" style={{ color: "#e2c58f", fontSize: 11, lineHeight: 1.4, margin: "20px 0 0" }}>Purchase at</p>
+                  <p className="font-semibold uppercase tracking-[0.22em]" style={{ color: "#8a6a2f", fontSize: 11, lineHeight: 1.4, margin: "20px 0 0" }}>Purchase at</p>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {SPAS.map((spa) => (
                       <a
@@ -268,17 +269,14 @@ export default function HolidayGiftPopup({
                   </div>
                 </>
               )}
-              <button type="button" onClick={close} data-track="gift-popup-no" className="mt-3 min-h-11 w-full border-0 bg-transparent text-sm underline underline-offset-4"
-                style={{ color: "#e9dfd0" }}>
-                No thanks
-              </button>
             </div>
             <button
               ref={closeRef}
               type="button"
               onClick={close}
               aria-label="Close"
-              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full border-0 bg-black/45 text-2xl leading-none text-white hover:bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              data-track="gift-popup-no"
+              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full border-0 bg-white/85 text-2xl leading-none text-[#113D33] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#113D33]"
             >
               <span aria-hidden="true">×</span>
             </button>

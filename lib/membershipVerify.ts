@@ -172,11 +172,13 @@ export type MatchedClient = {
  * Card-on-file clients sort first: that's the account a returning guest
  * expects to be charged.
  */
-export async function findClientsByEmail(siteId: string, email: string): Promise<MatchedClient[]> {
+export async function findClientsByEmail(siteId: string, email: string, includeInactive = false): Promise<MatchedClient[]> {
   const token = await getMindbodyStaffToken(siteId);
   const url = new URL("https://api.mindbodyonline.com/public/v6/client/clients");
   url.searchParams.set("request.searchText", email);
-  url.searchParams.set("request.includeInactive", "false");
+  // The gift checkout without the email code looks at inactive profiles too, so a returning guest
+  // gets their own profile back instead of a duplicate (the Spavia site's "guest" action)
+  url.searchParams.set("request.includeInactive", includeInactive ? "true" : "false");
   url.searchParams.set("request.limit", "25");
   const res = await fetch(url.toString(), {
     headers: {

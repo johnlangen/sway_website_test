@@ -12,6 +12,10 @@ body {
   color: var(--foreground);
   background: var(--background);
   font-family: Arial, Helvetica, sans-serif;
+  /* viewport-fit=cover (layout.tsx): a phone held sideways keeps text clear of the notch. 0 upright
+     and on computers, so nothing moves there. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* Prevent horizontal scrolling */

@@ -25,6 +25,8 @@ export type GiftEmailInput = {
   /** The gift's private page: view, download, print */
   giftUrl: string;
   logoUrl: string;
+  /** Scannable barcode image under the number, for the front desk (lib/giftCards/barcode.ts) */
+  barcodeUrl?: string;
 };
 
 export type GiftReceiptInput = GiftEmailInput & {
@@ -102,6 +104,7 @@ ${
 <tr><td style="padding:22px 24px;text-align:center;">
 <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:${MUTED};">Gift card number</div>
 <div style="margin-top:8px;font-size:26px;letter-spacing:3px;font-family:'Courier New',monospace;color:${FOREST};">${esc(code)}</div>
+${i.barcodeUrl ? `<div style="margin-top:14px;"><img src="${esc(i.barcodeUrl)}" width="240" height="55" alt="Gift card barcode" style="display:block;margin:0 auto;width:240px;max-width:100%;height:auto;background:#ffffff;padding:8px;border-radius:6px;"></div>` : ""}
 <div style="margin-top:8px;font-size:13px;color:${MUTED};">Value ${esc(money(i.value))} &middot; from ${esc(i.spa.name)}</div>
 </td></tr>
 </table>
@@ -155,6 +158,10 @@ export function giftBouncedEmail(i: {
   /** Sent days after the bounce: the purchase date, e.g. "November 18". Says it's a follow-up and that
    *  a gift already shared needs nothing. */
   lateSince?: string;
+  /** The gift page with its "send it to a different email" form open (12/10/2026, the Spavia site's 12/9) */
+  resendUrl?: string;
+  /** The holiday bonus code went to the same (bounced) address: it isn't resent, the buyer shares it */
+  bonusSameAddress?: boolean;
 }): RenderedEmail {
   const lateLine = i.lateSince
     ? `We're following up on your purchase from ${i.lateSince}. If you've already shared your gift with ${i.recipientName}, you're all set.`
@@ -177,13 +184,26 @@ ${lateLine ? `<p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:${F
 </td></tr>
 </table>
 </td></tr>
+${
+  i.resendUrl
+    ? `<tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
+<strong>Send it to the right address</strong><br>
+Your gift card is purchased and ready. Enter ${esc(i.recipientName)}&#39;s correct email and we&#39;ll send it right away.${i.bonusSameAddress ? " Your holiday bonus code isn&#39;t resent: share it with them yourself." : ""}
+</td></tr>
+<tr><td style="padding:22px 32px 0;text-align:center;">${button(i.resendUrl, "Send to a different email")}</td></tr>
 <tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
+<strong>Or share it yourself</strong><br>
+Forward this email to ${esc(i.recipientName)}, or send them the link below. They can view, download or print the gift card from it.
+<div style="margin-top:12px;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(i.giftUrl)}" style="color:${FOREST};">${esc(i.giftUrl)}</a></div>
+</td></tr>`
+    : `<tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>How to share it</strong><br>
 Your gift card is purchased and ready. Forward this email to ${esc(i.recipientName)} at the right address, or send them the link below. They can view, download or print the gift card from it.
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.giftUrl, "Open the gift card")}
 <div style="margin-top:14px;font-size:12px;line-height:1.5;color:${MUTED};word-break:break-all;">${esc(i.giftUrl)}</div>
-</td></tr>
+</td></tr>`
+}
 <tr><td style="padding:26px 32px 30px;font-size:14px;line-height:1.6;color:${FOREST};">
 Questions? Just reply to this email.<br>
 <span style="font-size:12px;color:${MUTED};">Keep this email: the link opens your gift card.</span>
@@ -192,7 +212,9 @@ Questions? Just reply to this email.<br>
     `${i.senderName}, we couldn't deliver your ${what} from ${i.spa.name} to ${i.recipientName}.`,
     `The email to ${i.bouncedEmail} bounced. The address may have a typo.`,
     ...(lateLine ? [lateLine] : []),
-    `\nYour gift card is purchased and ready. Forward this email to ${i.recipientName} at the right address, or send them this link to view, download or print it:`,
+    ...(i.resendUrl
+      ? [`\nYour gift card is purchased and ready. Send it to ${i.recipientName}'s correct email here:`, i.resendUrl, `\nOr forward this email, or send them this link to view, download or print it:`]
+      : [`\nYour gift card is purchased and ready. Forward this email to ${i.recipientName} at the right address, or send them this link to view, download or print it:`]),
     i.giftUrl,
     `\nQuestions? Just reply to this email.`,
     `\nKeep this email: the link opens your gift card.`,

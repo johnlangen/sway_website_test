@@ -206,7 +206,7 @@ const NavBar = () => {
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sway-header fixed top-0 left-0 w-full z-50 bg-[#113D33]">
+    <header className="sway-header fixed top-0 left-0 w-full z-50 bg-[#113D33] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <nav aria-label="Main" className="h-[56px] px-4 md:px-12">
         <div className="h-full max-w-[1300px] mx-auto grid grid-cols-[auto_1fr_auto] items-center gap-4">
           {/* Logo — on the homepage, intercept the click to trigger an

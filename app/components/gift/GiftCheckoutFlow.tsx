@@ -44,6 +44,19 @@ type Buyer = { id: string; firstName: string; lastName: string; hasCard: boolean
 const button =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-[#113D33] px-7 py-3 font-semibold text-white transition hover:bg-[#0c2a23] disabled:opacity-60";
 const link = "min-h-11 text-sm font-semibold underline underline-offset-4";
+
+/** What a busy button says, with a spinner, so a slow Mindbody answer doesn't invite a second tap (12/10/2026, the Spavia site's) */
+function Working({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 animate-spin motion-reduce:animate-none" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
+        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+      {label}
+    </span>
+  );
+}
 const field =
   "mt-1.5 w-full rounded-xl border border-[#113D33]/25 bg-white px-4 py-3 text-base text-[#113D33] focus:outline-none focus:ring-2 focus:ring-[#113D33]/40 aria-[invalid=true]:border-[#B4541B]";
 const label = "block text-sm font-semibold";
@@ -71,6 +84,8 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   const [invalid, setInvalid] = useState<Record<string, string>>({});
   const [products, setProducts] = useState<GiftProduct[]>([]);
   const [customEntry, setCustomEntry] = useState(false);
+  // The typed amount as text, so the box can be cleared and retyped on a phone (12/10/2026: a number box fought it)
+  const [amountText, setAmountText] = useState("");
   const [scheduled, setScheduled] = useState(false);
   const [self, setSelf] = useState(false);
   const [email, setEmail] = useState("");
@@ -524,6 +539,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                           aria-pressed={active}
                           onClick={() => {
                             setCustomEntry(o.entry);
+                            if (o.entry && p.custom) setAmountText(Number.isFinite(details.amount) ? String(details.amount) : "");
                             setDetails((d) => ({ ...d, productId: p.id, amount: o.entry ? (p.custom ? d.amount : p.price) : o.amount }));
                           }}
                           className={`flex min-h-14 items-center justify-center rounded-lg border px-3 text-center text-lg font-semibold leading-tight transition sm:min-w-[96px] sm:px-6 ${
@@ -542,14 +558,22 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                       </label>
                       <input
                         {...fieldProps("amount", "Gift amount")}
-                        type="number"
+                        type="text"
                         inputMode="decimal"
-                        min={1}
-                        max={MAX_GIFT}
-                        step="0.01"
+                        autoComplete="off"
+                        pattern="\$?[0-9]{1,4}(\.[0-9]{1,2})?"
                         required
-                        value={Number.isFinite(details.amount) ? details.amount : ""}
-                        onChange={(e) => setDetails((d) => ({ ...d, amount: e.target.value === "" ? NaN : Number(e.target.value) }))}
+                        value={amountText}
+                        onChange={(e) => {
+                          const text = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").slice(0, 8);
+                          setAmountText(text);
+                          const n = Number(text);
+                          // The pattern checks the shape; this checks the $1 to $2,000 range
+                          e.target.setCustomValidity(
+                            text && (!Number.isFinite(n) || n < 1 || n > MAX_GIFT) ? `Enter an amount from $1 to $${MAX_GIFT.toLocaleString("en-US")}.` : "",
+                          );
+                          setDetails((d) => ({ ...d, amount: text === "" || !Number.isFinite(n) || n < 1 || n > MAX_GIFT ? NaN : Math.round(n * 100) / 100 }));
+                        }}
                         className={field}
                       />
                       <p className="mt-1.5 text-sm text-[#113D33]/75">Any amount from $1 to ${MAX_GIFT.toLocaleString("en-US")}.</p>
@@ -777,7 +801,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <p className="text-sm text-[#113D33]/75">{GIFT_ACTIVATION_NOTICE}</p>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-delivery" disabled={busy} className={button}>
-                    Continue to checkout →
+                    {busy ? <Working label="One moment…" /> : "Continue to checkout →"}
                   </button>
                 </GiftStickyActions>
               </form>
@@ -818,7 +842,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 </div>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-email" disabled={busy} className={button}>
-                    Send my code
+                    {busy ? <Working label="Sending your code…" /> : "Send my code"}
                   </button>
                 </GiftStickyActions>
               </form>
@@ -858,7 +882,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 </div>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-code" disabled={busy} className={button}>
-                    Verify & continue
+                    {busy ? <Working label="Checking your code…" /> : "Verify & continue"}
                   </button>
                 </GiftStickyActions>
                 <div className="flex flex-wrap items-center gap-5">
@@ -961,7 +985,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 </div>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-profile" disabled={busy} className={button}>
-                    Continue to payment →
+                    {busy ? <Working label="Saving your details…" /> : "Continue to payment →"}
                   </button>
                 </GiftStickyActions>
               </form>
@@ -1004,7 +1028,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <p className="text-sm text-[#113D33]/75">Nothing is charged until you confirm on the next screen.</p>
                 <GiftStickyActions hint={stickyHint}>
                   <button type="button" data-track="gift-next-payment" disabled={busy} className={button} onClick={() => void run(review)}>
-                    Review my gift →
+                    {busy ? <Working label="Confirming the price…" /> : "Review my gift →"}
                   </button>
                 </GiftStickyActions>
                 <div className="flex flex-wrap items-center gap-5">
@@ -1169,7 +1193,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
 
                 <GiftStickyActions hint={`${money(quote.amount)} charged today by ${site.name}`}>
                   <button data-track="gift-purchase" disabled={busy} className={button}>
-                    {busy ? "Purchasing…" : `${quote.deliveryDate !== today ? "Schedule my gift" : "Send my gift"} · ${money(quote.amount)}`}
+                    {busy ? <Working label="Purchasing…" /> : `${quote.deliveryDate !== today ? "Schedule my gift" : "Send my gift"} · ${money(quote.amount)}`}
                   </button>
                 </GiftStickyActions>
                 <div className="flex flex-wrap items-center gap-5">

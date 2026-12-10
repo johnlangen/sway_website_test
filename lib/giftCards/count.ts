@@ -24,7 +24,7 @@ export async function countSale(req: Request, store: GiftStore, order: string) {
     ref: r.receipt.saleId,
     value: r.receipt.amount,
     // bonus = the holiday bonus went with this card, and to whom ("self" or "recipient"); no contact details
-    extra: { scheduled: Boolean(r.gift.scheduledAt), payment: r.gift.payment, ...(r.gift.giftBonus ? { bonus: r.gift.giftBonus.who } : {}), gclid: Boolean(clickId) },
+    extra: { scheduled: Boolean(r.gift.scheduledAt), payment: r.gift.payment, ...(r.gift.giftBonus ? { bonus: r.gift.giftBonus.who } : {}), gclid: Boolean(clickId), look: r.look ?? "steps" },
   });
 }
 

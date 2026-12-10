@@ -25,6 +25,7 @@ import { GiftError, sha256, type GiftStore } from "./store";
 import { GIFT_ACTIVATION_NOTICE, GIFT_CARD_TERMS } from "./catalog";
 import { absoluteArtwork, artworkFile, ART_PATH } from "./artwork";
 import { giftDeliveryLabel } from "./schedule";
+import { giftBarcodeUrl } from "./barcode";
 import { giftEmail, receiptEmail, formatCode, holidayBonusEmail, withBonusLine, giftBouncedEmail, esc, money } from "./emails";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
 import { issueBonusCode } from "./bonus";
@@ -48,6 +49,8 @@ export type IssuedGift = {
   image: string;
   printImage: string;
   terms: string;
+  /** Sent to the gift page only, never stored */
+  barcodeSvg?: string;
 };
 
 type Delivery = {
@@ -185,6 +188,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     artworkUrl: absoluteArtwork(design.image),
     giftUrl,
     logoUrl: `${origin}/gift-cards/sway-logo-white.png`,
+    barcodeUrl: giftBarcodeUrl(origin, r.receipt.barcode),
   };
   const scheduled = Boolean(q.scheduledAt && Date.parse(q.scheduledAt) > Date.now());
   const deliveryLabel = q.scheduledAt ? giftDeliveryLabel(q.deliveryDate, true, site.zone) : "Right after purchase";
@@ -423,10 +427,20 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
         value: r.receipt.value,
         artworkUrl: design ? absoluteArtwork(design.image) : undefined,
         giftUrl,
+        // The gift page offers "send it to a different email" while this bounce stands (giftResendFor)
+        resendUrl: `${giftUrl}&resend=1`,
+        bonusSameAddress: Boolean(q.giftBonus && q.giftBonus.email === q.recipientEmail),
         logoUrl: `${publicOrigin()}/gift-cards/sway-logo-white.png`,
         lateSince: late ? new Date(r.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: site.timezone }) : undefined,
       });
-      await sendOnce(store, `bounced:${order}`, {
+      await store.put(`resend-token:${sha256(r.token)}`, order, RECORD_TTL);
+      // One notice per bounced address: if a corrected address bounces too, the buyer hears again.
+      // The first keeps the original key, so a recheck of the first bounce never sends a copy.
+      const bouncedAddress = q.recipientEmail.trim().toLowerCase();
+      const firstBounced = await store.get<string>(`bounced-address:${order}`);
+      if (!firstBounced) await store.put(`bounced-address:${order}`, bouncedAddress, RECORD_TTL);
+      const noticeKey = !firstBounced || firstBounced === bouncedAddress ? `bounced:${order}` : `bounced:${order}:${sha256(bouncedAddress).slice(0, 16)}`;
+      await sendOnce(store, noticeKey, {
         from: FROM,
         reply_to: site.contactEmail,
         to: [r.email],
@@ -464,6 +478,62 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
 }
 
 // ---------------------------------------------------------------- printable PDF
+// ---------------------------------------------------------------- a bounced gift, sent again
+const RESEND_LIMIT = 3;
+const BOUNCED = ["bounced", "failed", "suppressed"];
+
+/**
+ * Whether the gift page should offer "send it to a different email" (the Spavia site's 12/9 change,
+ * ported 12/10/2026: a buyer with the forwarding link still wrote in to have it resent). Only after the
+ * buyer was told the gift bounced, only while its latest email has bounced, 3 times per gift at most.
+ * Anyone with the link can already see and print the card, so choosing where its email goes gives
+ * nothing new away.
+ */
+export async function giftResendFor(store: GiftStore, token: string) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const order = await store.get<string>(`resend-token:${sha256(token)}`);
+  if (!order) return null;
+  const [r, sent, used] = await Promise.all([
+    store.get<PurchaseRecord>(`purchase:${order}`),
+    store.get<Delivery>(`delivery:${order}`),
+    store.get<number>(`resend-count:${order}`),
+  ]);
+  if (!r?.receipt || r.token !== token || !sent?.id || !sent.payload) return null;
+  if (!BOUNCED.includes(sent.lastEvent || "")) return null;
+  if ((used || 0) >= RESEND_LIMIT) return null;
+  return { order, record: r, sent, bouncedEmail: r.gift.recipientEmail };
+}
+
+/**
+ * Sends a bounced gift again, right away, to a corrected address: the gift page's form (the buyer)
+ * and the ops route (a person, from the alert's gift link). The purchase record takes the new
+ * address and the delivery checks follow the new email from here on.
+ */
+export async function resendBouncedGift(store: GiftStore, token: string, rawEmail: string, by: "buyer" | "ops") {
+  const offer = await giftResendFor(store, token);
+  if (!offer) throw new GiftError("gift", "This gift can't be sent again from here. Reply to the bounce email and we'll help.", 409);
+  const to = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 254) throw new GiftError("email", "Enter a valid email address.");
+  if (to === offer.bouncedEmail.trim().toLowerCase()) throw new GiftError("email", "That's the address that bounced. Check it for a typo.");
+  const { order, record: r, sent } = offer;
+  if ((await store.incr(`resend-count:${order}`, RECORD_TTL)) > RESEND_LIMIT) throw new GiftError("gift", "This gift can't be sent again from here. Reply to the bounce email and we'll help.", 409);
+  const { scheduled_at: _was, ...payload } = sent.payload;
+  const again = await sendOnce(store, `delivery:${order}:fix:${sha256(to).slice(0, 16)}`, { ...payload, to: [to] });
+  if (!again?.id) {
+    const site = giftSite(r.gift.slug);
+    await alert(store, `gift-resend:${order}`, `Gift card: a resend to a corrected address didn't send (${site?.name ?? r.gift.slug})`, [
+      `Order ${r.result.reference}, Mindbody sale #${r.receipt!.saleId}: the ${by === "buyer" ? "buyer" : "team"} asked to send the bounced gift to ${to}, and the email didn't go out.`,
+      `The gift card is purchased in Mindbody. Send the buyer (${r.email}) the gift link to share: ${publicOrigin()}${giftCheckoutPath(r.gift.slug)}#gift=${r.token}`,
+    ]);
+    throw new GiftError("gift", "We couldn't send it just now. Reply to the bounce email and we'll send it for you.", 502);
+  }
+  await store.put(`purchase:${order}`, { ...r, gift: { ...r.gift, recipientEmail: to } } satisfies PurchaseRecord, RECORD_TTL);
+  await store.put(`delivery:${order}`, again, RECORD_TTL);
+  // Checked a few minutes later like any gift sent right away (a bounce of this one tells the buyer again)
+  await store.sadd(CONFIRM_LIST, JSON.stringify({ order, slug: r.gift.slug, at: Date.now() + CONFIRM_AFTER } satisfies GiftToConfirm)).catch(() => undefined);
+  return { to, recipient: r.gift.recipient };
+}
+
 async function publicFile(path: string) {
   return readFile(join(process.cwd(), "public", path));
 }

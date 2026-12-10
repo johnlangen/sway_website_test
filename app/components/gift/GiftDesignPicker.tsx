@@ -6,22 +6,27 @@ import { trackStep } from "@/lib/ops/client";
 import GiftOccasionIcon from "./GiftOccasionIcon";
 
 const OCCASIONS = ["Birthday", "Thank You", "Love", "Anniversary", "Congratulations", "Self-Care", "Mother’s Day", "Holiday", "Everyday"];
-/** Designs shown before "View all" (the Spavia site's number; John 11/24/2026) */
-const FIRST = 8;
+/** Designs shown before "View all": one row on a computer (12/10/2026, was 8; the Spavia site's change) */
+const FIRST = 4;
 
 /**
  * Occasion filter + design grid (the Spavia site's GiftDesignPicker, in Sway's style).
  * Orderly on purpose (John 11/24/2026): one row of occasions with the rest under "More occasions",
- * the first eight designs with "View all", and each design in a frame with its name.
+ * the first four designs with "View all", and each design in a frame with its name.
+ *
+ * `sleek` (the one-page checkout, 12/10/2026, the Spavia site's): occasions as a row of text tabs,
+ * designs as one swipeable row on a phone and four across on a computer with "See all", no names.
  */
 export default function GiftDesignPicker({
   designs,
   selected,
   onChange,
+  sleek = false,
 }: {
   designs: GiftDesign[];
   selected: number;
   onChange: (id: number) => void;
+  sleek?: boolean;
 }) {
   const [filter, setFilter] = useState("All");
   const [expanded, setExpanded] = useState(false);
@@ -55,6 +60,82 @@ export default function GiftDesignPicker({
       {o}
     </button>
   );
+
+  if (sleek) {
+    const tab = (o: string) => (
+      <button
+        key={o}
+        type="button"
+        aria-pressed={filter === o}
+        onClick={() => {
+          setFilter(o);
+          setExpanded(false);
+          if (o !== filter) trackStep("gift", "occasion", o);
+        }}
+        className={`min-h-11 shrink-0 border-b-2 px-0.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#113D33] ${
+          filter === o ? "border-[#113D33] font-semibold text-[#113D33]" : "border-transparent text-[#113D33]/65 hover:text-[#113D33]"
+        }`}
+      >
+        {o}
+      </button>
+    );
+    return (
+      <fieldset className="min-w-0">
+        <legend className="sr-only">Choose a design</legend>
+        {available.length > 1 && (
+          <div role="group" aria-label="Filter designs by occasion" className="-mx-5 flex gap-5 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:gap-x-6 sm:overflow-visible sm:px-0">
+            {(moreOccasions ? ["All", ...available] : row).map(tab)}
+            {!!additional.length && !moreOccasions && (
+              <button
+                type="button"
+                onClick={() => {
+                  trackStep("gift", "occasions-more");
+                  setMoreOccasions(true);
+                }}
+                className="min-h-11 shrink-0 text-sm text-[#113D33]/65 underline underline-offset-4 hover:text-[#113D33]"
+              >
+                More
+              </button>
+            )}
+          </div>
+        )}
+        {chosen && !shown.includes(chosen) && <p className="mt-2 text-sm text-[#113D33]/75">Your pick: {chosen.name}</p>}
+        {/* scroll-px keeps the first tile off the screen edge so its outline isn't clipped */}
+        <div className="-mx-5 mt-2 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 py-1.5 sm:mx-0 sm:mt-3 sm:grid sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:p-0">
+          {shown.map((d, i) => {
+            const more = filter === "All" && !expanded && i >= FIRST && d.id !== selected;
+            return (
+              <label key={d.id} className={`relative block w-[38%] shrink-0 cursor-pointer snap-start sm:w-auto ${more ? "sm:hidden" : ""}`}>
+                <input type="radio" name="gift-design" value={d.id} aria-label={d.name} checked={d.id === selected} onChange={() => onChange(d.id)} className="peer sr-only" />
+                <span className="relative block aspect-square overflow-hidden rounded-lg bg-white outline-2 outline-offset-2 outline-transparent transition-[outline-color] peer-checked:outline-[#113D33] peer-focus-visible:outline-[#4A776D]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.thumbnail} alt="" loading="lazy" width={240} height={240} className="block h-full w-full object-cover" />
+                </span>
+                {d.id === selected && (
+                  <span aria-hidden="true" className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#113D33] text-xs text-white">
+                    ✓
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+        {filter === "All" && shown.length > FIRST && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => {
+              if (!expanded) trackStep("gift", "designs-all");
+              setExpanded(!expanded);
+            }}
+            className="mt-2 hidden min-h-11 text-sm font-semibold underline underline-offset-4 sm:inline-block"
+          >
+            {expanded ? "Show fewer designs" : `See all ${shown.length} designs`}
+          </button>
+        )}
+      </fieldset>
+    );
+  }
 
   return (
     <fieldset>
@@ -92,7 +173,7 @@ export default function GiftDesignPicker({
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {shown.map((d, i) => {
-          // Past the first eight only the chosen design stays in view until "View all"
+          // Past the first four only the chosen design stays in view until "View all"
           if (limited && i >= FIRST && d.id !== selected) return null;
           return (
             <label key={d.id} className="relative flex cursor-pointer">

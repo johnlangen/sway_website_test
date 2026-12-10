@@ -78,9 +78,14 @@ export const metadata: Metadata = {
   },
 };
 
+// "cover" (12/10/2026, the Spavia site's 12/7 fix): without it iPhones report a 0 safe area, so the
+// safe-area padding already on the bottom bars (gift, booking, membership checkouts) did nothing and
+// the bars sat on Safari's shrunken bottom address bar. Sideways, globals.css keeps content clear of
+// the notch. All insets are 0 on computers and Android.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#113D33",
 };
 

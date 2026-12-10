@@ -74,6 +74,8 @@ export type PurchaseRecord = {
   gift: GiftQuote;
   /** The gift's private link token (its hash keys the issued gift) */
   token: string;
+  /** "one": bought on the one-page checkout (a no-code guest session, 12/10/2026). Absent: the step checkout. */
+  look?: "one";
 };
 
 const RELEASE_AFTER = 3 * 60000;
@@ -172,6 +174,19 @@ function checkSale(raw: Record<string, unknown>, q: GiftQuote): Receipt {
   return { saleId: raw.SaleId as number, barcode: raw.BarcodeId.trim(), value: raw.Value as number, amount: raw.AmountPaid as number };
 }
 
+// The one-page checkout has no email code (12/10/2026, the Spavia site's 12/10 change: the code step
+// cost more buyers than it protected). If declined cards pile up across Sway's spas (someone testing
+// stolen cards), the code step comes back by itself for the rest of the hour, with an alert.
+const DECLINES = "express:declines";
+const DECLINE_LIMIT = 15;
+export async function expressCheckoutOpen(store: GiftStore) {
+  try {
+    return ((await store.get<number>(DECLINES)) ?? 0) < DECLINE_LIMIT;
+  } catch {
+    return true;
+  }
+}
+
 function assertBuyer(site: GiftSite, s: GiftSession, order: string) {
   if (!s.clientId || s.slug !== site.slug || s.expires <= Date.now() || !order) throw new GiftError("session", "Verify your email to continue.", 401);
 }
@@ -179,6 +194,8 @@ function assertBuyer(site: GiftSite, s: GiftSession, order: string) {
 export async function quoteGift(store: GiftStore, site: GiftSite, s: GiftSession, order: string, input: GiftDetails): Promise<GiftQuote> {
   assertBuyer(site, s, order);
   if (await store.get(`purchase:${order}`)) throw new GiftError("used", "This checkout already has a submitted purchase. Check its status.", 409);
+  // A checkout without the email code pays with a card typed now, never one saved on the profile
+  if (s.identity === "guest" && input?.payment !== "new") throw new GiftError("card", "Enter your card to continue.", 403);
   const p = await buyerProfile(site, s.clientId!);
   if (p.email !== s.email || (input?.payment === "stored" && (!p.hasCard || !/^\d{4}$/.test(p.lastFour || ""))))
     throw new GiftError("card", "Use your account with a valid saved card, or a new card.", 403);
@@ -289,6 +306,7 @@ export async function commitGift(
     email: s.email,
     clientId: s.clientId!,
     quoteId: q.id,
+    ...(s.identity === "guest" ? { look: "one" as const } : {}),
     startedAt: Date.now(),
     result: { state: "pending", reference: `GIFT-${order.slice(0, 8).toUpperCase()}` },
   };
@@ -318,6 +336,13 @@ export async function commitGift(
       await settleOpen(store, record, order);
       const refusal = error.refusal || "";
       const declined = !/gift ?card/i.test(refusal) && /declin|cvv|expir|credit card|processing failure|insufficient|do not honor|avs|address|zip|postal/i.test(refusal);
+      if (declined) {
+        const count = await store.incr(DECLINES, 3600).catch(() => 0);
+        if (count === DECLINE_LIMIT)
+          await alert(store, "gift-express-off", "Gift checkout: the email code step is back on for an hour", [
+            `${DECLINE_LIMIT} gift card purchases were declined by the card in the last hour, across Sway's spas. That can be someone testing stolen cards, so the checkout asks for the email code again until the hour is up. Nothing to do unless it keeps happening.`,
+          ]);
+      }
       if (!declined)
         await alert(store, `gift-refused:${site.slug}`, `Gift card sale refused at ${site.name}`, [
           `A gift card purchase at ${site.name} was refused by Mindbody, so nothing was charged. It will likely refuse every guest the same way until the gift card or sales settings in Mindbody are fixed.`,

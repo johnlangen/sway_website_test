@@ -8,8 +8,10 @@ import { GiftError, giftStore } from "@/lib/giftCards/store";
 import { giftCheckoutOn, giftSite } from "@/lib/giftCards/sites";
 import { beginVerification, readSession, saveSession, verifyCode, type GiftSession } from "@/lib/giftCards/auth";
 import { addBuyer } from "@/lib/giftCards/mindbody";
-import { commitGift, giftCatalog, giftReview, giftStatus, quoteGift, type GiftResult } from "@/lib/giftCards/checkout";
-import { fulfillGift, giftAccess, giftPdf } from "@/lib/giftCards/delivery";
+import { commitGift, expressCheckoutOpen, giftCatalog, giftReview, giftStatus, quoteGift, type GiftResult, type PurchaseRecord } from "@/lib/giftCards/checkout";
+import { isValidEmail, normalizeEmail } from "@/lib/giftCards/catalog";
+import { fulfillGift, giftAccess, giftPdf, giftResendFor, resendBouncedGift } from "@/lib/giftCards/delivery";
+import { giftBarcodeSvg } from "@/lib/giftCards/barcode";
 import type { GiftDetails } from "@/lib/giftCards/catalog";
 
 export const runtime = "nodejs";
@@ -24,6 +26,12 @@ export const maxDuration = 60;
  * like Spavia's /api/booking/gift-checkout/: catalog → (gift + delivery on the page) → begin /
  * verify (email code) → account → choose | profile → quote (no-charge test sale) → commit (the
  * charge) → status; gift / pdf open an issued gift by its private token.
+ *
+ * The one-page checkout (12/10/2026) skips begin / verify / account: "guest" takes the buyer's email,
+ * name and mobile number and opens a no-code session (identity "guest") on their profile at this
+ * location, or a new one. That session can only quote, commit, check status and start another, and
+ * only with a new card. "catalog" says whether it is open (expressCheckoutOpen: 15 declined cards in
+ * an hour closes it until the hour is up, and the page falls back to the email code).
  *
  * Cookies are per location and only sent to /api/gift-cards: the code challenge (10 min), the
  * verified session (1 h) and the order (30 days, so a guest who comes back sees their purchase
@@ -85,6 +93,16 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
   const ip = clientIp(req);
   if ((await store.incr(`rate:req:${ip}`, 600)) > 150) throw new GiftError("rate_limit", "Too many requests. Please wait a few minutes.", 429);
 
+  // The gift page's "send it to a different email", offered only after a bounce (giftResendFor)
+  if (action === "resend") {
+    if ((await store.incr(`rate:resend:${ip}`, 3600)) > 6) throw new GiftError("rate_limit", "Too many tries. Please reply to the bounce email and we'll help.", 429);
+    const token = String(b.token || "");
+    const gift = await giftAccess(store, token);
+    if (gift.slug !== site.slug) throw new GiftError("gift", "This gift belongs to another location.", 404);
+    const sent = await resendBouncedGift(store, token, String(b.email || ""), "buyer");
+    return reply({ sent });
+  }
+
   if (action === "gift" || action === "pdf") {
     const gift = await giftAccess(store, String(b.token || ""));
     if (gift.slug !== site.slug) throw new GiftError("gift", "This gift belongs to another location.", 404);
@@ -97,14 +115,57 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
           "X-Content-Type-Options": "nosniff",
         },
       });
-    return reply({ gift });
+    // The scannable barcode on the printable gift page (drawn here, never stored)
+    const barcodeSvg = await giftBarcodeSvg(gift.barcode).catch(() => undefined);
+    const offer = await giftResendFor(store, String(b.token || "")).catch(() => null);
+    return reply({ gift: { ...gift, ...(barcodeSvg ? { barcodeSvg } : {}) }, ...(offer ? { resend: { bouncedEmail: offer.bouncedEmail } } : {}) });
   }
 
   const open = giftCheckoutOn();
   if (!open && !["status"].includes(action))
     throw new GiftError("paused", "Online gift cards are paused right now. Please use the Mindbody link below.", 503);
 
-  if (action === "catalog") return reply({ products: await giftCatalog(site) });
+  if (action === "catalog") return reply({ products: await giftCatalog(site), express: await expressCheckoutOpen(store) });
+
+  // The one-page checkout, without the email code (12/10/2026; the Spavia site's "guest" action)
+  if (action === "guest") {
+    if (!(await expressCheckoutOpen(store))) throw new GiftError("express_off", "Please reload this page to continue.", 409);
+    const email = normalizeEmail(b.email);
+    if (!isValidEmail(email)) throw new GiftError("email", "Enter a valid email address.");
+    const p = (b.profile ?? {}) as Record<string, unknown>;
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim() : "").slice(0, max);
+    const firstName = text(p.firstName, 40);
+    const lastName = text(p.lastName, 40);
+    const mobilePhone = text(p.mobilePhone, 20).replace(/[^\d+()\-. ]/g, "");
+    if (!firstName || !lastName || mobilePhone.replace(/\D/g, "").length < 10)
+      throw new GiftError("details", "Please enter your first name, last name and mobile number.");
+    if ((await store.incr(`rate:guest-ip:${ip}`, 3600)) > 12 || (await store.incr(`rate:guest-email:${site.slug}:${email}`, 3600)) > 6)
+      throw new GiftError("rate_limit", "Too many tries. Please wait a few minutes, or call the spa and we'll help.", 429);
+    // A purchase this browser sent that Mindbody hasn't answered yet stays locked (as with "new")
+    const earlier = req.cookies.get(cookieName("order", site.slug))?.value || "";
+    const sent = /^[0-9a-f-]{36}$/.test(earlier) ? await store.get<PurchaseRecord>(`purchase:${earlier}`) : null;
+    if (sent && !sent.receipt && sent.result.state !== "purchased" && sent.result.state !== "released")
+      throw new GiftError("purchase", "Your last purchase is still being confirmed. Please wait for it before starting another.", 409);
+    // Their profile at this location with this email (the one with the same name if there are
+    // several), else a new one. Nothing on an existing profile is shown, changed or used.
+    const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+    const matches = await findClientsByEmail(site.siteId, email, true);
+    const match = matches.find((c) => same(c.firstName, firstName) && same(c.lastName, lastName)) ?? matches[0];
+    let clientId = match?.id;
+    if (!clientId) {
+      if ((await store.incr(`rate:profile:${site.slug}:${email}`, 3600)) > 3)
+        throw new GiftError("rate_limit", "Too many tries. Please call the spa and we'll help.", 429);
+      clientId = await addBuyer(site, { firstName, lastName, email, mobilePhone });
+    }
+    const session: GiftSession = { id: randomUUID(), slug: site.slug, email, clientId, identity: "guest", expires: Date.now() + 3600 * 1000 };
+    await saveSession(store, session);
+    const order = randomUUID();
+    await store.put(`order-owner:${order}`, { email, slug: site.slug }, 30 * 86400);
+    const out = reply({ active: true, existing: Boolean(match) });
+    out.cookies.set(cookieName("order", site.slug), order, cookieOptions(30 * 86400));
+    out.cookies.set(cookieName("session", site.slug), session.id, cookieOptions(3600));
+    return out;
+  }
 
   if (action === "begin") {
     const old = req.cookies.get(cookieName("code", site.slug))?.value;
@@ -154,6 +215,10 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     out.cookies.set(cookieName("order", site.slug), next, cookieOptions(30 * 86400));
     return out;
   }
+
+  // Reading or changing a profile needs the email code
+  if (s.identity === "guest" && ["account", "choose", "profile"].includes(action))
+    throw new GiftError("session", "Please verify your email to continue.", 401);
 
   if (action === "account") {
     const profiles = (await findClientsByEmail(site.siteId, s.email)).map(publicProfile);

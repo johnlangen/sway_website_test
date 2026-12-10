@@ -46,6 +46,16 @@ gift cards hub's Union Market card now says Purchase Gift Card. What is differen
   (`node scripts/ops.mjs --loc union-market --funnel gift`), buy buttons `union-market-gc-buy-*`,
   the hub card `gift-hub-union-market`, sales on the ledger like the other three.
 
+## One-page checkout + bounced-gift fixes (12/10/2026, ported from the Spavia site)
+
+- **One page, no email code.** Everyone gets `GiftOnePageCheckout` (three parts that open in turn: Your gift, Who is it for, Payment). Purchase calls the `guest` action (finds or creates the buyer's Mindbody profile by email + name + mobile, opens an hour-long session marked `identity: "guest"`), then `quote`, then `commit`. A guest session can only pay with a new card (`quoteGift` refuses a saved card), and `account` / `choose` / `profile` refuse it.
+- **Fallbacks to the step-by-step checkout (`GiftCheckoutFlow`):** `?v=1`, a `#gift=` link, the checkout paused, or the declined-card breaker: 15 declined charges in an hour (`express:declines`) closes the no-code checkout for the rest of that hour (`catalog` returns `express: false`, `guest` answers `express_off`) and sends the alert "gift-express-off".
+- **Ledger:** purchases from a guest session carry `look: "one"` on the purchase record; the sale's `extra.look` reads `one` or `steps`.
+- **Barcode:** Code 128 of the card number on the gift email (signed PNG at `/api/gift-barcode/<code>/?s=…`, `barcode.ts`) and an SVG on the gift page / print.
+- **Bounced gift, buyer fixes it:** the bounce email links to the gift page with `&resend=1`; while the gift's latest email has bounced, the page shows "Send it to a different email" (`giftResendFor` / `resendBouncedGift` in delivery.ts). 3 resends per gift, never to the address that bounced, rate limited 6/h per IP. The purchase record takes the new address and the 2-minute delivery check follows the new email; another bounce notifies the buyer again (one notice per address).
+- **Bounced gift, we fix it:** `POST /api/ops/gift-resend/?key=<OPS key>&token=<the #gift= value from the alert's gift link>&email=<correct address>`. Same rules.
+- **Phone polish:** iPhone safe areas (`viewportFit: cover`), the bottom bar only lifts for the keyboard while a text box has focus (`lib/useKeyboardInset.ts`), button spinners, a clearable custom amount box, 4 designs before "See all".
+
 ## Safety rules (don't remove)
 
 - One purchase per order (`purchase:<order>` set NX), across tabs and repeated taps.

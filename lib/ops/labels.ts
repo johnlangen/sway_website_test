@@ -73,7 +73,25 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // popup-checkout = a gift checkout opened from the pop-up's button, popup-purchased = that
     // checkout ended in a purchase (12/4/2026). Variant = location.
     // popup-released = a guest who had closed it got Larimer's sign-up pop-up back (once per visit).
-    "popup-shown", "popup-click", "popup-reclick", "popup-closed", "popup-released", "popup-checkout", "popup-purchased"],
+    "popup-shown", "popup-click", "popup-reclick", "popup-closed", "popup-released", "popup-checkout", "popup-purchased",
+    // The one-page checkout (app/components/gift/GiftOnePageCheckout.tsx, 12/10/2026; everyone but
+    // ?v=1, gift links, a pause or the declined-card guard). Its own step names so the step-by-step
+    // funnel above isn't inflated. Funnel, once a checkout: one-open (page shown) → one-gift-done
+    // (Continue from Your gift) → one-recipient-done (Continue from Who is it for?) →
+    // one-payment-open → one-purchase-tap. Then one-guest-ok (variant existing / new profile) or
+    // one-guest-fail (variant = error code), and one-result-<state> (variant = location; value on
+    // purchased). Detail: one-stopped = a Continue or Purchase tap stopped by a box (variant = that
+    // box's name, never what was typed), one-edit = Edit on a finished part (variant gift /
+    // recipient), one-error = a message shown (variant = part or box), one-fallback = sent to the
+    // step-by-step checkout because the no-code one is closed this hour (variant catalog / guest).
+    // amount, design, bonus-*, occasion, typo-* (variant one-buyer / one-recipient) are shared detail steps.
+    "one-open", "one-gift-done", "one-recipient-done", "one-payment-open", "one-purchase-tap",
+    "one-guest-ok", "one-guest-fail", "one-result-purchased", "one-result-pending", "one-result-unconfirmed", "one-result-released",
+    "one-stopped", "one-edit", "one-error", "one-fallback",
+    // A bounced gift sent again by the buyer from the gift page (app/components/gift/IssuedGift.tsx,
+    // 12/10/2026): resend-shown = the "Send it to a different email" form showed (variant = location),
+    // resend-tap = Send tapped, resend-sent = the server sent it, resend-failed = it refused or failed.
+    "resend-shown", "resend-tap", "resend-sent", "resend-failed"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first
