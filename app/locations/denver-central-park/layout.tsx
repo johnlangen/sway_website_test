@@ -92,25 +92,37 @@ const localBusinessJsonLd = {
       },
     },
   ],
-  // Hours from 12/10/2026 (Mindbody Remedy Lounge schedule, with massage + facials). Change together with
-  // CLUB_PAGES["denver-central-park"].week, lib/locationHours.ts and the Google Business Profile.
+  // Mirrors the Google Business Profile hours (checked 2026-09-28) and the
+  // HOURS list on page.tsx. Change all three together.
   openingHoursSpecification: [
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Friday"],
-      opens: "10:00",
+      dayOfWeek: ["Monday"],
+      opens: "16:00",
       closes: "20:00",
     },
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Tuesday", "Wednesday", "Thursday"],
       opens: "08:00",
+      closes: "11:00",
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Tuesday", "Wednesday", "Thursday"],
+      opens: "16:00",
       closes: "20:00",
     },
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Saturday", "Sunday"],
-      opens: "09:00",
+      dayOfWeek: ["Friday", "Saturday"],
+      opens: "08:00",
+      closes: "14:00",
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Sunday"],
+      opens: "08:00",
       closes: "18:00",
     },
   ],
