@@ -220,6 +220,8 @@ const CLUB_FOUNDING_PERKS = [
   "Unused treatments roll over for 12 months while you stay active",
   "Member pricing on any extra treatment",
   "50% off boosts",
+  // Emily 12/10/2026: "Add 50% off remedy lounge to member benefits"
+  "50% off Remedy Lounge visits",
   "Share your treatment with one family member or partner",
   "Suspend up to 3 months a calendar year",
 ];
