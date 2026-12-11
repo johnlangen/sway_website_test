@@ -1,697 +1,319 @@
-"use client";
-
-import ArrowMark from "@/app/components/ArrowMark";
-
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { SwayCurve } from "./SwayCurve";
-import { BRADY_LANDING_HREF } from "./BradyProtocolBanner";
 import BackgroundFilm from "./BackgroundFilm";
+import ExperienceNav from "./aescape/ExperienceNav";
+import TouchExperience from "./aescape/TouchExperience";
+import VisitRitual from "./aescape/VisitRitual";
+import HolidayGiftStrip from "./gift/HolidayGiftStrip";
+import { BRADY_LANDING_HREF } from "./BradyProtocolBanner";
+import { AESCAPE_BOOK, AESCAPE_FAQS, AESCAPE_MEMBERSHIP, AESCAPE_PHONE, AESCAPE_PHONE_HREF, AESCAPE_PRESS, AESCAPE_SESSIONS, AESCAPE_TWO_HOURS } from "@/lib/aescape";
+import { CHECKOUT_MODE, joinHref } from "@/lib/membershipOffers";
 
-const BOOK_URL = "/locations/denver-larimer/book-aescape/";
+/**
+ * /aescape: Aescape robot massage at Sway Larimer. Rebuilt 12/11/2026 on the Spavia site's Fishers
+ * Aescape page (Claude's build of 12/10, then Codex's passes: compact product scenes, the guided
+ * Map / Move / Feel drawing, the visit in four moments, the membership as a ritual), in Sway's look
+ * and for a spa that is open: every section can book. John: "build it out into our aescape page
+ * (obviously modified language because we are open)".
+ *
+ * Styles: app/aescape/aescape.css (scoped to .aescape-page). Facts and FAQ: lib/aescape.ts.
+ *
+ * Tracked (flow aescape; step names all start page- so the booking funnel's steps never move):
+ *   page-how, page-visit, page-sessions, page-membership, page-questions = that chapter scrolled into
+ *   view (ExperienceNav, once a visit each). page-scene (variant map / move / feel), page-pressure,
+ *   page-replay (TouchExperience). page-moment (variant arrive / choose / unwind / return, VisitRitual).
+ *   Every button and link has data-track="aescape-...": `node scripts/ops.mjs --clicks /aescape/`
+ *   lists what was tapped. Bookings that start here show in the aescape funnel as usual.
+ */
 
-
-const pressArticles = [
-  {
-    title: "I Got a Robot Massage and It Was Actually Kind of Great",
-    source: "Vogue",
-    url: "https://www.vogue.com/article/robot-massage",
-  },
-  {
-    title: "OK, this luxury AI robot is kind of revolutionary.",
-    source: "Mashable",
-    url: "https://mashable.com/article/aescape-ai-robot-massage",
-  },
-  {
-    title: "I fear robots, but love a good back rub.",
-    source: "Popular Science",
-    url: "https://www.popsci.com/technology/robot-massage-aescape/",
-  },
-  {
-    title:
-      "How Apple and Uber alums designed this high-tech massage machine to feel human-like",
-    source: "Fast Company",
-    url: "https://www.fastcompany.com/91056222/how-apple-and-uber-alums-designed-this-new-high-tech-massage-machine-to-feel-undeniably-human-like",
-  },
-];
-
-const faqs = [
-  {
-    question: "How does the Aescape massage work?",
-    answer: (
-      <>
-        <p>
-          Aescape is a fully interactive massage robot that adapts to your body
-          and preferences for a truly personalized experience.
-        </p>
-        <p className="mt-4">
-          Before starting, you’ll adjust the bolster, headrest, and armrest for
-          comfort. Then, using the touchscreen (Aerview), you can customize
-          pressure, target muscle zones, and tweak the music and lighting. Every
-          setting is remembered for your next visit.
-        </p>
-      </>
-    ),
-  },
-  {
-    question: "Are there different massage programs to choose from?",
-    answer: (
-      <>
-        <p>
-          Yes. Aescape at Sway offers programs focused on the upper body and
-          glutes. Each session runs 15–60 minutes, delivering the benefits of a
-          full hour of human massage thanks to synchronized dual robotic arms.
-        </p>
-        <p className="mt-4">
-          Longer sessions (up to 120 minutes) will roll out in the future.
-        </p>
-      </>
-    ),
-  },
-  {
-    question: "Can I control the massage settings?",
-    answer: (
-      <>
-        <p>
-          Absolutely. You can control pressure, music, ambience, and visuals
-          directly from the Aerview console. Preferences are saved for your next
-          visit.
-        </p>
-      </>
-    ),
-  },
-  {
-    question: "Is the Aescape massage experience safe?",
-    answer: (
-      <>
-        <p>
-          Yes. Our Aescape tables at Sway are equipped with real-time pressure
-          sensors, emergency stop functionality, and advanced safety logic.
-        </p>
-        <p className="mt-4">
-          Please review the{" "}
-          <a
-            href="https://www.aescape.com/contraindications"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-4 text-[#113D33] hover:opacity-80 transition"
-          >
-            full list of contraindications <span className="sr-only">(opens in new tab)</span>
-          </a>{" "}
-          before booking.
-        </p>
-      </>
-    ),
-  },
-  {
-    question:
-      "What steps do I need to take to ensure a safe and optimal massage experience?",
-    answer: (
-      <>
-        <p>
-          You must wear compression apparel designed for the Aescape system.
-          Sizes are provided at check-in.
-        </p>
-        <p className="mt-4">
-          Please also tie up long hair so it’s off the neck. We’ll provide a
-          headband if needed.
-        </p>
-      </>
-    ),
-  },
-];
+const memberHref = (plan: string, from: string) =>
+  CHECKOUT_MODE["denver-larimer"] === "page" ? joinHref("denver-larimer", plan, { from }) : "/locations/denver-larimer/membership/#aescape";
 
 export default function AescapeContent() {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-
-  const fadeUp = useMemo(
-    () => ({
-      initial: { opacity: 0, y: 14 },
-      whileInView: { opacity: 1, y: 0 },
-      viewport: { once: true, amount: 0.35 },
-      transition: { duration: 0.6 },
-    }),
-    []
-  );
-
-  const fadeSide = useMemo(
-    () => (dir: "left" | "right") => ({
-      initial: { opacity: 0, x: dir === "left" ? -18 : 18 },
-      whileInView: { opacity: 1, x: 0 },
-      viewport: { once: true, amount: 0.35 },
-      transition: { duration: 0.65 },
-    }),
-    []
-  );
-
-  const steps = useMemo(
-    () => [
-      {
-        n: "①",
-        t: "Change into compression apparel",
-        d: "Compression apparel for precise contact (provided at check-in).",
-      },
-      {
-        n: "②",
-        t: "Quick body scan",
-        d: "Maps your posture and helps tailor the session to you.",
-      },
-      {
-        n: "③",
-        t: "Pick your focus",
-        d: "Upper body, glutes, or targeted zones depending on availability.",
-      },
-      {
-        n: "④",
-        t: "Adjust in real time",
-        d: "Pressure, zones, ambience, and visuals, all controlled by you.",
-      },
-      {
-        n: "⑤",
-        t: "Save preferences",
-        d: "Your settings are remembered for next time.",
-      },
-      {
-        n: "⑥",
-        t: "Leave reset",
-        d: "A consistent, repeatable recovery session. No guesswork.",
-      },
-    ],
-    []
-  );
-
+  const m = AESCAPE_MEMBERSHIP;
   return (
-    <div className="bg-[#F7F4E9] text-black font-vance overflow-x-hidden ">
-      {/* ======================================================
-          HERO (snap on desktop)
-          Fix: push content down so it clears the nav on desktop + mobile
-      ======================================================= */}
-      <section className="sway-page-hero relative min-h-[92svh] md:min-h-[100svh] md:snap-start overflow-hidden">
+    <div className="aescape-page">
+      {/* ── The film ─────────────────────────────────────────── */}
+      <section className="ae-hero">
         <BackgroundFilm src="/assets/aescape.mp4" poster="/assets/OG/og-aescape.jpg" />
-
-        {/* cinematic overlays */}
-        <div className="absolute inset-0 bg-black/10" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />
-
-
-        <div className="relative z-10 h-full">
-          <div className="max-w-6xl mx-auto h-full px-5 md:px-10">
-            {/* top padding clears sticky nav; keeps hero content lower */}
-            <div className="h-full flex items-start pt-28 sm:pt-32 md:pt-40 pb-16">
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7 }}
-                className="w-full max-w-[720px]"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-[10px] md:text-xs tracking-[0.22em] uppercase text-white/90">
-                  <span className="px-3 py-1 rounded-full border border-white/30 bg-white/5 backdrop-blur">
-                    Denver
-                  </span>
-                  <span className="px-3 py-1 rounded-full border border-white/30 bg-white/5 backdrop-blur">
-                    Larimer St
-                  </span>
-                  <span className="px-3 py-1 rounded-full border border-white/30 bg-white/5 backdrop-blur">
-                    Sway Wellness Spa
-                  </span>
-                </div>
-
-                <Link
-                  href={BRADY_LANDING_HREF}
-                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#A9D2C5] text-[#113D33] px-4 py-2 text-sm font-semibold hover:bg-[#9ABFB3] transition"
-                >
-                  <span className="text-[10px] uppercase tracking-[0.2em] bg-[#113D33] text-white rounded-full px-2 py-0.5">New</span>
-                  Introducing the Brady Protocol <span aria-hidden="true">&rarr;</span>
-                </Link>
-
-                <SwayCurve
-                  width={140}
-                  strokeWidth={2.2}
-                  animate
-                  className="text-white/85 block mt-7"
-                />
-
-                <h1 className="mt-3 text-white font-semibold tracking-tight leading-[1.02] text-4xl md:text-6xl">
-                  Aescape Robot Massage
-                  <br />
-                  in Denver
-                </h1>
-
-                <p className="mt-4 text-white/90 text-base md:text-lg italic">
-                  Massage reimagined: quiet, controlled, and repeatable.
-                </p>
-
-                <div className="aescape-hero-benefits mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[
-                    { k: "Control", v: "Adjust pressure & zones live" },
-                    { k: "Private", v: "Fully personal session" },
-                    { k: "Consistent", v: "Same quality every visit" },
-                  ].map((chip) => (
-                    <div
-                      key={chip.k}
-                      className="rounded-2xl border border-white/15 bg-white/5 backdrop-blur px-4 py-3"
-                    >
-                      <p className="text-white text-sm font-semibold">{chip.k}</p>
-                      <p className="mt-1 text-white/75 text-xs leading-relaxed">
-                        {chip.v}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="aescape-hero-actions mt-8 flex flex-wrap gap-3">
-                  <Link
-                    href={BOOK_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-white text-black text-sm md:text-base font-semibold tracking-wide hover:opacity-90 transition"
-                  >
-                    Book Now <span className="sr-only">(opens in new tab)</span>
-                  </Link>
-
-                  <a
-                    href="#idea"
-                    className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-white/35 bg-black/25 text-white text-sm md:text-base font-semibold tracking-wide hover:bg-black/35 transition"
-                  >
-                    Why It&apos;s Different
-                  </a>
-
-                  <a
-                    href="https://www.aescape.com/technology"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-white/35 bg-black/10 text-white text-sm md:text-base font-semibold tracking-wide hover:bg-black/25 transition"
-                  >
-                    Aescape Tech <span className="sr-only">(opens in new tab)</span>
-                  </a>
-                </div>
-
-                <p className="mt-6 text-white/65 text-xs md:text-sm tracking-wide">
-                  Sessions 15–60 minutes • Apparel provided
-                </p>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================
-          SECTION: THE IDEA (snap on desktop)
-          Fix: scroll-mt prevents anchor from hiding under nav
-      ======================================================= */}
-      <section
-        id="idea"
-        className="scroll-mt-28 md:snap-start min-h-[100svh] flex items-start justify-center px-5 md:px-10 pt-16 md:pt-24"
-      >
-        <div className="w-full max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-center">
-            <motion.div {...fadeUp} className="max-w-xl">
-              <p className="text-4xl lg:text-5xl font-bold tracking-wide text-[#9CB7A9]">
-                THE IDEA
-              </p>
-              <p className="mt-2 text-xs tracking-[0.25em] uppercase text-[#113D33] font-semibold">
-                A Smarter Reset
-              </p>
-              <SwayCurve
-                width={130}
-                strokeWidth={2.2}
-                animate
-                className="text-[#4A776D]/85 block mt-4"
-              />
-
-              <p className="mt-6 text-base lg:text-lg leading-relaxed text-[#2b2b2b]">
-                Aescape uses AI body mapping and dual robotic arms to deliver a
-                massage that&apos;s{" "}
-                <span className="font-semibold text-[#113D33]">
-                  controlled, consistent, and repeatable
-                </span>
-                . You guide the session: pressure, target zones, and ambience,
-                all from a touchscreen console. Settings are saved for your next
-                visit.
-              </p>
-
-              <div className="mt-6 rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-lg px-5 py-4">
-                <p className="text-sm leading-relaxed text-[#113D33]">
-                  Available at Sway on Larimer Square in Denver. Part of a
-                  modern wellness club with expert-led massage, advanced facials,
-                  and sauna/cold plunge recovery.
-                </p>
-              </div>
-
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Link
-                  href={BOOK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#113D33] text-white text-xs md:text-sm font-semibold tracking-[0.14em] uppercase hover:opacity-90 transition"
-                >
-                  Book Aescape <span className="sr-only">(opens in new tab)</span>
-                </Link>
-                <a
-                  href="#flow"
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-[#113D33]/25 bg-white text-[#113D33] text-xs md:text-sm font-semibold tracking-[0.14em] uppercase hover:bg-white/70 transition"
-                >
-                  See The Flow
-                </a>
-              </div>
-            </motion.div>
-
-            <motion.div {...fadeSide("right")} className="relative">
-              <div className="relative w-full aspect-[16/10] md:aspect-[16/13] overflow-hidden rounded-2xl shadow-2xl bg-white">
-                <Image
-                  src="/assets/aescapeblog2.jpg"
-                  alt="Aescape robotic massage experience"
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {[
-                  { t: "Real-time control", d: "Pressure & target zones" },
-                  { t: "Private experience", d: "Quiet, focused session" },
-                  { t: "Repeatable results", d: "Same quality every time" },
-                  { t: "Remembered prefs", d: "Saves your settings" },
-                ].map((c) => (
-                  <div
-                    key={c.t}
-                    className="rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-sm px-4 py-3"
-                  >
-                    <p className="text-sm font-semibold text-[#113D33]">
-                      {c.t}
-                    </p>
-                    <p className="mt-1 text-xs text-[#5a5a5a] leading-relaxed">
-                      {c.d}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================
-          SECTION: THE FLOW (snap on desktop)
-      ======================================================= */}
-      <section
-        id="flow"
-        className="scroll-mt-28 md:snap-start min-h-[100svh] flex items-start justify-center px-5 md:px-10 pt-16 md:pt-24"
-      >
-        <div className="w-full max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-center">
-            <motion.div {...fadeSide("left")} className="relative md:order-2">
-              <div className="relative w-full aspect-[16/10] md:aspect-[16/13] overflow-hidden rounded-2xl shadow-2xl bg-white">
-                <Image
-                  src="/assets/aescapeblog4.jpg"
-                  alt="Aescape session flow and setup"
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
-              </div>
-            </motion.div>
-
-            <motion.div {...fadeUp} className="md:order-1">
-              <p className="text-4xl lg:text-5xl font-bold tracking-wide text-[#9CB7A9]">
-                THE FLOW
-              </p>
-              <p className="mt-2 text-xs tracking-[0.25em] uppercase text-[#113D33] font-semibold">
-                Your Session
-              </p>
-              <SwayCurve
-                width={130}
-                strokeWidth={2.2}
-                animate
-                className="text-[#4A776D]/85 block mt-4"
-              />
-
-              <p className="mt-6 text-base lg:text-lg leading-relaxed text-[#2b2b2b]">
-                The experience is designed to feel simple, calm, and on your
-                terms. You’re in control from start to finish.
-              </p>
-
-              <div className="mt-8 grid sm:grid-cols-2 gap-4">
-                {steps.map((s) => (
-                  <div
-                    key={s.n}
-                    className="rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-sm p-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <span className="text-[#113D33] font-bold">{s.n}</span>
-                      <div>
-                        <p className="text-sm lg:text-base font-semibold text-[#113D33]">
-                          {s.t}
-                        </p>
-                        <p className="mt-1 text-xs lg:text-sm text-[#5a5a5a] leading-relaxed">
-                          {s.d}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-7 rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-lg px-5 py-4">
-                <p className="text-sm leading-relaxed text-[#113D33]">
-                  Tip: If you’re new to Aescape, start moderate and adjust up as
-                  you learn what you like.
-                </p>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================
-          FAQ (snap on desktop)
-      ======================================================= */}
-      <section className="md:snap-start min-h-[100svh] flex items-start justify-center px-5 md:px-10 pt-16 md:pt-24 pb-20">
-        <div className="w-full max-w-5xl mx-auto">
-          <motion.div {...fadeUp} className="max-w-2xl">
-            <p className="text-4xl lg:text-5xl font-bold tracking-wide text-[#9CB7A9]">
-              FAQ
+        <div aria-hidden="true" className="ae-hero-shade" />
+        <div className="ae-wrap ae-hero-content">
+          <div className="ae-hero-copy">
+            {/* The page's heading keeps the words people search ("Aescape robot massage in Denver");
+                the big "Meet your Aescape." under it is display type. */}
+            <h1 className="ae-eyebrow ae-hero-h1 ae-fade" style={{ animationDelay: "100ms" }}>
+              Aescape robot massage in Denver · Now booking at Sway Larimer
+            </h1>
+            <p className="ae-hero-title">
+              <span className="ae-rise" style={{ animationDelay: "100ms" }}>
+                Meet your
+              </span>
+              <span className="ae-rise" style={{ animationDelay: "200ms" }}>
+                <em>Aescape.</em>
+              </span>
             </p>
-            <p className="mt-2 text-xs tracking-[0.25em] uppercase text-[#113D33] font-semibold">
-              Quick Answers
+            <p className="ae-hero-lede ae-fade" style={{ animationDelay: "250ms" }}>
+              Intelligent touch. Entirely your pace.
+              <br />
+              AI-powered robot massage in downtown Denver, from ${AESCAPE_SESSIONS[0].price}.
             </p>
-            <SwayCurve
-              width={130}
-              strokeWidth={2.2}
-              animate
-              className="text-[#4A776D]/85 block mt-4"
-            />
-          </motion.div>
-
-          <div className="mt-10 rounded-3xl border border-[#d7e2dc] bg-white/85 shadow-2xl overflow-hidden">
-            {faqs.map((faq, i) => {
-              const isOpen = openIndex === i;
-              const panelId = `aescape-faq-panel-${i}`;
-              const buttonId = `aescape-faq-button-${i}`;
-
-              return (
-                <div
-                  key={i}
-                  className={i === 0 ? "" : "border-t border-[#e7efe9]"}
-                >
-                  <button
-                    id={buttonId}
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    className="w-full text-left px-6 md:px-8 py-6 flex items-start justify-between gap-6"
-                    onClick={() => setOpenIndex(isOpen ? null : i)}
-                  >
-                    <div>
-                      <p className="text-base md:text-lg font-semibold text-[#113D33]">
-                        {faq.question}
-                      </p>
-                      <p className="mt-2 text-sm text-[#5a5a5a]">
-                        Tap to {isOpen ? "close" : "open"}
-                      </p>
-                    </div>
-
-                    <span className="mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d7e2dc] bg-white text-[#113D33] text-xl">
-                      {isOpen ? "–" : "+"}
-                    </span>
-                  </button>
-
-                  <div
-                    id={panelId}
-                    role="region"
-                    aria-labelledby={buttonId}
-                    className="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
-                    style={{
-                      gridTemplateRows: isOpen ? "1fr" : "0fr",
-                      opacity: isOpen ? 1 : 0,
-                    }}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="px-6 md:px-8 pb-6">
-                        <div className="text-[15px] md:text-base text-[#2b2b2b] leading-relaxed">
-                          {faq.answer}
-                        </div>
-
-                        <div className="mt-5 flex flex-wrap gap-3">
-                          <Link
-                            href={BOOK_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#113D33] text-white text-xs md:text-sm font-semibold tracking-[0.14em] uppercase hover:opacity-90 transition"
-                          >
-                            Book Now <span className="sr-only">(opens in new tab)</span>
-                          </Link>
-                          <a
-                            href="https://www.aescape.com/technology"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-full border border-[#113D33]/25 bg-white text-[#113D33] text-xs md:text-sm font-semibold tracking-[0.14em] uppercase hover:bg-white/70 transition"
-                          >
-                            Learn More<span className="sr-only"> about Aescape technology</span> <span className="sr-only">(opens in new tab)</span>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <motion.div
-            {...fadeUp}
-            className="mt-10 rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-lg px-6 py-5"
-          >
-            <p className="text-sm md:text-base text-[#113D33] leading-relaxed">
-              Ready to try it? Aescape sessions can fill quickly during busy
-              downtown weeks.
-            </p>
-            <div className="mt-4">
-              <Link
-                href={BOOK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#CFE6D8] text-[#113D33] text-xs md:text-sm font-semibold tracking-[0.18em] uppercase hover:opacity-90 transition"
-              >
-                Reserve Your Session <span className="sr-only">(opens in new tab)</span>
+            <div className="ae-hero-actions ae-fade" style={{ animationDelay: "300ms" }}>
+              <Link href={AESCAPE_BOOK} className="sway-button sway-button-light" data-track="aescape-hero-book">
+                Book Aescape <span aria-hidden="true">→</span>
               </Link>
+              <a href="#how" className="ae-ghost" data-track="aescape-hero-how">
+                See how it works
+              </a>
             </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ======================================================
-          EXPLORE MORE AT SWAY
-      ======================================================= */}
-      <section className="md:snap-start flex items-center justify-center px-5 md:px-10 py-16 md:py-24">
-        <div className="w-full max-w-5xl mx-auto">
-          <motion.div {...fadeUp} className="text-center mb-10">
-            <h2 className="text-2xl md:text-3xl font-bold text-[#113D33]">
-              Explore More at Sway
-            </h2>
-            <p className="mt-2 text-sm md:text-base text-[#113D33]/70">
-              Aescape is one part of Sway&apos;s modern wellness club. Pair it with
-              expert-led treatments and recovery.
-            </p>
-            <SwayCurve
-              width={140}
-              strokeWidth={2.4}
-              animate
-              className="text-[#4A776D]/85 mx-auto block mt-4"
-            />
-          </motion.div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {[
-              {
-                name: "Massages",
-                desc: "Deep Tissue, Sports, CBD, and more. Customized by licensed massage therapists with high-tech boosts.",
-                href: "/massages",
-              },
-              {
-                name: "Facials",
-                desc: "Results-driven skincare with Eminence Organics, a dedicated Dr. Dennis Gross Vitamin C facial, and high-tech boosts.",
-                href: "/facials",
-              },
-              {
-                name: "Remedy Room",
-                desc: "Sauna, cold plunge, compression, and LED light therapy in a 40-minute recovery circuit.",
-                href: "/remedy-tech",
-              },
-            ].map((s) => (
-              <Link
-                key={s.name}
-                href={s.href}
-                className="block rounded-2xl border border-[#d7e2dc] bg-white/85 shadow-sm p-6 hover:shadow-lg hover:border-[#113D33]/25 transition-all group"
-              >
-                <h3 className="text-lg font-semibold text-[#113D33]">{s.name}</h3>
-                <p className="mt-2 text-sm text-[#5a5a5a] leading-relaxed">{s.desc}</p>
-                <span className="mt-3 inline-block text-sm font-bold text-[#113D33] group-hover:underline">
-                  Learn More<span className="sr-only"> about {s.name}</span> <ArrowMark />
-                </span>
-              </Link>
-            ))}
+            <p className="ae-hero-note">15, 30, 45 or 60 minutes · Compression apparel provided · 1428 Larimer St.</p>
           </div>
         </div>
       </section>
 
-      {/* ======================================================
-          PRESS
-          Fix: make this a snap section + full viewport so it can't "snap back"
-      ======================================================= */}
-      <section className="md:snap-start min-h-[100svh] bg-[#113D33] text-white">
-        <div className="max-w-6xl mx-auto px-5 md:px-10 py-20">
-          <motion.div {...fadeUp} className="text-center">
-            <h2 className="text-2xl md:text-4xl font-bold">
-              What the Press Is Saying
-            </h2>
-            <p className="mt-3 text-white/80 text-sm md:text-base">
-              Independent coverage on Aescape and the future of massage.
+      {/* Holiday gift card band through Dec 25, by date (John 12/11: focus the site on gift cards) */}
+      <HolidayGiftStrip where="aescape" slug="denver-larimer" />
+
+      <ExperienceNav />
+
+      {/* ── 01 Map, Move, Feel ───────────────────────────────── */}
+      <section id="how" className="ae-section ae-dark">
+        <div className="ae-wrap">
+          <TouchExperience />
+        </div>
+      </section>
+
+      {/* ── 02 Your visit ────────────────────────────────────── */}
+      <section id="visit" className="ae-section ae-light">
+        <div className="ae-wrap">
+          <VisitRitual />
+        </div>
+      </section>
+
+      {/* ── A statement ──────────────────────────────────────── */}
+      <section className="ae-interlude" aria-label="More in tune">
+        <Image src="/assets/aescapeblog7.jpg" alt="Two Aescape arms working together across a guest's back" fill sizes="100vw" className="object-cover" />
+        <div className="ae-interlude-shade" />
+        <div className="ae-wrap ae-interlude-inner">
+          <p className="ae-eyebrow">Precision meets presence</p>
+          <p className="ae-statement">
+            <span>More in tune.</span>
+            <br />
+            <em>More you.</em>
+          </p>
+          <div className="ae-interlude-foot">
+            <p>
+              Aescape complements the care of your licensed massage therapist.
+              <br className="hidden sm:block" /> Another way to make Sway part of your week.
             </p>
-            <SwayCurve
-              width={140}
-              strokeWidth={2.4}
-              animate
-              className="text-[#A9D2C5] mx-auto block mt-4"
-            />
-          </motion.div>
-
-          <div className="mt-12 grid md:grid-cols-2 gap-6">
-            {pressArticles.map((article, i) => (
-              <motion.a
-                key={i}
-                href={article.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                {...fadeUp}
-                className="block rounded-2xl border border-white/15 bg-white/5 backdrop-blur px-6 py-6 hover:bg-white/10 transition"
-              >
-                <p className="text-xs tracking-[0.25em] uppercase text-white/70">
-                  {article.source}
-                </p>
-                <h3 className="mt-3 text-lg md:text-xl font-semibold leading-snug">
-                  {article.title}
-                </h3>
-                <p className="mt-4 text-sm text-white/75">Open article </p>
-                <span className="sr-only">(opens in new tab)</span>
-              </motion.a>
-            ))}
-          </div>
-
-          <div className="mt-12 flex justify-center">
-            <Link
-              href={BOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center px-7 py-3 rounded-full bg-white text-[#113D33] text-xs md:text-sm font-semibold tracking-[0.18em] uppercase hover:opacity-90 transition"
-            >
-              Book Aescape <span className="sr-only">(opens in new tab)</span>
+            <Link href="/locations/denver-larimer/" data-track="aescape-interlude-larimer">
+              EXPLORE SWAY LARIMER ↗
             </Link>
           </div>
+        </div>
+      </section>
 
-          {/* extra breathing room so last section feels complete inside scroll container */}
-          <div className="h-10" />
+      {/* ── 03 Sessions ──────────────────────────────────────── */}
+      <section id="sessions" className="ae-section ae-paper">
+        <div className="ae-wrap">
+          <div className="ae-sessions-head">
+            <div>
+              <p className="ae-eyebrow">03 / Sessions</p>
+              <h2>
+                Fifteen minutes.
+                <br />
+                <em>Or the full hour.</em>
+              </h2>
+            </div>
+            <p className="ae-sessions-intro">Pick the time you have. Every length is a full Aescape session with your own pressure, focus and music, and your settings are saved for next time.</p>
+          </div>
+          <ul className="ae-session-list">
+            {AESCAPE_SESSIONS.map((s) => (
+              <li key={s.session}>
+                <Link href={`${AESCAPE_BOOK}?session=${s.session}`} className="ae-session" data-track={`aescape-session-${s.session}`}>
+                  <span className="ae-session-minutes">
+                    {s.minutes}
+                    <span>min</span>
+                  </span>
+                  <span className="ae-session-name">
+                    {s.name}
+                    <span>{s.line}</span>
+                  </span>
+                  <span className="ae-session-price">${s.price}</span>
+                  <span className="ae-session-go" aria-hidden="true">
+                    Book ↗
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="ae-sessions-foot">
+            Also on the menu: <Link href={BRADY_LANDING_HREF} data-track="aescape-sessions-brady">the Brady Protocol</Link>, a 30-minute session co-developed by Tom Brady and Aescape.
+          </p>
+        </div>
+      </section>
+
+      {/* ── 04 The membership ────────────────────────────────── */}
+      <section id="membership" className="ae-section ae-membership ae-light">
+        <div className="ae-wrap ae-membership-layout">
+          <div>
+            <p className="ae-eyebrow">04 / The Aescape membership</p>
+            <h2>
+              Once feels good.
+              <br />
+              <em>Make it a ritual.</em>
+            </h2>
+            <p className="ae-membership-intro">One price, your format. Four short resets or two full hours, every month.</p>
+            <div className="ae-month-visual" aria-label="Four 30-minute sessions, or two 60-minute sessions, each month">
+              <div>
+                <span className="ae-minute">
+                  4<span>× 30 min</span>
+                </span>
+                <p>A reset every week</p>
+              </div>
+              <span className="ae-month-plus" aria-hidden="true">
+                or
+              </span>
+              <div>
+                <span className="ae-minute">
+                  2<span>× 60 min</span>
+                </span>
+                <p>Two full hours</p>
+              </div>
+            </div>
+          </div>
+          <div className="ae-membership-offer">
+            <p className="ae-eyebrow">Aescape at Sway Larimer</p>
+            <p className="ae-membership-price">
+              ${m.monthly}
+              <span>/ month</span>
+            </p>
+            <p className="ae-membership-value">
+              Two 60-minute sessions are ${AESCAPE_TWO_HOURS} one at a time.
+              <br />
+              Members pay ${m.monthly}, and every member perk comes with it.
+            </p>
+            <div className="ae-membership-actions">
+              {m.formats.map((f, i) => (
+                <Link key={f.plan} href={memberHref(f.plan, "aescape-page")} className={i === 0 ? "sway-button" : "ae-outline"} data-track={`aescape-join-${f.plan}`}>
+                  Join · {f.short} {i === 0 && <span aria-hidden="true">→</span>}
+                </Link>
+              ))}
+            </div>
+            <details className="ae-membership-details">
+              <summary>
+                Membership details <span aria-hidden="true">+</span>
+              </summary>
+              <div>
+                <p>Charged monthly. Each month&apos;s sessions are for that month and do not roll over.</p>
+                <p>No enrollment fee. Pause up to 3 months a year. Member perks include 50% off boosts.</p>
+                <p>
+                  Not ready? Book a single session from ${AESCAPE_SESSIONS[0].price}, or see{" "}
+                  <Link href="/locations/denver-larimer/membership/#aescape" data-track="aescape-membership-page">
+                    every Sway membership
+                  </Link>
+                  .
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Press ────────────────────────────────────────────── */}
+      <div className="ae-press" aria-label="Coverage of Aescape technology">
+        <div className="ae-wrap">
+          <p>Aescape, as featured in</p>
+          <div>
+            {AESCAPE_PRESS.map((p) => (
+              <a key={p.source} href={p.url} target="_blank" rel="noopener noreferrer" title={p.title} data-track={`aescape-press-${p.source.toLowerCase().replace(/\s+/g, "-")}`}>
+                {p.source}
+                <span className="sr-only"> (opens in new tab)</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── 05 Questions ─────────────────────────────────────── */}
+      <section id="questions" className="ae-section ae-faq">
+        <div className="ae-wrap ae-faq-layout">
+          <div>
+            <p className="ae-eyebrow">05 / Questions</p>
+            <h2>Before your first session.</h2>
+            <p className="ae-faq-aside">
+              Something else? Call Sway Larimer at{" "}
+              <a href={AESCAPE_PHONE_HREF} data-track="aescape-faq-call">
+                {AESCAPE_PHONE}
+              </a>
+              .
+            </p>
+          </div>
+          <div className="ae-faq-list">
+            {AESCAPE_FAQS.map((f) => (
+              <details key={f.question}>
+                <summary data-track={`aescape-faq-${f.question.toLowerCase().replace(/[^a-z]+/g, "-").slice(0, 30)}`}>
+                  <h3>{f.question}</h3>
+                  <span aria-hidden="true">+</span>
+                </summary>
+                <p>
+                  {f.answer}
+                  {f.question === "Is it safe?" && (
+                    <>
+                      {" "}
+                      <a href="https://www.aescape.com/contraindications" target="_blank" rel="noopener noreferrer">
+                        Read the list on aescape.com<span className="sr-only"> (opens in new tab)</span>
+                      </a>
+                      .
+                    </>
+                  )}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Book ─────────────────────────────────────────────── */}
+      <section className="ae-section ae-dark ae-final">
+        <div aria-hidden="true" className="ae-final-photo">
+          <Image src="/assets/aescapeblog4.jpg" alt="" fill sizes="50vw" className="object-cover" />
+        </div>
+        <div className="ae-wrap ae-final-inner">
+          <p className="ae-eyebrow">Your next reset starts here</p>
+          <h2>
+            Your first session
+            <br />
+            <em>is waiting.</em>
+          </h2>
+          <p className="ae-final-lede">Book online in a minute. Please arrive 15 minutes early to change and settle in.</p>
+          <div className="ae-hero-actions">
+            <Link href={AESCAPE_BOOK} className="sway-button sway-button-light" data-track="aescape-final-book">
+              Book Aescape <span aria-hidden="true">→</span>
+            </Link>
+            <Link href="/locations/denver-larimer/gift-cards/" className="ae-ghost" data-track="aescape-final-gift">
+              Give Aescape as a gift
+            </Link>
+          </div>
+          <p className="ae-final-address">
+            Sway Larimer
+            <br />
+            1428 Larimer St., Denver, CO 80202
+            <br />
+            <a href={AESCAPE_PHONE_HREF} data-track="aescape-final-call">
+              {AESCAPE_PHONE}
+            </a>
+          </p>
+          <nav aria-label="More at Sway" className="ae-more">
+            <Link href="/massages/" data-track="aescape-more-massages">
+              Massages
+            </Link>
+            <Link href="/facials/" data-track="aescape-more-facials">
+              Facials
+            </Link>
+            <Link href="/remedy-tech/" data-track="aescape-more-remedy">
+              Remedy Room
+            </Link>
+          </nav>
         </div>
       </section>
     </div>

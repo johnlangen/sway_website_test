@@ -1,11 +1,13 @@
 // app/aescape/page.tsx
 import { Metadata } from "next";
 import AescapeContent from "../components/AescapeContent";
+import { AESCAPE_FAQS } from "@/lib/aescape";
+import "./aescape.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Aescape Robot Massage in Denver | AI-Powered Massage at Sway" },
   description:
-    "Experience Aescape, the world's first AI-powered robot massage, available at Sway, a modern wellness club in Denver. AI body mapping, dual robotic arms, and personalized pressure. Book your session today.",
+    "Aescape, the AI-powered robot massage, at Sway Larimer in downtown Denver. Body mapping, two robotic arms and your own pressure. 15, 30, 45 or 60 minutes from $49, or $99 a month as a member. Book online.",
   alternates: { canonical: "https://swaywellnessspa.com/aescape/" },
 
   openGraph: {
@@ -92,48 +94,12 @@ export default function Page() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "FAQPage",
-            mainEntity: [
-              {
-                "@type": "Question",
-                name: "How does the Aescape massage work?",
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: "Aescape is a fully interactive massage robot that adapts to your body and preferences. Before starting, you adjust the bolster, headrest, and armrest, then use the touchscreen (Aerview) to set pressure, target areas, music, and lighting.",
-                },
-              },
-              {
-                "@type": "Question",
-                name: "Are there different massage programs to choose from?",
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: "Yes. Aescape at Sway offers programs focused on the upper body and glutes. Sessions run 15–60 minutes, with longer programs rolling out in the future.",
-                },
-              },
-              {
-                "@type": "Question",
-                name: "Can I control the massage settings?",
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: "Absolutely. You can control pressure, music, ambience, and visuals directly from the Aerview console. Preferences are saved for your next visit.",
-                },
-              },
-              {
-                "@type": "Question",
-                name: "Is the Aescape massage experience safe?",
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: "Yes. Aescape includes real-time pressure sensors, emergency stop, and advanced safety logic. Guests should review contraindications before booking.",
-                },
-              },
-              {
-                "@type": "Question",
-                name: "What steps do I need to take for an optimal massage experience?",
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: "Guests must wear compression apparel (sizes 2XS–4XL provided at check-in) and tie up long hair for safety.",
-                },
-              },
-            ],
+            // The same questions the page shows (lib/aescape.ts)
+            mainEntity: AESCAPE_FAQS.map((f) => ({
+              "@type": "Question",
+              name: f.question,
+              acceptedAnswer: { "@type": "Answer", text: f.answer },
+            })),
           }),
         }}
       />

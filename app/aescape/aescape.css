@@ -1,0 +1,313 @@
+/* /aescape (app/components/AescapeContent.tsx), 12/11/2026. Layout ported from the Spavia site's
+   Fishers Aescape page (src/app/globals.css "Aescape: compact, interactive product scenes"), in
+   Sway's own look: forest green for the dark scenes, sand and paper for the light ones, Vance type,
+   sage as the accent on dark. Everything is scoped to .aescape-page. No scroll hijacking. */
+.aescape-page {
+  --ae-header: calc(56px + env(safe-area-inset-top));
+  --ae-forest: #113d33;
+  --ae-deep: #0c2a23;
+  --ae-sand: #ebe4d1;
+  --ae-paper: #f7f4e9;
+  --ae-sage: #a9d2c5;
+  --ae-accent: #2f5d50;
+  --ae-copper: var(--ae-sage);
+  --ae-ink: #113d33;
+  --ae-rule: rgb(17 61 51 / 0.2);
+  color: var(--ae-ink);
+}
+html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
+.aescape-page :is(a, button, input, summary):focus-visible { outline: 2px solid var(--ae-sage); outline-offset: 4px; }
+.aescape-page .ae-light :is(a, button, input, summary):focus-visible,
+.aescape-page .ae-paper :is(a, button, input, summary):focus-visible,
+.aescape-page .ae-faq :is(a, button, input, summary):focus-visible { outline-color: var(--ae-forest); }
+.aescape-page section[id] { scroll-margin-top: calc(var(--ae-header) + 48px); }
+.aescape-page h2 { font-family: "Vance Light", "Vance Regular", sans-serif; font-size: clamp(2.3rem, 4.4vw, 4.1rem); line-height: 1.06; font-weight: 300; letter-spacing: -0.04em; }
+.aescape-page em { font-style: normal; }
+.ae-wrap { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 2rem); }
+.aescape-page .ae-eyebrow { font-family: "Vance Text", sans-serif; font-size: 10px; line-height: 1.6; letter-spacing: 0.23em; text-transform: uppercase; color: var(--ae-copper); }
+.ae-light .ae-eyebrow, .ae-paper .ae-eyebrow, .ae-faq .ae-eyebrow { color: var(--ae-accent); }
+.ae-section { padding-block: clamp(3rem, 7vh, 6rem); }
+.ae-dark { background: var(--ae-forest); color: var(--ae-paper); }
+.ae-light { background: var(--ae-sand); color: var(--ae-ink); }
+.ae-paper { background: var(--ae-paper); color: var(--ae-ink); }
+
+/* Buttons that aren't .sway-button */
+.ae-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 16px 24px; border: 1px solid rgb(247 244 233 / 0.45); border-radius: 2px; color: var(--ae-paper); font-size: 13px; line-height: 1.4; transition: background 0.2s, border-color 0.2s; }
+.ae-ghost:hover { border-color: var(--ae-paper); background: rgb(247 244 233 / 0.1); }
+.ae-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 16px 24px; border: 1px solid var(--ae-forest); border-radius: 2px; color: var(--ae-forest); font-size: 13px; line-height: 1.4; transition: background 0.2s, color 0.2s; }
+.ae-outline:hover { background: var(--ae-forest); color: var(--ae-paper); }
+
+/* ── Hero ── */
+.ae-hero { position: relative; overflow: hidden; background: var(--ae-deep); color: white; min-height: min(820px, 100svh); display: flex; }
+.ae-hero-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, var(--ae-deep), rgb(12 42 35 / 0.45) 45%, rgb(12 42 35 / 0.25)), linear-gradient(to right, rgb(12 42 35 / 0.75), rgb(12 42 35 / 0.1) 55%, transparent); }
+.ae-hero-content { position: relative; display: flex; align-items: center; padding-top: calc(var(--ae-header) + 2.5rem); padding-bottom: 6rem; }
+.ae-hero-copy { width: 100%; }
+.aescape-page .ae-hero-title { font-family: "Vance Light", "Vance Regular", sans-serif; font-weight: 300; font-size: clamp(4rem, min(10vw, 16svh), 9rem); line-height: 0.95; letter-spacing: -0.045em; color: white; margin-top: 1.4rem; }
+.ae-hero-title > span { display: block; }
+.aescape-page .ae-hero-h1 { font-family: "Vance Text", sans-serif; font-weight: 400; letter-spacing: 0.23em; }
+.ae-hero-title em { color: var(--ae-sage); }
+.ae-hero-lede { margin-top: 1.4rem; max-width: 36rem; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.6; color: rgb(255 255 255 / 0.88); }
+.ae-hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin-top: 1.8rem; }
+.ae-hero-note { margin-top: 1.3rem; font-size: 12px; color: rgb(255 255 255 / 0.72); }
+.ae-hero .film-control { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .ae-rise { animation: aeRise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .ae-fade { animation: aeCopy 0.9s ease both; }
+}
+@keyframes aeRise { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+
+/* ── Chapter bar (sticks under the site menu) ── */
+.aescape-chapters { position: sticky; top: var(--ae-header); z-index: 30; background: rgb(247 244 233 / 0.95); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ae-rule); }
+.ae-chapters-inner { max-width: 80rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 2rem); display: flex; align-items: center; gap: 1.5rem; }
+.ae-chapters-title { display: none; font-family: "Vance Light", sans-serif; font-size: 1.25rem; letter-spacing: -0.02em; white-space: nowrap; }
+.ae-chapters-links { display: flex; flex: 1; gap: 1.6rem; overflow-x: auto; scrollbar-width: none; }
+.ae-chapters-links::-webkit-scrollbar { display: none; }
+.ae-chapters-links a { flex-shrink: 0; padding: 0.85rem 0; border-bottom: 2px solid transparent; font-size: 13px; color: rgb(17 61 51 / 0.72); transition: color 0.2s, border-color 0.2s; }
+.ae-chapters-links a:hover { color: var(--ae-forest); }
+.ae-chapters-links a[aria-current="location"] { color: var(--ae-forest); border-color: var(--ae-forest); }
+.ae-chapters-book { flex-shrink: 0; padding: 0.5rem 1rem; background: var(--ae-forest); color: var(--ae-paper); border-radius: 2px; font-size: 12px; }
+.ae-chapters-book:hover { background: #23594a; }
+@media (min-width: 1024px) {
+  .ae-chapters-title { display: block; }
+  .ae-chapters-links { flex: 0 1 auto; margin-left: auto; gap: 2.4rem; }
+}
+
+/* ── 01 Map, Move, Feel (TouchExperience) ── */
+.ae-touch { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr); gap: 3rem; align-items: center; min-height: min(520px, calc(100svh - 260px)); }
+.ae-touch-copy h2 { margin: 1.3rem 0 1.8rem; }
+.ae-touch-copy h2 em { color: var(--ae-copper); }
+.ae-scene-tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid rgb(255 255 255 / 0.2); }
+.ae-scene-tabs button { position: relative; display: flex; gap: 0.5rem; padding: 0.8rem 0; color: rgb(255 255 255 / 0.7); font-size: 15px; min-height: 44px; }
+.ae-scene-tabs button span { color: var(--ae-copper); font-size: 10px; padding-top: 3px; }
+.ae-scene-tabs button::after { content: ""; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--ae-copper); transform: scaleX(0); transform-origin: left; transition: transform 0.4s; }
+.ae-scene-tabs button[aria-pressed="true"] { color: white; }
+.ae-scene-tabs button[aria-pressed="true"]::after { transform: scaleX(1); }
+.ae-touch[data-auto="true"] .ae-scene-tabs button[aria-pressed="true"]::after { transform: scaleX(var(--chapter-progress, 0)); transition: none; }
+.ae-scene-description { display: grid; min-height: 9.5rem; padding-top: 1.5rem; }
+.ae-chapter-copy { grid-area: 1 / 1; opacity: 0; transform: translateY(5px); transition: opacity 0.35s ease, transform 0.45s ease; pointer-events: none; }
+.ae-chapter-copy[data-active="true"] { opacity: 1; transform: none; pointer-events: auto; }
+.ae-scene-description h3 { font-family: "Vance Light", sans-serif; font-size: 1.5rem; font-weight: 300; }
+.ae-scene-description p { margin-top: 0.6rem; font-size: 15px; line-height: 1.6; max-width: 24rem; color: rgb(255 255 255 / 0.75); }
+.ae-touch-visual { min-width: 0; color: var(--ae-copper); }
+.ae-instrument-label { display: flex; gap: 1rem; justify-content: space-between; border-top: 1px solid rgb(255 255 255 / 0.2); padding-top: 1rem; color: rgb(255 255 255 / 0.68); font-size: 9px; text-transform: uppercase; letter-spacing: 0.14em; }
+.ae-back-study { width: 100%; height: auto; max-height: min(340px, 41svh); overflow: visible; }
+.ae-contours { stroke-dasharray: 600; animation: aeTrace 2.5s ease both; }
+.ae-touch[data-playing="false"] .ae-contours { animation-play-state: paused; }
+.ae-touch[data-playing="false"] .ae-scan-beam { visibility: hidden; }
+.ae-scene-controls { min-height: 114px; border-top: 1px solid rgb(255 255 255 / 0.2); }
+.ae-control-stage { position: relative; height: 84px; }
+.ae-scene-caption { position: absolute; inset: 0; color: rgb(255 255 255 / 0.75); font-size: 12px; display: flex; align-items: center; pointer-events: none; }
+.ae-scene-footer { min-height: 34px; display: flex; align-items: center; justify-content: space-between; color: rgb(255 255 255 / 0.62); font-size: 10px; letter-spacing: 0.06em; }
+.ae-replay-tour { color: var(--ae-copper); min-height: 34px; padding-right: 12px; }
+.ae-motion-button { flex-shrink: 0; padding: 6px 0 6px 14px; color: white; font-size: 12px; min-height: 34px; }
+.ae-motion-button:disabled { color: rgb(255 255 255 / 0.62); }
+.ae-live-pressure { position: absolute; inset: 0; opacity: 0; transform: translateY(5px); padding-top: 8px; min-height: 80px; }
+.ae-pressure-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.ae-live-pressure label { font-size: 12px; color: rgb(255 255 255 / 0.75); }
+.ae-live-pressure output { color: var(--ae-copper); font-size: 14px; font-variant-numeric: tabular-nums; }
+/* The broad rounded control follows the real Aescape touchscreen */
+.ae-touchscreen-slider { display: flex; align-items: center; gap: 8px; height: 46px; }
+.ae-touchscreen-slider > button { width: 30px; min-height: 44px; flex-shrink: 0; color: rgb(255 255 255 / 0.85); font-size: 23px; font-weight: 300; }
+.ae-live-pressure input { --pressure: 38%; appearance: none; display: block; width: 100%; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: ew-resize; }
+.ae-live-pressure input::-webkit-slider-runnable-track { height: 38px; border-radius: 22px; background: linear-gradient(to right, #eceeea var(--pressure), #2a4a41 var(--pressure)); box-shadow: inset 0 1px 3px rgb(255 255 255 / 0.15), inset 0 -2px 3px rgb(0 0 0 / 0.4); }
+.ae-live-pressure input::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(100deg, #aeb4ad, #f6f7f3 40%, #d5dad2); border: 1px solid #9ca69d; margin-top: 2px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+.ae-live-pressure input::-moz-range-track { height: 38px; border-radius: 22px; background: #2a4a41; }
+.ae-live-pressure input::-moz-range-progress { height: 38px; border-radius: 22px; background: #eceeea; }
+.ae-live-pressure input::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(100deg, #aeb4ad, #f6f7f3 40%, #d5dad2); border: 1px solid #9ca69d; }
+.ae-pressure-scale { display: flex; justify-content: space-between; padding: 0 38px; font-size: 10px; line-height: 1; color: rgb(255 255 255 / 0.65); }
+
+/* ── 02 Your visit (VisitRitual) ── */
+.ae-ritual { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); gap: 5rem; align-items: center; }
+.ae-ritual h2 { margin: 1.2rem 0 1.8rem; }
+.ae-ritual h2 em { color: var(--ae-accent); }
+.ae-ritual-menu { border-top: 1px solid var(--ae-rule); }
+.ae-ritual-menu button { width: 100%; display: grid; grid-template-columns: 2rem 1fr 1rem; gap: 1rem; align-items: center; text-align: left; font-family: "Vance Light", sans-serif; font-size: 1.5rem; padding: 0.8rem 0; border-bottom: 1px solid var(--ae-rule); color: rgb(17 61 51 / 0.62); transition: color 0.3s, padding 0.3s; }
+.ae-ritual-menu button > span { font-family: "Vance Text", sans-serif; font-size: 11px; }
+.ae-ritual-menu button > span:last-child { font-size: 17px; opacity: 0; transform: translate(-5px, 5px); transition: transform 0.3s, opacity 0.3s; }
+.ae-ritual-menu button[aria-pressed="true"] { color: var(--ae-ink); padding-left: 0.7rem; }
+.ae-ritual-menu button[aria-pressed="true"] > span:last-child { opacity: 1; transform: none; }
+.ae-ritual-frame { position: relative; height: clamp(260px, 45svh, 420px); overflow: hidden; background: var(--ae-deep); }
+.ae-ritual-frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 50%, rgb(0 0 0 / 0.72)); pointer-events: none; }
+.ae-frame-number { position: absolute; top: 1rem; left: 1.5rem; z-index: 1; font-family: "Vance Light", sans-serif; font-size: 4rem; color: white; line-height: 1; }
+.ae-frame-caption { position: absolute; left: 1.5rem; right: 1.5rem; bottom: 1.2rem; font-size: 12px; color: white; z-index: 1; }
+.ae-ritual-detail { padding-top: 1.2rem; min-height: 7.5rem; }
+.ae-ritual-detail h3 { font-family: "Vance Light", sans-serif; font-size: 1.5rem; font-weight: 300; }
+.ae-ritual-detail p { margin-top: 0.4rem; font-size: 14px; line-height: 1.6; color: rgb(17 61 51 / 0.8); }
+.ae-ritual-image { opacity: 0; transition: opacity 0.28s ease; }
+.ae-ritual-image[data-active="true"] { opacity: 1; }
+.ae-ritual-detail .ae-copy-enter { animation-duration: 0.25s; }
+.ae-copy-enter { animation: aeCopy 0.5s ease both; }
+
+/* ── Statement ── */
+.ae-interlude { position: relative; display: flex; align-items: flex-end; min-height: min(650px, 75svh); padding: 3rem 0; background: var(--ae-deep); color: white; overflow: hidden; }
+.ae-interlude-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(12 42 35 / 0.85), rgb(12 42 35 / 0.15)), linear-gradient(0deg, rgb(12 42 35 / 0.75), transparent); }
+.ae-interlude-inner { position: relative; }
+.aescape-page .ae-statement { font-family: "Vance Light", sans-serif; font-weight: 300; letter-spacing: -0.045em; font-size: clamp(3rem, 8vw, 7rem); line-height: 1.02; margin: 1.4rem 0 2rem; }
+.ae-statement em { color: var(--ae-sage); }
+.ae-interlude-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; border-top: 1px solid rgb(255 255 255 / 0.3); padding-top: 1.3rem; }
+.ae-interlude-foot p { font-size: 14px; line-height: 1.6; color: rgb(255 255 255 / 0.85); }
+.ae-interlude-foot a { font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; padding: 12px 0; }
+
+/* ── 03 Sessions ── */
+.ae-sessions-head { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: end; }
+.ae-sessions-head h2 { margin-top: 1.2rem; }
+.ae-sessions-head h2 em { color: var(--ae-accent); }
+.ae-sessions-intro { font-size: 15px; line-height: 1.6; color: rgb(17 61 51 / 0.8); max-width: 28rem; }
+.ae-session-list { margin-top: 2.5rem; border-top: 1px solid var(--ae-rule); }
+.ae-session { display: grid; grid-template-columns: 7rem 1fr auto 5rem; gap: 1.5rem; align-items: center; padding: 1.25rem 0; border-bottom: 1px solid var(--ae-rule); transition: background 0.25s, padding 0.25s; }
+.ae-session:hover { background: rgb(17 61 51 / 0.04); padding-inline: 0.75rem; }
+.ae-session-minutes { display: flex; align-items: baseline; font-family: "Vance Light", sans-serif; font-size: 3rem; line-height: 1; letter-spacing: -0.04em; }
+.ae-session-minutes > span { font-family: "Vance Text", sans-serif; font-size: 11px; letter-spacing: 0.1em; margin-left: 0.4rem; text-transform: uppercase; }
+.ae-session-name { font-size: 17px; }
+.ae-session-name > span { display: block; margin-top: 0.2rem; font-size: 13px; color: rgb(17 61 51 / 0.75); }
+.ae-session-price { font-family: "Vance Light", sans-serif; font-size: 1.75rem; letter-spacing: -0.03em; }
+.ae-session-go { justify-self: end; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+.ae-sessions-foot { margin-top: 1.5rem; font-size: 14px; color: rgb(17 61 51 / 0.8); }
+.ae-sessions-foot a { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── 04 Membership ── */
+.ae-membership-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 6rem; align-items: center; }
+.ae-membership h2 { margin: 1.2rem 0; }
+.ae-membership h2 em { color: var(--ae-accent); }
+.ae-membership-intro { font-size: 15px; line-height: 1.6; color: rgb(17 61 51 / 0.8); }
+.ae-month-visual { display: flex; gap: 1.5rem; align-items: center; margin-top: 2rem; }
+.ae-minute { display: flex; align-items: baseline; font-family: "Vance Light", sans-serif; font-size: 4rem; line-height: 1; letter-spacing: -0.04em; }
+.ae-minute > span { font-family: "Vance Text", sans-serif; font-size: 12px; letter-spacing: 0.04em; margin-left: 0.5rem; }
+.ae-month-visual p { border-top: 1px solid var(--ae-accent); padding-top: 0.7rem; margin-top: 0.7rem; font-size: 12px; }
+.ae-month-plus { font-family: "Vance Text", sans-serif; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ae-accent); }
+.ae-membership-offer { border-left: 1px solid var(--ae-rule); padding-left: 3rem; }
+.aescape-page .ae-membership-price { font-family: "Vance Light", sans-serif; font-size: clamp(4rem, 7vw, 6rem); line-height: 1; letter-spacing: -0.05em; margin: 1.5rem 0 1rem; }
+.ae-membership-price > span { font-family: "Vance Regular", sans-serif; font-size: 14px; letter-spacing: 0; margin-left: 0.7rem; color: rgb(17 61 51 / 0.75); }
+.ae-membership-value { font-size: 15px; line-height: 1.6; margin: 0 0 1.5rem; }
+.ae-membership-actions { display: grid; gap: 0.6rem; max-width: 24rem; }
+.ae-membership-details { margin-top: 1.3rem; border-top: 1px solid var(--ae-rule); max-width: 24rem; }
+.ae-membership-details summary { display: flex; justify-content: space-between; cursor: pointer; padding: 1rem 0; font-size: 13px; list-style: none; min-height: 44px; }
+.ae-membership-details summary::-webkit-details-marker { display: none; }
+.ae-membership-details p { font-size: 13px; line-height: 1.6; margin-bottom: 0.7rem; color: rgb(17 61 51 / 0.8); }
+.ae-membership-details a { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── Press ── */
+.ae-press { background: white; padding-block: 1.6rem; border-bottom: 1px solid var(--ae-rule); }
+.ae-press .ae-wrap { display: flex; gap: 3rem; justify-content: space-between; align-items: center; }
+.ae-press p { font-family: "Vance Text", sans-serif; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(17 61 51 / 0.75); }
+.ae-press .ae-wrap > div { display: flex; gap: 2.5rem; flex-wrap: wrap; }
+.ae-press a { font-family: "Vance Light", sans-serif; font-size: 1.5rem; letter-spacing: -0.02em; min-height: 44px; display: inline-flex; align-items: center; }
+.ae-press a:hover { text-decoration: underline; text-underline-offset: 6px; }
+
+/* ── 05 Questions ── */
+.ae-faq { background: var(--ae-paper); }
+.ae-faq-layout { display: grid; gap: 3rem; grid-template-columns: 4fr 7fr; }
+.ae-faq h2 { font-size: clamp(2rem, 3.8vw, 3.3rem); margin-top: 1.2rem; }
+.ae-faq-aside { margin-top: 1.5rem; max-width: 22rem; font-size: 15px; line-height: 1.6; color: rgb(17 61 51 / 0.8); }
+.ae-faq-aside a { text-decoration: underline; text-underline-offset: 4px; }
+.ae-faq-list { border-top: 1px solid var(--ae-rule); }
+.ae-faq-list details { border-bottom: 1px solid var(--ae-rule); }
+.ae-faq-list summary { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding: 1.1rem 0; cursor: pointer; list-style: none; }
+.ae-faq-list summary::-webkit-details-marker { display: none; }
+.ae-faq-list summary h3 { font-family: "Vance Light", sans-serif; font-weight: 300; font-size: clamp(1.1rem, 1.8vw, 1.5rem); letter-spacing: -0.02em; }
+.ae-faq-list summary > span { font-size: 1.5rem; font-weight: 300; color: var(--ae-accent); transition: transform 0.3s; }
+.ae-faq-list details[open] summary > span { transform: rotate(45deg); }
+.ae-faq-list details > p { max-width: 42rem; padding-bottom: 1.6rem; font-size: 15px; line-height: 1.65; color: rgb(17 61 51 / 0.82); }
+.ae-faq-list details > p a { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── Book ── */
+.ae-final { position: relative; overflow: hidden; background: var(--ae-deep); }
+.ae-final-photo { position: absolute; inset-block: 0; right: 0; width: 50%; display: none; }
+.ae-final-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, var(--ae-deep), rgb(12 42 35 / 0.4) 45%, transparent); }
+.ae-final-photo img { opacity: 0.6; }
+.ae-final-inner { position: relative; }
+.ae-final h2 { margin-top: 1.2rem; color: white; }
+.ae-final h2 em { color: var(--ae-sage); }
+.ae-final-lede { margin-top: 1.3rem; max-width: 28rem; font-size: 15px; line-height: 1.6; color: rgb(255 255 255 / 0.8); }
+.ae-final-address { margin-top: 2.5rem; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / 0.75); }
+.ae-final-address a { text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.45); text-underline-offset: 4px; }
+.ae-more { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid rgb(255 255 255 / 0.2); max-width: 32rem; }
+.ae-more a { min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; color: rgb(255 255 255 / 0.85); }
+.ae-more a::after { content: " ↗"; white-space: pre; color: var(--ae-sage); }
+@media (min-width: 1024px) { .ae-final-photo { display: block; } }
+
+@keyframes aeTrace { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+@keyframes aeCopy { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 899px) {
+  .ae-section { padding-block: 2.5rem; }
+  .aescape-page h2 { font-size: clamp(2rem, 6.6vw, 3.3rem); }
+  .ae-touch { grid-template-columns: 1fr; gap: 0.2rem; min-height: 0; }
+  .ae-touch-copy { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; }
+  .aescape-page .ae-touch-copy > .ae-eyebrow { grid-column: 1 / -1; }
+  .ae-touch-copy h2 { margin: 0.7rem 0 1rem; }
+  .ae-scene-tabs { align-self: center; gap: 1rem; border: 0; }
+  .ae-scene-tabs button { flex-direction: column; gap: 0; font-size: 14px; }
+  .ae-scene-description { grid-column: 1 / -1; min-height: 6rem; padding: 0 0 0.8rem; }
+  .ae-scene-description h3 { font-size: 1.1rem; }
+  .ae-scene-description p { max-width: 100%; font-size: 13px; margin-top: 0.3rem; }
+  .ae-back-study { max-height: 30svh; min-height: 190px; }
+  .ae-instrument-label { font-size: 8px; padding-top: 0.6rem; }
+  .ae-scene-caption { font-size: 11px; }
+  .ae-ritual { grid-template-columns: 1fr; gap: 1rem; }
+  .ae-ritual h2 { margin: 0.7rem 0 1rem; }
+  .ae-ritual-menu { display: flex; justify-content: space-between; gap: 0.7rem; }
+  .ae-ritual-menu button { display: flex; justify-content: center; gap: 0.4rem; font-size: 13px; padding: 0.7rem 0; border: 0; min-height: 44px; }
+  .ae-ritual-menu button > span:last-child { display: none; }
+  .ae-ritual-menu button[aria-pressed="true"] { padding-left: 0; border-bottom: 2px solid var(--ae-accent); }
+  .ae-ritual-frame { height: clamp(200px, 32svh, 300px); }
+  .ae-ritual-detail { min-height: 7rem; padding-top: 1rem; }
+  .ae-ritual-detail h3 { font-size: 1.25rem; }
+  .ae-ritual-detail p { font-size: 13px; }
+  .ae-sessions-head { grid-template-columns: 1fr; gap: 1rem; }
+  .ae-membership-layout { grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .ae-membership-offer { padding-left: 1.5rem; }
+  .ae-month-visual { gap: 1rem; }
+  .ae-minute { font-size: 3rem; }
+  .ae-faq-layout { grid-template-columns: 1fr; gap: 1.5rem; }
+}
+@media (max-width: 639px) {
+  .ae-hero { min-height: 100svh; }
+  .ae-hero-content { padding-bottom: 5rem; }
+  .aescape-page .ae-hero-title { font-size: clamp(3.6rem, 17vw, 6rem); margin-top: 1.1rem; }
+  .ae-hero-lede { font-size: 15px; margin-top: 1.1rem; }
+  .ae-hero-actions { margin-top: 1.4rem; }
+  .ae-hero-actions > a { flex: 1 1 100%; }
+  .ae-hero-note { font-size: 11px; }
+  .ae-chapters-links { gap: 1.1rem; }
+  .ae-chapters-links a { font-size: 12px; }
+  .ae-touch-copy { column-gap: 0.5rem; }
+  .ae-scene-tabs { gap: 0.7rem; }
+  .ae-scene-tabs button span { font-size: 9px; }
+  .ae-interlude { min-height: 65svh; padding-block: 2rem; }
+  .aescape-page .ae-statement { font-size: 3.5rem; }
+  .ae-interlude-foot { display: block; }
+  .ae-interlude-foot p { font-size: 13px; }
+  .ae-interlude-foot a { display: inline-block; margin-top: 0.7rem; }
+  .ae-session { grid-template-columns: 4.5rem 1fr auto; gap: 1rem; padding: 1rem 0; }
+  .ae-session-minutes { font-size: 2.2rem; }
+  .ae-session-name { font-size: 15px; }
+  .ae-session-name > span { font-size: 12px; }
+  .ae-session-price { font-size: 1.35rem; }
+  .ae-session-go { display: none; }
+  .ae-membership-layout { grid-template-columns: 1fr; gap: 1.5rem; }
+  .ae-membership-intro { font-size: 14px; }
+  .ae-month-visual { margin-top: 1.1rem; gap: 1.25rem; }
+  .ae-minute { font-size: 2.7rem; }
+  .ae-membership-offer { border-left: 0; border-top: 1px solid var(--ae-rule); padding: 1.2rem 0 0; }
+  .aescape-page .ae-membership-offer > .ae-eyebrow { display: none; }
+  .aescape-page .ae-membership-price { font-size: 3.5rem; margin: 0 0 0.7rem; }
+  .ae-membership-value { font-size: 14px; margin-bottom: 1rem; }
+  .ae-membership-actions, .ae-membership-details { max-width: none; }
+  .ae-press { padding-block: 1.2rem; }
+  .ae-press .ae-wrap { display: block; }
+  .ae-press .ae-wrap > div { gap: 0 1.3rem; margin-top: 0.4rem; }
+  .ae-press a { font-size: 1.05rem; }
+  .ae-faq-list summary { padding-block: 0.9rem; }
+}
+@media (max-width: 379px) {
+  .ae-section { padding-block: 1.75rem; }
+  .ae-touch-copy h2 { font-size: 1.75rem; }
+  .aescape-page .ae-touch-copy > .ae-eyebrow { font-size: 9px; letter-spacing: 0.15em; }
+  .ae-scene-tabs { gap: 0.55rem; }
+  .ae-scene-tabs button { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aescape-page *, .aescape-page *::before, .aescape-page *::after { animation: none !important; transition: none !important; }
+  .ae-scan-beam { display: none; }
+}

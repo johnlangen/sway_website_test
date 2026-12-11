@@ -18,7 +18,12 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "waitlist-offered", "waitlist-start", "wl-account", "wl-name", "wl-confirm", "wl-booking", "waitlisted",
     // "Become a member" taps inside booking, then the detail events (lib/ops/client.ts useBookingDetail)
     "join-welcome", "join-click", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back"],
-  aescape: ["select", "time", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back"],
+  aescape: ["select", "time", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back",
+    // The /aescape page (app/components/AescapeContent.tsx, rebuilt 12/11/2026), never part of the
+    // booking funnel above: page-<chapter> = that chapter scrolled into view (how, visit, sessions,
+    // membership, questions), page-scene (variant map / move / feel) / page-pressure / page-replay =
+    // the interactive drawing, page-moment (variant arrive / choose / unwind / return) = Your visit.
+    "page-how", "page-visit", "page-sessions", "page-membership", "page-questions", "page-scene", "page-pressure", "page-replay", "page-moment"],
   remedy_room: ["select", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
