@@ -84,14 +84,14 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
 .ae-scene-tabs button[aria-pressed="true"]::after { transform: scaleX(1); }
 .ae-touch[data-auto="true"] .ae-scene-tabs button[aria-pressed="true"]::after { transform: scaleX(var(--chapter-progress, 0)); transition: none; }
 .ae-scene-description { display: grid; min-height: 9.5rem; padding-top: 1.5rem; }
-.ae-chapter-copy { grid-area: 1 / 1; opacity: 0; transform: translateY(5px); transition: opacity 0.35s ease, transform 0.45s ease; pointer-events: none; }
+.ae-chapter-copy { grid-area: 1 / 1; opacity: 0; transform: translateY(3px); transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; }
 .ae-chapter-copy[data-active="true"] { opacity: 1; transform: none; pointer-events: auto; }
 .ae-scene-description h3 { font-family: "Vance Light", sans-serif; font-size: 1.5rem; font-weight: 300; }
 .ae-scene-description p { margin-top: 0.6rem; font-size: 15px; line-height: 1.6; max-width: 24rem; color: rgb(255 255 255 / 0.75); }
 .ae-touch-visual { min-width: 0; color: var(--ae-copper); }
 .ae-instrument-label { display: flex; gap: 1rem; justify-content: space-between; border-top: 1px solid rgb(255 255 255 / 0.2); padding-top: 1rem; color: rgb(255 255 255 / 0.68); font-size: 9px; text-transform: uppercase; letter-spacing: 0.14em; }
 .ae-back-study { width: 100%; height: auto; max-height: min(340px, 41svh); overflow: visible; }
-.ae-contours { stroke-dasharray: 600; animation: aeTrace 2.5s ease both; }
+.ae-contours { stroke-dasharray: 600; animation: aeTrace 1.85s ease both; }
 .ae-touch[data-playing="false"] .ae-contours { animation-play-state: paused; }
 .ae-touch[data-playing="false"] .ae-scan-beam { visibility: hidden; }
 .ae-scene-controls { min-height: 114px; border-top: 1px solid rgb(255 255 255 / 0.2); }
@@ -108,7 +108,7 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
 /* The broad rounded control follows the real Aescape touchscreen */
 .ae-touchscreen-slider { display: flex; align-items: center; gap: 8px; height: 46px; }
 .ae-touchscreen-slider > button { width: 30px; min-height: 44px; flex-shrink: 0; color: rgb(255 255 255 / 0.85); font-size: 23px; font-weight: 300; }
-.ae-live-pressure input { --pressure: 38%; appearance: none; display: block; width: 100%; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: ew-resize; }
+.ae-live-pressure input { --pressure: 38%; appearance: none; display: block; width: 100%; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: ew-resize; touch-action: pan-y; }
 .ae-live-pressure input::-webkit-slider-runnable-track { height: 38px; border-radius: 22px; background: linear-gradient(to right, #eceeea var(--pressure), #2a4a41 var(--pressure)); box-shadow: inset 0 1px 3px rgb(255 255 255 / 0.15), inset 0 -2px 3px rgb(0 0 0 / 0.4); }
 .ae-live-pressure input::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(100deg, #aeb4ad, #f6f7f3 40%, #d5dad2); border: 1px solid #9ca69d; margin-top: 2px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
 .ae-live-pressure input::-moz-range-track { height: 38px; border-radius: 22px; background: #2a4a41; }
@@ -138,15 +138,6 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
 .ae-ritual-detail .ae-copy-enter { animation-duration: 0.25s; }
 .ae-copy-enter { animation: aeCopy 0.5s ease both; }
 
-/* ── Statement ── */
-.ae-interlude { position: relative; display: flex; align-items: flex-end; min-height: min(650px, 75svh); padding: 3rem 0; background: var(--ae-deep); color: white; overflow: hidden; }
-.ae-interlude-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(12 42 35 / 0.85), rgb(12 42 35 / 0.15)), linear-gradient(0deg, rgb(12 42 35 / 0.75), transparent); }
-.ae-interlude-inner { position: relative; }
-.aescape-page .ae-statement { font-family: "Vance Light", sans-serif; font-weight: 300; letter-spacing: -0.045em; font-size: clamp(3rem, 8vw, 7rem); line-height: 1.02; margin: 1.4rem 0 2rem; }
-.ae-statement em { color: var(--ae-sage); }
-.ae-interlude-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; border-top: 1px solid rgb(255 255 255 / 0.3); padding-top: 1.3rem; }
-.ae-interlude-foot p { font-size: 14px; line-height: 1.6; color: rgb(255 255 255 / 0.85); }
-.ae-interlude-foot a { font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; padding: 12px 0; }
 
 /* ── 03 Sessions ── */
 .ae-sessions-head { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: end; }
@@ -183,6 +174,8 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
 .ae-membership-details { margin-top: 1.3rem; border-top: 1px solid var(--ae-rule); max-width: 24rem; }
 .ae-membership-details summary { display: flex; justify-content: space-between; cursor: pointer; padding: 1rem 0; font-size: 13px; list-style: none; min-height: 44px; }
 .ae-membership-details summary::-webkit-details-marker { display: none; }
+.ae-membership-details summary > span { transition: transform 0.25s ease; }
+.ae-membership-details[open] summary > span { transform: rotate(45deg); }
 .ae-membership-details p { font-size: 13px; line-height: 1.6; margin-bottom: 0.7rem; color: rgb(17 61 51 / 0.8); }
 .ae-membership-details a { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -274,11 +267,6 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
   .ae-touch-copy { column-gap: 0.5rem; }
   .ae-scene-tabs { gap: 0.7rem; }
   .ae-scene-tabs button span { font-size: 9px; }
-  .ae-interlude { min-height: 65svh; padding-block: 2rem; }
-  .aescape-page .ae-statement { font-size: 3.5rem; }
-  .ae-interlude-foot { display: block; }
-  .ae-interlude-foot p { font-size: 13px; }
-  .ae-interlude-foot a { display: inline-block; margin-top: 0.7rem; }
   .ae-session { grid-template-columns: 4.5rem 1fr auto; gap: 1rem; padding: 1rem 0; }
   .ae-session-minutes { font-size: 2.2rem; }
   .ae-session-name { font-size: 15px; }

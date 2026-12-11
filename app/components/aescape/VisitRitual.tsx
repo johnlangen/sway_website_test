@@ -10,7 +10,7 @@ import { trackStep } from "@/lib/ops/client";
 const moments = [
   { name: "Arrive", heading: "Leave the day at the door.", copy: "Arrive 15 minutes early. We'll have compression apparel ready in your size and help you settle in.", image: "/assets/aescapeMobile.jpg", alt: "An Aescape robotic arm in soft light", caption: "The technology is new. The welcome is Sway." },
   { name: "Choose", heading: "Make this time your own.", copy: "Choose your focus, pressure and music from the touchscreen. Every adjustment is within reach.", image: "/assets/aescapeblog5.jpg", alt: "A guest adjusting their massage on the Aescape touchscreen", caption: "Your focus. Your pressure. Your pace." },
-  { name: "Unwind", heading: "Two arms. All your attention.", copy: "Settle into coordinated movement, shaped to your body. Adjust the pressure or pause whenever you like.", image: "/assets/aescapeblog3.jpg", alt: "The Aescape table and its two arms, seen from above", caption: "Nothing to do. Nowhere else to be." },
+  { name: "Unwind", heading: "Settle into your rhythm.", copy: "Coordinated movement, shaped to your body. Adjust the pressure or pause whenever you like.", image: "/assets/aescapeblog3.jpg", alt: "The Aescape table and its two arms, seen from above", caption: "Nothing to do. Nowhere else to be." },
   { name: "Return", heading: "Find your way back to this feeling.", copy: "No oils to rinse away. Your preferences are saved for next time, so your next session starts where this one left off.", image: "/assets/aescapeblog6.jpg", alt: "A close-up of an Aescape massage surface on a guest's leg", caption: "Back to your day, lighter." },
 ];
 

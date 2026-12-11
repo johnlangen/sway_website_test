@@ -7,16 +7,20 @@ import type { Ref } from "react";
 export function ArmMaterials({ id }: { id: string }) {
   return <>
     <linearGradient id={`${id}-shell`} x1="0" y1="0" x2="0" y2="1">
-      <stop stopColor="#686963"/><stop offset=".12" stopColor="#a8a8a1"/>
+      <stop stopColor="#8b8d86"/><stop offset=".12" stopColor="#bfc1b9"/>
       <stop offset=".32" stopColor="#e5e5df"/><stop offset=".46" stopColor="#fcfcf7"/>
       <stop offset=".58" stopColor="#e4e4dc"/><stop offset=".8" stopColor="#ababa2"/>
-      <stop offset="1" stopColor="#595950"/>
+      <stop offset="1" stopColor="#797d72"/>
     </linearGradient>
     <radialGradient id={`${id}-joint`} cx=".32" cy=".23" r=".86">
       <stop stopColor="#f5f5ef"/><stop offset=".36" stopColor="#e1e1d9"/>
       <stop offset=".68" stopColor="#b1b1a8"/><stop offset=".88" stopColor="#7a7a70"/>
       <stop offset="1" stopColor="#4d4d43"/>
     </radialGradient>
+    <linearGradient id={`${id}-cap`} x1=".15" y1="0" x2=".9" y2=".8">
+      <stop stopColor="#e9eae3"/><stop offset=".5" stopColor="#d6d8ce"/>
+      <stop offset=".82" stopColor="#a9afa0"/><stop offset="1" stopColor="#7a8371"/>
+    </linearGradient>
     <linearGradient id={`${id}-wrist`} x1="0" y1=".2" x2="1" y2=".7">
       <stop stopColor="#818179"/><stop offset=".24" stopColor="#dfdfd6"/>
       <stop offset=".45" stopColor="#f5f5ed"/><stop offset=".66" stopColor="#d4d4cb"/>
@@ -65,6 +69,7 @@ export function ArticulatedArm({ id, mirrored, ref }: { id: string; mirrored?: b
     <defs>
       <linearGradient data-part="upper-light" id={`${id}-${side}-upper-light`} href={`#${id}-shell`} gradientUnits="userSpaceOnUse" x1="92" y1="-36" x2="92" y2="36"/>
       <linearGradient data-part="forearm-light" id={`${id}-${side}-forearm-light`} href={`#${id}-shell`} gradientUnits="userSpaceOnUse" x1="77" y1="-36" x2="77" y2="36"/>
+      <linearGradient data-part="collar-light" id={`${id}-${side}-collar-light`} href={`#${id}-collar`}/>
     </defs>
     <g clipPath={`url(#${id}-back)`}>
       <g data-part="contact" transform="translate(334 278)">
@@ -88,7 +93,7 @@ export function ArticulatedArm({ id, mirrored, ref }: { id: string; mirrored?: b
         <path d="M26 -25 C65 -28 98 -13 132 -13" fill="none" stroke="#fffff8" strokeOpacity=".4" strokeWidth="4" strokeLinecap="round"/>
         <path d="M59 -27 Q52 0 59 30 M145 -17 Q139 1 146 23" fill="none" stroke="#3c4137" strokeOpacity=".7" strokeWidth="1"/>
         <path d="M33 4 Q86 9 138 4" fill="none" stroke="#6a6e62" strokeOpacity=".3" strokeWidth=".8"/>
-        <path d="M-22 -21 C-8 -31 7 -30 19 -17 Q28 0 18 20 C7 32 -10 29 -22 19 Q-34 0 -22 -21Z" fill={material("joint")}/>
+        <path d="M-22 -21 C-8 -31 7 -30 19 -17 Q28 0 18 20 C7 32 -10 29 -22 19 Q-34 0 -22 -21Z" fill={material("cap")}/>
         <path d="M-23 -14 Q-29 2 -18 20" fill="none" stroke="#f5f7f0" strokeWidth="1.4" opacity=".6"/>
         <ellipse cx="72" cy="16" rx="2.6" ry="1.8" fill="#565c50"/><ellipse cx="125" cy="13" rx="2.6" ry="1.8" fill="#565c50"/>
         <path d="M70 14.5 L73 14 M123 11.5 L126 11" stroke="#e8ebe3" strokeWidth=".7"/>
@@ -99,7 +104,7 @@ export function ArticulatedArm({ id, mirrored, ref }: { id: string; mirrored?: b
         <path d="M32 -24 Q70 -13 111 -20" fill="none" stroke="#fffff8" strokeOpacity=".4" strokeWidth="3.8" strokeLinecap="round"/>
         <path d="M47 -22 Q40 2 47 30 M121 -24 Q115 -1 124 25" fill="none" stroke="#4e5246" strokeOpacity=".65" strokeWidth="1"/>
         <path d="M43 5 Q81 1 110 3" fill="none" stroke="#6b7063" strokeOpacity=".32" strokeWidth=".7"/>
-        <path d="M-23 -20 Q-2 -34 17 -19 C29 -7 29 13 16 24 Q-2 35 -23 18 Q-34 0 -23 -20Z" fill={material("joint")}/>
+        <path d="M-23 -20 Q-2 -34 17 -19 C29 -7 29 13 16 24 Q-2 35 -23 18 Q-34 0 -23 -20Z" fill={material("cap")}/>
         <path d="M-23 -13 Q-29 2 -18 19" fill="none" stroke="#fbfff6" strokeOpacity=".6" strokeWidth="1.4"/>
         <ellipse cx="55" cy="15" rx="2.4" ry="1.8" fill="#5e6356"/><ellipse cx="108" cy="12" rx="2.4" ry="1.8" fill="#5e6356"/>
         <path d="M53 13.5 L56 13 M106 10.5 L109 10" stroke="#f2f4ed" strokeWidth=".6"/>
@@ -110,7 +115,7 @@ export function ArticulatedArm({ id, mirrored, ref }: { id: string; mirrored?: b
         <path d="M-32 -29 C-24 -37 -11 -30 -7 -17 Q-3 -4 -13 1 C-30 4 -40 -15 -32 -29Z" fill={material("joint")}/>
         <path d="M-34 -25 Q-40 -10 -25 -1" fill="none" stroke="#f1f3ec" strokeOpacity=".65" strokeWidth="1.5"/>
         <path d="M4 -40 Q20 -43 25 -24" fill="none" stroke="#ffffff" strokeOpacity=".5" strokeWidth="3" strokeLinecap="round"/>
-        <path d="M-17 2 Q8 12 30 0 L28 15 Q6 26 -17 15Z" fill={material("collar")}/>
+        <path d="M-17 2 Q8 12 30 0 L28 15 Q6 26 -17 15Z" fill={`url(#${id}-${side}-collar-light)`}/>
         <path d="M-17 4 Q7 15 30 2 M-17 13 Q7 24 28 13" fill="none" stroke="#e9ede4" strokeWidth=".9" opacity=".85"/>
         <path d="M-17 16 Q6 26 28 16 L25 35 Q5 45 -22 32Z" fill={material("wrist")}/>
         <path d="M-17 17 L-21 29 M25 18 L23 31" stroke="#f6f8f1" strokeOpacity=".4"/>
@@ -131,7 +136,7 @@ export function ArticulatedArm({ id, mirrored, ref }: { id: string; mirrored?: b
 export function armParts(root: SVGGElement | null) {
   if (!root) return null;
   const part = (name: string) => root.querySelector<SVGElement>(`[data-part="${name}"]`)!;
-  return { upper: part("upper"), forearm: part("forearm"), wrist: part("wrist"), cushion: part("cushion"), contact: part("contact"), footprint: part("footprint"), shadow: part("contact-shadow"), compression: part("compression"), upperLight: part("upper-light"), forearmLight: part("forearm-light"), mirrored: root.hasAttribute("data-mirrored") };
+  return { upper: part("upper"), forearm: part("forearm"), wrist: part("wrist"), cushion: part("cushion"), contact: part("contact"), footprint: part("footprint"), shadow: part("contact-shadow"), compression: part("compression"), upperLight: part("upper-light"), forearmLight: part("forearm-light"), collarLight: part("collar-light"), mirrored: root.hasAttribute("data-mirrored") };
 }
 
 /** Fixed-length links follow a surface contact point; pressure settles the pose. */
@@ -165,6 +170,7 @@ export function positionArm(parts: ReturnType<typeof armParts>, x: number, y: nu
   parts.shadow.setAttribute("opacity", String(.3 + pressure * .65));
   parts.compression.setAttribute("transform", `scale(${.72 + pressure * .32})`);
   parts.compression.setAttribute("opacity", String(.12 + pressure * .72));
+  parts.collarLight.setAttribute("gradientTransform", `translate(${pressure * .06} 0) rotate(${-rollDegrees * .3} .5 .5)`);
   // A fixed studio light, rather than highlights that rotate with each shell.
   const lightDirection = Math.atan2(-1, parts.mirrored ? .4 : -.4);
   for (const [gradient, angle, centre] of [[parts.upperLight, shoulder, 92], [parts.forearmLight, elbow, 77]] as const) {

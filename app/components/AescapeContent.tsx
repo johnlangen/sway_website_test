@@ -53,7 +53,7 @@ export default function AescapeContent() {
               </span>
             </p>
             <p className="ae-hero-lede ae-fade" style={{ animationDelay: "250ms" }}>
-              Intelligent touch. Entirely your pace.
+              Your pressure. Your focus. Your time.
               <br />
               AI-powered robot massage in downtown Denver, from ${AESCAPE_SESSIONS[0].price}.
             </p>
@@ -86,29 +86,6 @@ export default function AescapeContent() {
       <section id="visit" className="ae-section ae-light">
         <div className="ae-wrap">
           <VisitRitual />
-        </div>
-      </section>
-
-      {/* ── A statement ──────────────────────────────────────── */}
-      <section className="ae-interlude" aria-label="More in tune">
-        <Image src="/assets/aescapeblog7.jpg" alt="Two Aescape arms working together across a guest's back" fill sizes="100vw" className="object-cover" />
-        <div className="ae-interlude-shade" />
-        <div className="ae-wrap ae-interlude-inner">
-          <p className="ae-eyebrow">Precision meets presence</p>
-          <p className="ae-statement">
-            <span>More in tune.</span>
-            <br />
-            <em>More you.</em>
-          </p>
-          <div className="ae-interlude-foot">
-            <p>
-              Aescape complements the care of your licensed massage therapist.
-              <br className="hidden sm:block" /> Another way to make Sway part of your week.
-            </p>
-            <Link href="/locations/denver-larimer/" data-track="aescape-interlude-larimer">
-              EXPLORE SWAY LARIMER ↗
-            </Link>
-          </div>
         </div>
       </section>
 
