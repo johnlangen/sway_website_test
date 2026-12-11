@@ -46,9 +46,10 @@ export type ClubPageConfig = {
 
 // RiNo hours from 11/19/2026 (John 11/18, matches Mindbody): Tue-Thu 6:30-8 straight through.
 const RINO_EARLY = [hours(t(6, 30), t(20))];
-// Central Park: the posted hours stay as they are with massage + facials live (John 12/10/2026: "follow what
-// we have posted", not the Mindbody Remedy Lounge schedule).
-const CP_MIDWEEK = [hours(t(8), t(11)), hours(t(16), t(20))];
+// Central Park hours from 12/10/2026, with massage + facials: the Mindbody Remedy Lounge schedule
+// (Mon + Fri 10-8, Tue-Thu 8-8 straight through, Sat + Sun 9-6). Before: split days, Mon 4-8, Tue-Thu 8-11 + 4-8,
+// Fri + Sat 8-2, Sun 8-6. Keep in step with lib/locationHours.ts and the JSON-LD in the club's layout.tsx.
+const CP_EARLY = [hours(t(8), t(20))];
 
 export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
   "denver-rino": {
@@ -91,7 +92,7 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
       Wed: RINO_EARLY,
       Thu: RINO_EARLY,
       Fri: [hours(t(10), t(20))],
-      Sat: [hours(t(11), t(18))],
+      Sat: [hours(t(9), t(18))], // 9 AM from 12/11/2026 (Emily's hours sheet)
       Sun: [hours(t(11), t(18))],
     },
   },
@@ -130,13 +131,13 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
     hasPemf: true,
     plungeLabel: "Cold plunges",
     week: {
-      Mon: [hours(t(16), t(20))],
-      Tue: CP_MIDWEEK,
-      Wed: CP_MIDWEEK,
-      Thu: CP_MIDWEEK,
-      Fri: [hours(t(8), t(14))],
-      Sat: [hours(t(8), t(14))],
-      Sun: [hours(t(8), t(18))],
+      Mon: [hours(t(10), t(20))],
+      Tue: CP_EARLY,
+      Wed: CP_EARLY,
+      Thu: CP_EARLY,
+      Fri: [hours(t(10), t(20))],
+      Sat: [hours(t(9), t(18))],
+      Sun: [hours(t(9), t(18))],
     },
   },
 };

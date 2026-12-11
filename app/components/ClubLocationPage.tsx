@@ -398,7 +398,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
                 <ClubHoursChart week={cfg.week} />
               </div>
               <p className="mt-3 text-sm text-[#113D33]/85">
-                Last session starts 75 minutes before close. Booking always shows live availability.{" "}
+                Last session starts 75 minutes before close.{servicesLive ? " Massage and facials start at 10 AM Monday to Friday." : ""} Booking always shows live availability.{" "}
                 <a href={bookHref} className="whitespace-nowrap underline underline-offset-4">See available times</a>
               </p>
             </div>
