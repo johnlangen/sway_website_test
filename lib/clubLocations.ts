@@ -213,8 +213,13 @@ export const CLUB_LOCATIONS: Record<ClubLocationKey, ClubLocation> = {
     ],
     // "Esty" — fake test provider configured for massage + facial dry-runs.
     testTherapistIds: [100000014],
-    servicesLive: false,
-    hiddenServiceIds: [],
+    // Massage + facials live 12/10/2026 (John: "make it live like rino and larimer").
+    servicesLive: true,
+    // Mindbody audit 12/10/2026: no session types for the Vitamin C facials (77, 84), Illuminate LED (85),
+    // the LED boosts (74, 73) or Salt Stone (101, 107); Lymphatic Drainage (89, 90) exists but no massage
+    // therapist is assigned to it. Remove an id here once Mindbody has it and someone can perform it.
+    // Page copy follows this list (ClubLocationPage massageKinds, ClubTreatments).
+    hiddenServiceIds: [77, 84, 85, 74, 73, 101, 107, 89, 90],
   },
 };
 

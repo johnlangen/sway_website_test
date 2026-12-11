@@ -26,6 +26,8 @@ export type ClubPageConfig = {
   /** Hero eyebrow + intro once massage + facials are live at the club (club.servicesLive). */
   eyebrowLive?: string;
   introLive?: string;
+  /** Where the club is, after "at Sway X": "in the RiNo Art District". Used once servicesLive. */
+  areaLine: string;
   srSummary: string;
   mapUrl: string;
   reviewsUrl: string;
@@ -44,7 +46,10 @@ export type ClubPageConfig = {
 
 // RiNo hours from 11/19/2026 (John 11/18, matches Mindbody): Tue-Thu 6:30-8 straight through.
 const RINO_EARLY = [hours(t(6, 30), t(20))];
-const CP_MIDWEEK = [hours(t(8), t(11)), hours(t(16), t(20))];
+// Central Park hours from 12/10/2026, with massage + facials: the Mindbody Remedy Lounge schedule
+// (Mon + Fri 10-8, Tue-Thu 8-8 straight through, Sat + Sun 9-6). Before: split days, Mon 4-8, Tue-Thu 8-11 + 4-8,
+// Fri + Sat 8-2, Sun 8-6. Keep in step with lib/locationHours.ts and the JSON-LD in the club's layout.tsx.
+const CP_EARLY = [hours(t(8), t(20))];
 
 export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
   "denver-rino": {
@@ -76,6 +81,7 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
       alt: "Traditional sauna at Sway Wellness Spa RiNo",
       position: "50% 62%",
     },
+    areaLine: "in the RiNo Art District",
     whereNote: "RiNo Art District. Walkable from the 38th & Blake light rail station.",
     hasWarmSoak: false,
     hasPemf: false,
@@ -95,10 +101,13 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
     street: "2271 Clinton St",
     zip: "80010",
     eyebrow: "Sauna, Cold Plunge & Recovery · Central Park, Denver",
+    eyebrowLive: "Massage, Facials, Sauna & Cold Plunge · Central Park, Denver",
+    introLive:
+      "Massage, facials, saunas and cold plunges, under one roof next to Denver's Central Park neighborhood. Come in for one, or make an afternoon of all four.",
     intro:
       "A recovery-led wellness club serving Central Park, Stapleton, and northwest Aurora. Traditional and infrared saunas, cold plunges, a warm soak, and compression therapy in the Remedy Lounge.",
     srSummary:
-      "Sway Wellness Spa Central Park is a recovery-led wellness club at 2271 Clinton St. in Aurora, CO 80010, on the edge of Denver's Central Park neighborhood, formerly Upswell Studio. The Sway Remedy Lounge is open daily with traditional and infrared saunas, cold plunges, a warm soak, compression therapy, and PEMF. Massage and facial treatments are coming soon. Memberships are available for unlimited Sway Remedy Lounge access. Existing Upswell members were carried over automatically.",
+      "Sway Wellness Spa Central Park is a recovery-led wellness club at 2271 Clinton St. in Aurora, CO 80010, on the edge of Denver's Central Park neighborhood, formerly Upswell Studio. The Sway Remedy Lounge is open daily with traditional and infrared saunas, cold plunges, a warm soak, compression therapy, and PEMF. Massage and facials are now bookable online with licensed massage therapists and estheticians. First-time local guests get $40 off a massage or facial and a $25 Remedy Lounge session.",
     mapUrl: "https://www.google.com/maps?q=2271+Clinton+St,+Aurora,+CO+80010",
     reviewsUrl: "https://www.google.com/maps/place/?q=place_id:ChIJw3MZ6UZ9bIcRmE9mIeK__KU",
     hot: {
@@ -116,18 +125,19 @@ export const CLUB_PAGES: Record<ClubLocationKey, ClubPageConfig> = {
       alt: "Cold plunge tubs set in warm wood at Sway Wellness Spa Central Park",
       position: "50% 100%",
     },
+    areaLine: "next to Denver's Central Park neighborhood",
     whereNote: "Serving the Central Park, Stapleton, and northwest Aurora communities.",
     hasWarmSoak: true,
     hasPemf: true,
     plungeLabel: "Cold plunges",
     week: {
-      Mon: [hours(t(16), t(20))],
-      Tue: CP_MIDWEEK,
-      Wed: CP_MIDWEEK,
-      Thu: CP_MIDWEEK,
-      Fri: [hours(t(8), t(14))],
-      Sat: [hours(t(8), t(14))],
-      Sun: [hours(t(8), t(18))],
+      Mon: [hours(t(10), t(20))],
+      Tue: CP_EARLY,
+      Wed: CP_EARLY,
+      Thu: CP_EARLY,
+      Fri: [hours(t(10), t(20))],
+      Sat: [hours(t(9), t(18))],
+      Sun: [hours(t(9), t(18))],
     },
   },
 };

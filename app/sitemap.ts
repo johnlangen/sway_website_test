@@ -87,7 +87,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
      Denver Central Park location (open — Sway Remedy Lounge)
      ------------------------------------------------------------------ */
   const centralParkPages = [
-    { url: `${base}/locations/denver-central-park/`, changeFrequency: "weekly" as const, priority: 0.9 },
+    { url: `${base}/locations/denver-central-park/`, lastModified: new Date("2026-12-10"), changeFrequency: "weekly" as const, priority: 0.9 },
     { url: `${base}/locations/denver-central-park/book/`, changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${base}/locations/denver-central-park/membership/`, changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${base}/locations/denver-central-park/founding-membership/`, changeFrequency: "weekly" as const, priority: 0.8 },

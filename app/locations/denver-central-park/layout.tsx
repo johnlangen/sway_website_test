@@ -3,18 +3,18 @@ import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import HolidayGiftPopup from "@/app/components/gift/HolidayGiftPopup";
 
 export const metadata: Metadata = {
-  title: { absolute: "Infrared Sauna & Cold Plunge near Central Park, Aurora | Sway (formerly Upswell)" },
+  title: { absolute: "Massage, Facials, Sauna & Cold Plunge near Central Park, Denver | Sway" },
   description:
-    "Sway Central Park (formerly Upswell Studio) at 2271 Clinton St, Aurora, next to Denver's Central Park neighborhood. 75-minute Remedy Lounge sessions with infrared and traditional saunas, cold plunges, PEMF mats, and compression therapy. $49 drop-in. Massage and facials coming soon.",
+    "Sway Central Park (formerly Upswell), 2271 Clinton St, Aurora, next to Denver's Central Park: massage, facials, infrared and traditional saunas, and cold plunges. Book online. $25 first Lounge visit, locals only.",
   alternates: {
     canonical: "https://swaywellnessspa.com/locations/denver-central-park/",
   },
   openGraph: {
     type: "website",
     url: "https://swaywellnessspa.com/locations/denver-central-park/",
-    title: "Sway Wellness Spa · Central Park (formerly Upswell Studio)",
+    title: "Sway Central Park · Massage, Facials, Sauna & Cold Plunge (formerly Upswell Studio)",
     description:
-      "Traditional and infrared saunas, cold plunges, a warm soak, and compression therapy in the Sway Remedy Lounge. Open daily near Denver's Central Park. Massage and facials coming soon.",
+      "Hot, cold, still. Saunas, cold plunges and a warm soak in the Remedy Lounge, plus massage and facials, open daily near Denver's Central Park.",
     images: [
       {
         url: "/assets/SWAY.jpg",
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Sway Wellness Spa · Central Park (formerly Upswell Studio)",
+    title: "Sway Central Park · Massage, Facials, Sauna & Cold Plunge (formerly Upswell Studio)",
     description:
-      "Traditional and infrared saunas, cold plunges, a warm soak, and compression therapy in the Sway Remedy Lounge. Open daily near Central Park. Massage and facials coming soon.",
+      "Hot, cold, still. Saunas, cold plunges and a warm soak in the Remedy Lounge, plus massage and facials, open daily near Central Park.",
     images: ["/assets/SWAY.jpg"],
   },
   robots: {
@@ -44,7 +44,7 @@ const localBusinessJsonLd = {
   name: "Sway Wellness Spa · Central Park",
   alternateName: "Upswell Studio",
   description:
-    "A recovery-led wellness club near Denver's Central Park neighborhood, formerly Upswell Studio. The Sway Remedy Lounge is open daily with traditional sauna, infrared, cold plunge, and compression therapy. Massage and facial treatments are coming soon.",
+    "A recovery-led wellness club near Denver's Central Park neighborhood, formerly Upswell Studio. The Sway Remedy Lounge is open daily with traditional sauna, infrared, cold plunges, a warm soak, and compression therapy, plus massage and facials with licensed massage therapists and estheticians.",
   image: "https://swaywellnessspa.com/assets/centralpark1.jpg",
   "@id": "https://swaywellnessspa.com/locations/denver-central-park/",
   telephone: "+1-303-293-5501",
@@ -72,38 +72,45 @@ const localBusinessJsonLd = {
           "A recovery session with traditional and infrared saunas, cold plunges, a warm soak, compression therapy, and lounge access.",
       },
     },
+    // Massage + facials live 12/10/2026. No Salt Stone or Lymphatic Drainage here yet (hiddenServiceIds in lib/clubLocations.ts).
+    {
+      "@type": "Offer",
+      itemOffered: {
+        "@type": "Service",
+        name: "Massage",
+        description:
+          "Signature (light to medium pressure), deep tissue, sports and maternity massage in 50, 70 and 90 minute lengths, with a licensed massage therapist.",
+      },
+    },
+    {
+      "@type": "Offer",
+      itemOffered: {
+        "@type": "Service",
+        name: "Facial",
+        description:
+          "Signature, anti-aging, acne, sensitive-skin and hydration facials, plus oxygen infusion, microcurrent and Hydraderm, with a licensed esthetician.",
+      },
+    },
   ],
-  // Mirrors the Google Business Profile hours (checked 2026-09-28) and the
-  // HOURS list on page.tsx. Change all three together.
+  // Hours from 12/10/2026 (Mindbody Remedy Lounge schedule, with massage + facials). Change together with
+  // CLUB_PAGES["denver-central-park"].week, lib/locationHours.ts and the Google Business Profile.
   openingHoursSpecification: [
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday"],
-      opens: "16:00",
+      dayOfWeek: ["Monday", "Friday"],
+      opens: "10:00",
       closes: "20:00",
     },
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Tuesday", "Wednesday", "Thursday"],
       opens: "08:00",
-      closes: "11:00",
-    },
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Tuesday", "Wednesday", "Thursday"],
-      opens: "16:00",
       closes: "20:00",
     },
     {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Friday", "Saturday"],
-      opens: "08:00",
-      closes: "14:00",
-    },
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Sunday"],
-      opens: "08:00",
+      dayOfWeek: ["Saturday", "Sunday"],
+      opens: "09:00",
       closes: "18:00",
     },
   ],
@@ -125,7 +132,7 @@ const faqJsonLd = {
       name: "Is this the old Upswell?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Sway took over both Upswell locations in June 2026 and now operates them as Sway Wellness Spa. Same recovery space, with new treatments and experiences on the way.",
+        text: "Yes. Sway took over both Upswell locations in June 2026 and now operates them as Sway Wellness Spa. Same recovery space, now with massage and facials too.",
       },
     },
     {
@@ -149,7 +156,23 @@ const faqJsonLd = {
       name: "When can I book a massage?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Massage and facial treatments start in December. Founding memberships are open now, or leave your name on this page and we'll keep you posted.",
+        text: "Now. Massage and facials are open at Sway Central Park and you can book online. Choose Massage or Facial on the booking page, pick your treatment, then your massage therapist or esthetician and time. Founding memberships are open too.",
+      },
+    },
+    {
+      "@type": "Question",
+      name: "What massages can I book at Sway Central Park?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Signature Massage (light to medium pressure), Deep Tissue, Sports and Maternity, in 50, 70 and 90 minute lengths with a licensed massage therapist. Drop-in from $139.",
+      },
+    },
+    {
+      "@type": "Question",
+      name: "What facials does Sway Central Park offer?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Signature, Forever Young, Pore Perfection, Sensitive Silk and Glow Getter facials, plus Oxygen Infusion, Sculpt & Lift Microcurrent and Hydraderm, 50 to 60 minutes with a licensed esthetician. Drop-in from $139.",
       },
     },
     {

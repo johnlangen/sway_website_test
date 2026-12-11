@@ -42,6 +42,10 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
   const spotsLeft = useFoundingSpots(clubKey);
   // Massage + facial booking open at this club (RiNo since 11/18/2026); see lib/clubLocations.ts.
   const servicesLive = club.servicesLive;
+  // The Premier/Ultimate massages this club can perform (Salt Stone 101/107, Lymphatic Drainage 89/90 hide
+  // where Mindbody has no one for them; see hiddenServiceIds in lib/clubLocations.ts).
+  const hidden = club.hiddenServiceIds;
+  const targeted = ["Deep Tissue", "Sports", ...(hidden.includes(101) ? [] : ["Salt Stone"]), ...(hidden.includes(89) ? [] : ["Lymphatic Drainage"])];
 
   const [status, setStatus] = useState<{ open: boolean; label: string } | null>(null);
   const [visits, setVisits] = useState(4);
@@ -104,7 +108,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
     },
     {
       q: "When can I book a massage?",
-      // Keep the live answer identical to the FAQPage JSON-LD in app/locations/denver-rino/layout.tsx.
+      // Keep the live answer identical to the FAQPage JSON-LD in each club's layout.tsx.
       a: servicesLive
         ? `Now. Massage and facials are open at ${short} and you can book online. Choose Massage or Facial on the booking page, pick your treatment, then your massage therapist or esthetician and time. Founding memberships are open too.`
         : `Massage and facial treatments start ${founding.opensLabel}. Founding memberships are open now, or leave your name on this page and we'll keep you posted.`,
@@ -113,7 +117,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
       ? [
           {
             q: `What massages can I book at ${short}?`,
-            a: "Signature Massage (light to medium pressure), Deep Tissue, Sports, Salt Stone, Lymphatic Drainage and Maternity, in 50, 70 and 90 minute lengths with a licensed massage therapist. Drop-in from $139.",
+            a: `Signature Massage (light to medium pressure), ${targeted.join(", ")} and Maternity, in 50, 70 and 90 minute lengths with a licensed massage therapist. Drop-in from $139.`,
           },
           {
             q: `What facials does ${short} offer?`,
@@ -180,14 +184,14 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
       </section>
 
       {servicesLive ? (
-        <ClubThreeWays short={short} base={base} loungePhoto={cfg.cold} hasPemf={cfg.hasPemf} />
+        <ClubThreeWays short={short} base={base} place={founding.place} targeted={targeted} loungePhoto={cfg.cold} hasPemf={cfg.hasPemf} />
       ) : (
         <LocationExperienceNav location={clubKey} />
       )}
 
       {/* ========================= STILL: MASSAGE + FACIAL MENU ========================= */}
       {servicesLive && (
-        <ClubTreatmentMenu short={short} base={base} foundingFrom={FOUNDING_RATES.essential.founding} regularFrom={FOUNDING_RATES.essential.regular} />
+        <ClubTreatmentMenu short={short} base={base} place={founding.place} targeted={targeted} foundingFrom={FOUNDING_RATES.essential.founding} regularFrom={FOUNDING_RATES.essential.regular} />
       )}
 
       {/* ========================= FIRST VISIT OFFER: a ticket with a tear line ========================= */}
@@ -479,7 +483,7 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
           <h2 className="max-w-3xl text-[40px] leading-[1.05] md:text-7xl">{servicesLive ? "Hot. Cold. Still. Glow." : `Recover at ${short}.`}</h2>
           <p className="mt-3 max-w-lg text-base text-white/85 md:mt-5 md:text-lg">
             {servicesLive
-              ? `Massage, facials and the Remedy Lounge, all at ${short} in the RiNo Art District.`
+              ? `Massage, facials and the Remedy Lounge, all at ${short} ${cfg.areaLine}.`
               : <>Book a Sway Remedy Lounge recovery session. {founding.lounge}</>}
           </p>
           <div className="mt-6 flex flex-col gap-x-8 gap-y-2 sm:flex-row sm:items-center md:mt-8">

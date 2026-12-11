@@ -8,7 +8,8 @@
  *   "make it an afternoon" strip pairing a massage with a Lounge session.
  *
  * Menu facts mirror ClubServiceFlow (session lengths, $139/$169/$199 drop-in) minus the club's
- * hiddenServiceIds (RiNo: no Vitamin C or Illuminate LED facials yet). Signature is light to medium
+ * hiddenServiceIds (RiNo: no Vitamin C or Illuminate LED facials yet; Central Park: also no Salt Stone or
+ * Lymphatic Drainage, passed in as `targeted`, the Premier/Ultimate massage names). Signature is light to medium
  * pressure; deep pressure is Deep Tissue. Keep both in step with the booking flow.
  */
 
@@ -31,9 +32,12 @@ export const INK: Record<string, string> = { [DEEP]: "#FFFFFF", [LIGHT]: "#113D3
 // Light green is a fill, never a text color: on cream it is 1.5:1. Words in the light state use this sage (4.6:1).
 export const LIGHT_TEXT = "#4A776D";
 
-type Props = { short: string; base: string; loungePhoto: { src: string; alt: string; position: string }; hasPemf?: boolean };
+type Props = { short: string; base: string; place: string; targeted: string[]; loungePhoto: { src: string; alt: string; position: string }; hasPemf?: boolean };
 
-export function ClubThreeWays({ short, base, loungePhoto, hasPemf }: Props) {
+/** "Deep Tissue, Sports and Salt Stone" */
+const listAnd = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+
+export function ClubThreeWays({ short, base, place, targeted, loungePhoto, hasPemf }: Props) {
   const book = `${base}/book`;
   const ways = [
     {
@@ -51,7 +55,7 @@ export function ClubThreeWays({ short, base, loungePhoto, hasPemf }: Props) {
       key: "massage",
       state: "Still",
       title: "Massage",
-      line: "A licensed massage therapist in a private room, from a light to medium Signature to Deep Tissue, Sports and Salt Stone.",
+      line: `A licensed massage therapist in a private room, from a light to medium Signature to ${listAnd(targeted.slice(0, 3))}.`,
       meta: "50, 70 or 90 min · From $139",
       href: `${book}?category=massage`,
       cta: "Book a massage",
@@ -74,7 +78,7 @@ export function ClubThreeWays({ short, base, loungePhoto, hasPemf }: Props) {
   return (
     <section className="pb-12 pt-10 md:pb-20 md:pt-16" aria-labelledby="club-ways-title">
       <div className="mx-auto max-w-6xl px-6">
-        <p className="sway-eyebrow text-[#4A776D]">Recover your way in RiNo</p>
+        <p className="sway-eyebrow text-[#4A776D]">Recover your way in {place}</p>
         <h2 id="club-ways-title" className="mt-3 text-[40px] leading-[1.02] md:mt-4 md:text-7xl">
           <span style={{ color: DEEP }}>Hot.</span> <span style={{ color: LIGHT_TEXT }}>Cold.</span> <span style={{ color: DEEP }}>Still.</span> <span style={{ color: LIGHT_TEXT }}>Glow.</span>
         </h2>
@@ -117,10 +121,10 @@ export function ClubThreeWays({ short, base, loungePhoto, hasPemf }: Props) {
 
 type Tier = { tier: "Essential" | "Premier" | "Ultimate"; price: number; lengths: number[]; items: string };
 
-const MASSAGE_TIERS: Tier[] = [
+const massageTiers = (targeted: string[]): Tier[] => [
   { tier: "Essential", price: 139, lengths: [50], items: "Signature Massage (light to medium pressure) · Maternity" },
-  { tier: "Premier", price: 169, lengths: [50, 70], items: "Deep Tissue · Sports · Salt Stone · Lymphatic Drainage (50 min) · Signature or Maternity (70 min)" },
-  { tier: "Ultimate", price: 199, lengths: [70, 90], items: "Deep Tissue · Sports · Salt Stone · Lymphatic Drainage (70 min) · Signature (90 min)" },
+  { tier: "Premier", price: 169, lengths: [50, 70], items: `${targeted.join(" · ")} (50 min) · Signature or Maternity (70 min)` },
+  { tier: "Ultimate", price: 199, lengths: [70, 90], items: `${targeted.join(" · ")} (70 min) · Signature (90 min)` },
 ];
 
 const FACIAL_TIERS: Tier[] = [
@@ -167,7 +171,7 @@ function Ladder({ title, color, tiers, href, cta, track }: { title: string; colo
   );
 }
 
-export function ClubTreatmentMenu({ short, base, foundingFrom, regularFrom }: { short: string; base: string; foundingFrom: number; regularFrom: number }) {
+export function ClubTreatmentMenu({ short, base, place, targeted, foundingFrom, regularFrom }: { short: string; base: string; place: string; targeted: string[]; foundingFrom: number; regularFrom: number }) {
   const book = `${base}/book`;
   const massage = 50;
   const lounge = 75;
@@ -177,7 +181,7 @@ export function ClubTreatmentMenu({ short, base, foundingFrom, regularFrom }: { 
       <div className="mx-auto max-w-6xl px-6">
         <p className="sway-eyebrow text-[#2F5D50]">Still &amp; glow</p>
         <SwayCurve width={120} strokeWidth={2} className="my-3 block text-[#4A776D] md:my-4" />
-        <h2 id="club-menu-title" className="text-[38px] leading-[1.05] md:text-6xl">Massage and facials in RiNo</h2>
+        <h2 id="club-menu-title" className="text-[38px] leading-[1.05] md:text-6xl">Massage and facials in {place}</h2>
         <p className="mt-3 max-w-2xl text-base text-[#113D33]/85 md:mt-5 md:text-lg">
           Three tiers. Each step up adds time or depth. Licensed massage therapists and estheticians, in private treatment rooms at {short}.
         </p>
@@ -187,7 +191,7 @@ export function ClubTreatmentMenu({ short, base, foundingFrom, regularFrom }: { 
         </Link>
 
         <div className="mt-8 grid gap-12 md:mt-12 md:grid-cols-2 md:gap-16">
-          <Ladder title="Massage" color={STILL} tiers={MASSAGE_TIERS} href={`${book}?category=massage`} cta="Book a massage" track="club-page-book-massage" />
+          <Ladder title="Massage" color={STILL} tiers={massageTiers(targeted)} href={`${book}?category=massage`} cta="Book a massage" track="club-page-book-massage" />
           <Ladder title="Facials" color={GLOW} tiers={FACIAL_TIERS} href={`${book}?category=facial`} cta="Book a facial" track="club-page-book-facial" />
         </div>
 

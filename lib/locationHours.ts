@@ -37,6 +37,17 @@ const LOCATION_HOURS: LocationHours = {
     5: { open: 10, close: 20 },   // Fri 10 AM – 8 PM
     6: { open: 11, close: 18 },   // Sat 11 AM – 6 PM
   },
+  // Central Park hours from 12/10/2026 (Mindbody Remedy Lounge schedule). Keep in step with
+  // CLUB_PAGES["denver-central-park"].week and the JSON-LD in app/locations/denver-central-park/layout.tsx.
+  "denver-central-park": {
+    0: { open: 9, close: 18 },    // Sun 9 AM – 6 PM
+    1: { open: 10, close: 20 },   // Mon 10 AM – 8 PM
+    2: { open: 8, close: 20 },    // Tue 8 AM – 8 PM
+    3: { open: 8, close: 20 },    // Wed 8 AM – 8 PM
+    4: { open: 8, close: 20 },    // Thu 8 AM – 8 PM
+    5: { open: 10, close: 20 },   // Fri 10 AM – 8 PM
+    6: { open: 9, close: 18 },    // Sat 9 AM – 6 PM
+  },
 };
 
 /**

@@ -2,18 +2,18 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Central Park Sauna & Cold Plunge Offers | Sway Wellness Club",
+  title: "Central Park Massage, Facial, Sauna & Cold Plunge Offers | Sway Central Park",
   description:
-    "First Remedy Lounge visit $25 (code FTVORL, any day, locals only, regularly $49). Traditional and infrared saunas, cold plunges, a warm soak, compression therapy. Membership $129/mo. Sway Central Park, 2271 Clinton St.",
+    "$40 off your first massage or facial (code FTVO40, Mon-Fri, locals only). First Remedy Lounge visit $25 (code FTVORL, any day, locals only). Sway Central Park, 2271 Clinton St, Aurora.",
   alternates: {
     canonical: "/locations/denver-central-park/offers/",
   },
   openGraph: {
     type: "website",
     url: "https://swaywellnessspa.com/locations/denver-central-park/offers/",
-    title: "Central Park Sauna & Cold Plunge Offers | Sway Wellness Club",
+    title: "Central Park Massage, Facial, Sauna & Cold Plunge Offers | Sway Central Park",
     description:
-      "$25 first Remedy Lounge visit (locals only, regularly $49). Saunas, cold plunges, a warm soak, and compression therapy near Central Park, Denver. Membership $129/mo.",
+      "$40 off your first massage or facial (Mon-Fri, locals only) and a $25 first Remedy Lounge visit (locals only) near Denver's Central Park.",
     images: [
       {
         url: "/assets/centralpark1.jpg",
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Central Park Sauna & Cold Plunge Offers | Sway Wellness Club",
+    title: "Central Park Massage, Facial, Sauna & Cold Plunge Offers | Sway Central Park",
     description:
-      "$25 first Remedy Lounge visit (locals only, regularly $49). Saunas, cold plunges, a warm soak, and compression therapy near Central Park. Membership $129/mo.",
+      "$40 off your first massage or facial (Mon-Fri, locals only) and a $25 first Remedy Lounge visit (locals only) near Central Park.",
     images: ["/assets/centralpark1.jpg"],
   },
   robots: {
@@ -73,8 +73,24 @@ export default function CentralParkOffersLayout({
     url: "https://swaywellnessspa.com/locations/denver-central-park/offers/",
     description:
       "Current offers, introductory pricing, and membership deals at Sway Wellness Club near Central Park in Denver.",
-    numberOfItems: 3,
+    numberOfItems: 4,
     itemListElement: [
+      {
+        "@type": "Offer",
+        name: "First Massage or Facial (FTVO40)",
+        description:
+          "$40 off your first massage or facial at any tier (Essential $99, Premier $129, Ultimate $159; regularly $139, $169, $199). Locals only. Valid Monday to Friday for first-time guests. Use code FTVO40 at check-in.",
+        price: "99.00",
+        priceCurrency: "USD",
+        eligibleCustomerType: "http://schema.org/NewCustomer",
+        availability: "https://schema.org/InStock",
+        url: "https://swaywellnessspa.com/locations/denver-central-park/offers/",
+        seller: {
+          "@type": "DaySpa",
+          "@id": "https://swaywellnessspa.com/locations/denver-central-park/",
+          name: "Sway Wellness Spa · Central Park",
+        },
+      },
       {
         "@type": "Offer",
         name: "First Remedy Lounge Visit (FTVORL)",

@@ -39,7 +39,9 @@ const LOCATIONS = [
     key: "denver-central-park",
     name: "Sway Central Park",
     place: "Aurora, near Central Park",
-    line: `The Remedy Lounge now, with massage and facials starting ${CLUB_FOUNDING["denver-central-park"].opensLabel}.`,
+    line: CLUB_LOCATIONS["denver-central-park"].servicesLive
+      ? "The Remedy Lounge, massage and facials."
+      : `The Remedy Lounge now, with massage and facials starting ${CLUB_FOUNDING["denver-central-park"].opensLabel}.`,
     image: "/assets/centralpark-card.jpg",
   },
 ] as const;

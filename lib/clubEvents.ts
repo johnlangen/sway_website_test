@@ -199,7 +199,7 @@ export function groupHubFaqs(): { q: string; a: string }[] {
     },
     {
       q: "Which Sway location is best for a group spa day?",
-      a: `Sway Larimer has massage, facials, the Remedy Room and Aescape robot massage today. Sway RiNo has the Remedy Lounge (saunas, cold plunge and compression therapy) plus massage and facials now. Sway Central Park has the Remedy Lounge now, with massage and facials starting ${CLUB_FOUNDING["denver-central-park"].opensLabel}.`,
+      a: `Sway Larimer has massage, facials, the Remedy Room and Aescape robot massage today. Sway RiNo has the Remedy Lounge (saunas, cold plunge and compression therapy) plus massage and facials now. Sway Central Park has the Remedy Lounge (saunas, cold plunges, a warm soak and compression therapy) plus massage and facials now.`,
     },
     {
       q: "How much does a group spa day cost?",

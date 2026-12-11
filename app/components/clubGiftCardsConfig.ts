@@ -16,7 +16,7 @@ export type ClubGiftCardsConfig = {
   heroBlurb: string;
   productDescription: string;
   breadcrumbName: string;
-  /** This club sells massage and facials (RiNo since 11/18/2026): the page says the card is good for them. */
+  /** This club sells massage and facials (RiNo since 11/18/2026, Central Park since 12/10/2026): the page says the card is good for them. */
   services?: boolean;
 };
 
@@ -51,9 +51,10 @@ export const CLUB_GIFT_CARDS: Record<string, ClubGiftCardsConfig> = {
     plungeLabel: "Cold Plunge & Warm Soak",
     plungeDescription: "Contrast therapy that resets everything",
     heroBlurb:
-      "Treat someone special to the Sway Wellness Club experience. Redeemable for Remedy Lounge sessions with infrared and traditional saunas, cold plunge, and warm soak near Central Park.",
+      "Treat someone special to the Sway Wellness Club experience. Redeemable for massages, facials, and Remedy Lounge sessions with infrared and traditional saunas, cold plunge, and warm soak near Central Park.",
     productDescription:
-      "Give the gift of recovery near Denver's Central Park. Redeemable for Remedy Lounge sessions, saunas, cold plunge, and warm soak.",
+      "Give the gift of recovery near Denver's Central Park. Redeemable for massages, facials, and Remedy Lounge sessions with saunas, cold plunge, and warm soak.",
     breadcrumbName: "Denver Central Park",
+    services: true,
   },
 };

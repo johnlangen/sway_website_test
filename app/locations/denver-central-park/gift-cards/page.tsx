@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "Gift Cards Central Park | Sway Wellness Club Denver",
   description:
-    "Give the gift of recovery near Denver's Central Park. Buy Sway Central Park gift cards online with instant delivery. Redeemable for Remedy Lounge sessions with saunas, cold plunge, and warm soak. Never expires.",
+    "Give the gift of recovery near Denver's Central Park. Buy Sway Central Park gift cards online with instant delivery. Redeemable for massages, facials, and Remedy Lounge sessions with saunas, cold plunge, and warm soak. Never expires.",
   alternates: {
     canonical: "https://swaywellnessspa.com/locations/denver-central-park/gift-cards/",
   },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     url: "https://swaywellnessspa.com/locations/denver-central-park/gift-cards/",
     title: "Gift Cards Central Park | Sway Wellness Club Denver",
     description:
-      "Give the gift of recovery near Denver's Central Park. Purchase Sway Central Park gift cards online for Remedy Lounge sessions, saunas, cold plunge, and warm soak.",
+      "Give the gift of recovery near Denver's Central Park. Purchase Sway Central Park gift cards online for massages, facials, and Remedy Lounge sessions with saunas, cold plunge, and warm soak.",
     images: [
       {
         url: "/assets/OG/og-gift-cards.jpg",
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Gift Cards Central Park | Sway Wellness Club Denver",
     description:
-      "Give the gift of recovery near Denver's Central Park. Purchase Sway Central Park gift cards online for Remedy Lounge sessions, saunas, cold plunge, and warm soak.",
+      "Give the gift of recovery near Denver's Central Park. Purchase Sway Central Park gift cards online for massages, facials, and Remedy Lounge sessions with saunas, cold plunge, and warm soak.",
     images: ["/assets/OG/og-gift-cards.jpg"],
   },
   robots: { index: true, follow: true },
