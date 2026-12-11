@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { resolveLocationHref } from "../components/LocationAwareHref";
 import EditorialHero from "../components/EditorialHero";
+import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
 type Treatment = {
   name: string;
   tagline: string;
@@ -84,6 +85,8 @@ export default function TreatmentsPage() {
         href="#treatment-menu"
         action="Find your treatment"
       />
+      {/* Holiday gift card band through Dec 25 (John 12/11) */}
+      <HolidayGiftStrip where="treatments" />
       <nav className="treatment-jump" aria-label="Explore treatment categories">
         {treatments.map((t, i) => (
           <a href={`#treatment-${i}`} key={t.name}>

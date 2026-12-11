@@ -13,7 +13,7 @@ import ArrowMark from "@/app/components/ArrowMark";
 import GoogleReviews, { ReviewBadge, ClassPassBadge } from "@/app/components/GoogleReviews";
 import BookingPeek from "@/app/components/BookingPeek";
 import { SwayCurve } from "@/app/components/SwayCurve";
-import BradyProtocolBanner from "@/app/components/BradyProtocolBanner";
+import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
 import { getOpenStatus } from "@/lib/larimerHours";
 import LarimerHero from "./LarimerHero";
 import LarimerHours from "./LarimerHours";
@@ -287,7 +287,8 @@ export default function SwayLarimerPage() {
             <ClassPassBadge />
           </div>
           <div className="mt-4 border-t border-[#113D33]/20 pt-4">
-            <BradyProtocolBanner quiet />
+            {/* The holiday gift card line through Dec 25 (took the Brady Protocol line's place, John 12/11) */}
+            <HolidayGiftStrip where="larimer" slug="denver-larimer" quiet />
           </div>
         </div>
       </section>

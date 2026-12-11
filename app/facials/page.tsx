@@ -6,6 +6,7 @@ import Link from "next/link";
 import EditorialHero from "../components/EditorialHero";
 import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
 import { resolveLocationHref } from "../components/LocationAwareHref";
+import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
 
 /* ---------------- TIER DATA ---------------- */
 
@@ -170,6 +171,8 @@ const FacialsPage = () => {
     <div className="w-full bg-[#F7F4E9] font-vance">
       {/* HERO: art-directed background (homepage facial photos) */}
       <EditorialHero eyebrow="Sway / Facials" title="A fresh start for your skin." description="Expert estheticians. Thoughtfully chosen skincare. Find a facial that meets your skin where it is, and leaves you feeling like yourself again." image="/assets/facialExperiences.jpg" imageAlt="Facials at Sway Wellness Spa" href={bookHref} action="Book a facial" note="Explore the full treatment menu below." />
+      {/* Holiday gift card band through Dec 25 (John 12/11) */}
+      <HolidayGiftStrip where="facials" />
 
 
       {/* INTRO SECTION */}

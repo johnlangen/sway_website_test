@@ -8,8 +8,13 @@ import SwayEasterEgg from "./SwayEasterEgg";
 import { myAccountHrefForPath } from "@/lib/myAccount";
 import { locationDisplayName, LOCATION_NAMES } from "@/lib/locationNames";
 import { CLUB_LOCATIONS, type ClubLocationKey } from "@/lib/clubLocations";
+import { holidayBonusOn } from "@/lib/holidayBonus";
 
 const NavBar = () => {
+  // Through Dec 25 "Gift Cards" is gold so it stands out in the menu (John 12/11/2026: "focusing on
+  // gift card"). By date in the browser: plain again on Dec 26 with no deploy.
+  const [giftSeason, setGiftSeason] = useState(false);
+  useEffect(() => setGiftSeason(holidayBonusOn()), []);
   const [treatmentsOpen, setTreatmentsOpen] = useState(false);
   const [swayWayOpen, setSwayWayOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -269,7 +274,11 @@ const NavBar = () => {
               Join the Club
             </Link>
 
-            <Link href="/gift-cards" className="text-white hover:text-gray-300 font-vance">
+            <Link
+              href="/gift-cards"
+              data-track={giftSeason ? "nav-gift-cards-holiday" : "nav-gift-cards"}
+              className={`${giftSeason ? "text-[#E2C58F] hover:text-[#f0dcb3]" : "text-white hover:text-gray-300"} font-vance`}
+            >
               Gift Cards
             </Link>
 
@@ -427,7 +436,8 @@ const NavBar = () => {
               key={href}
               href={href}
               onClick={() => setMobileMenuOpen(false)}
-              className="text-white text-lg"
+              data-track={href === "/gift-cards" && giftSeason ? "nav-gift-cards-holiday" : undefined}
+              className={`${href === "/gift-cards" && giftSeason ? "text-[#E2C58F]" : "text-white"} text-lg`}
             >
               {label}
             </Link>

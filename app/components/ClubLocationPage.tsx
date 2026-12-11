@@ -17,6 +17,7 @@ import ArrowMark from "./ArrowMark";
 import ClubHeroSplit from "./ClubHeroSplit";
 import ClubHeroPanels, { type HeroPanel } from "./ClubHeroPanels";
 import ClubHoursChart from "./ClubHoursChart";
+import HolidayGiftStrip from "./gift/HolidayGiftStrip";
 import ClubLoungeStrip from "./ClubLoungeStrip";
 import { ClubThreeWays, ClubTreatmentMenu, HOT, COLD, STILL, GLOW, INK } from "./ClubTreatments";
 import LocationExperienceNav from "./LocationExperienceNav";
@@ -182,6 +183,9 @@ export default function ClubLocationPage({ clubKey }: { clubKey: ClubLocationKey
           </div>
         </div>
       </section>
+
+      {/* Holiday gift card band through Dec 25, to this club's own gift cards (John 12/11) */}
+      <HolidayGiftStrip where={clubKey} slug={clubKey} />
 
       {servicesLive ? (
         <ClubThreeWays short={short} base={base} place={founding.place} targeted={targeted} loungePhoto={cfg.cold} hasPemf={cfg.hasPemf} />
