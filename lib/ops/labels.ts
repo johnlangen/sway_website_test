@@ -98,6 +98,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // picked = a day tapped on the calendar. A date box can no longer stop Continue (one-stopped
     // variant deliverydate should go to zero).
     "one-date",
+    // No recipient email (12/14/2026, the Spavia site's way out): one-to-self = the one-page checkout's
+    // "Email it to them" turned off, variant switch (the switch) / link ("Don't have their email? Send
+    // it to yourself instead."). to-self-link = that same link in the step-by-step checkout.
+    "one-to-self", "to-self-link",
     // A bounced gift sent again by the buyer from the gift page (app/components/gift/IssuedGift.tsx,
     // 12/10/2026): resend-shown = the "Send it to a different email" form showed (variant = location),
     // resend-tap = Send tapped, resend-sent = the server sent it, resend-failed = it refused or failed.

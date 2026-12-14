@@ -893,7 +893,14 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                     </div>
                     <div className="divide-y divide-[#113D33]/10 border-y border-[#113D33]/10">
                       <div className="py-1">
-                        <Switch on={toThem} onChange={setToThem} track="gift-one-to-them">
+                        <Switch
+                          on={toThem}
+                          track="gift-one-to-them"
+                          onChange={(on) => {
+                            if (!on) trackStep("gift", "one-to-self", "switch");
+                            setToThem(on);
+                          }}
+                        >
                           Email it to them
                           <span className="block text-sm font-normal text-[#113D33]/75">
                             {toThem ? "We’ll send it for you." : "It comes to you instead, to print or forward."}
@@ -909,14 +916,34 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                                 type="email"
                                 required
                                 maxLength={100}
+                                inputMode="email"
+                                // Someone else's address: the browser would offer the buyer's own
                                 autoComplete="off"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 className={field}
                                 value={details.recipientEmail}
-                                onChange={(e) => setDetails((d) => ({ ...d, recipientEmail: e.target.value }))}
+                                onChange={(e) => {
+                                  validation.fixed(e.currentTarget);
+                                  setDetails((d) => ({ ...d, recipientEmail: e.target.value }));
+                                }}
+                                onBlur={(e) => validation.leave(e.currentTarget)}
                               />
                             </label>
                             {validation.errorFor("recipientEmail")}
                             <EmailSuggestion check={recipientCheck} onUse={(v) => setDetails((d) => ({ ...d, recipientEmail: v }))} />
+                            {/* A buyer without the recipient's email stalls here (the Spavia site, Stamford 12/11) */}
+                            <button
+                              type="button"
+                              data-track="gift-one-no-email"
+                              className="mt-3 min-h-11 text-left text-sm text-[#113D33]/80 underline underline-offset-4"
+                              onClick={() => {
+                                trackStep("gift", "one-to-self", "link");
+                                setToThem(false);
+                              }}
+                            >
+                              Don’t have their email? Send it to yourself instead.
+                            </button>
                           </div>
                         )}
                       </div>

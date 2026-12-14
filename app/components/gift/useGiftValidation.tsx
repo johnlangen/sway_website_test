@@ -43,6 +43,28 @@ export default function useGiftValidation() {
     return !first;
   }
 
+  /** When the buyer leaves a box: say what is wrong with what they typed, there and then (the
+   *  Spavia site, 12/13/2026: people fix an error faster on leaving the box than at the button).
+   *  An empty box stays quiet until the button. */
+  function leave(field: HTMLInputElement) {
+    if (!field.name || !field.value.trim() || field.validity.valid) return;
+    const label = field.dataset.label || "this box";
+    const message = field.validity.typeMismatch
+      ? "Enter a complete email address, such as name@example.com."
+      : field.dataset.errorMessage || `Please check ${label.toLowerCase()}.`;
+    setErrors((now) => ({ ...now, [field.name]: message }));
+  }
+  /** While they type: the message goes the moment the box is right */
+  function fixed(field: HTMLInputElement) {
+    if (field.name && field.validity.valid && field.value.trim())
+      setErrors((now) => {
+        if (!now[field.name]) return now;
+        const rest = { ...now };
+        delete rest[field.name];
+        return rest;
+      });
+  }
+
   /** Mark one box with the server's message and focus it once its part is open */
   function flag(name: string, message: string) {
     setErrors({ [name]: message });
@@ -52,6 +74,8 @@ export default function useGiftValidation() {
   return {
     validate,
     flag,
+    leave,
+    fixed,
     clear: () => setErrors({}),
     /** `label` names the box in messages. Every box sits inside its visible <label>, which is its
      *  accessible name. */

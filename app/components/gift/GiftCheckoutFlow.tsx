@@ -688,6 +688,18 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     />
                     {fieldError("recipientEmail")}
                     <EmailSuggestion check={recipientCheck} onUse={(v) => setDetails((d) => ({ ...d, recipientEmail: v }))} />
+                    {/* A buyer without the recipient's email stalls here (the Spavia site, Stamford 12/11) */}
+                    <button
+                      type="button"
+                      data-track="gift-no-email"
+                      className="mt-3 min-h-11 text-left text-sm text-[#113D33]/80 underline underline-offset-4"
+                      onClick={() => {
+                        trackStep("gift", "to-self-link");
+                        setSelf(true);
+                      }}
+                    >
+                      Don’t have their email? Send it to yourself instead.
+                    </button>
                   </div>
                 )}
                 {(
