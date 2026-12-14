@@ -93,6 +93,11 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "one-open", "one-gift-done", "one-recipient-done", "one-payment-open", "one-purchase-tap",
     "one-guest-ok", "one-guest-fail", "one-result-purchased", "one-result-pending", "one-result-unconfirmed", "one-result-released",
     "one-stopped", "one-edit", "one-error", "one-fallback",
+    // Deliver later (12/14/2026, the Spavia site's calendar): one-date, variant on = the switch
+    // turned on, dec-24 / dec-25 = a one-tap day, other = "Another day" opened the calendar,
+    // picked = a day tapped on the calendar. A date box can no longer stop Continue (one-stopped
+    // variant deliverydate should go to zero).
+    "one-date",
     // A bounced gift sent again by the buyer from the gift page (app/components/gift/IssuedGift.tsx,
     // 12/10/2026): resend-shown = the "Send it to a different email" form showed (variant = location),
     // resend-tap = Send tapped, resend-sent = the server sent it, resend-failed = it refused or failed.

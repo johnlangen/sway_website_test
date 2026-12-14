@@ -28,6 +28,7 @@ import { trackStep } from "@/lib/ops/client";
 import { giftAmountOptions, defaultGiftAmount } from "@/lib/giftCards/amounts";
 import { GIFT_ACTIVATION_NOTICE, GIFT_CARD_TERMS, MAX_GIFT } from "@/lib/giftCards/terms";
 import { giftDate, giftDeliveryLabel, lastGiftDate, nextDay } from "@/lib/giftCards/schedule";
+import GiftDateCalendar from "./GiftDateCalendar";
 import type { GiftBonusChoice, GiftDetails, GiftProduct } from "@/lib/giftCards/catalog";
 import type { GiftResult, GiftReview } from "@/lib/giftCards/checkout";
 import { HOLIDAY_BONUS, bonusTerms, holidayBonusOpen, qualifiesForBonus } from "@/lib/holidayBonus";
@@ -113,6 +114,18 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
   });
   const [toThem, setToThem] = useState(true);
   const [scheduled, setScheduled] = useState(false);
+  // "Another day" was tapped: the calendar is open even while a quick day is the one chosen
+  const [otherDay, setOtherDay] = useState(false);
+  // A later delivery date: tomorrow through the last day a gift can be scheduled
+  const firstLaterDate = nextDay(today);
+  const lastLaterDate = lastGiftDate(site.timezone);
+  // The days most buyers schedule for, as one tap each (the Spavia site, 12/13/2026: 246 of its
+  // scheduled gifts since 11/20 were for December 24 or 25). Only the ones that can still be chosen.
+  const quickDays = [
+    { date: `${firstLaterDate.slice(0, 4)}-12-24`, name: "Christmas Eve", short: "Dec 24", key: "dec-24" },
+    { date: `${firstLaterDate.slice(0, 4)}-12-25`, name: "Christmas Day", short: "Dec 25", key: "dec-25" },
+  ].filter((day) => day.date >= firstLaterDate && day.date <= lastLaterDate);
+  const calendarOpen = !quickDays.length || otherDay || !quickDays.some((day) => day.date === details.deliveryDate);
   const [titleOpen, setTitleOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   // The buyer (not card data). The card stays in the form: GiftCardFields.
@@ -913,7 +926,10 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                           track="gift-one-later"
                           onChange={(later) => {
                             setScheduled(later);
-                            setDetails((d) => ({ ...d, deliveryDate: later ? (d.deliveryDate > today ? d.deliveryDate : nextDay(today)) : today }));
+                            if (later) trackStep("gift", "one-date", "on");
+                            // Starts on the day most buyers choose (Christmas Day while it can be), else tomorrow
+                            if (later && details.deliveryDate <= today) setOtherDay(false);
+                            setDetails((d) => ({ ...d, deliveryDate: later ? (d.deliveryDate > today ? d.deliveryDate : (quickDays.at(-1)?.date ?? firstLaterDate)) : today }));
                           }}
                         >
                           Deliver later
@@ -923,19 +939,46 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                         </Switch>
                         {scheduled && (
                           <div className="pb-4 pt-1">
-                            <label className={label}>
-                              Delivery date <span className="font-normal text-[#113D33]/75">(up to 29 days ahead)</span>
-                              <input
-                                {...validation.field("deliveryDate", "the delivery date")}
-                                type="date"
-                                className={`${field} block max-w-xs`}
-                                required
-                                min={nextDay(today)}
-                                max={lastGiftDate(site.timezone)}
+                            {quickDays.length > 0 && (
+                              <div role="group" aria-label="Delivery day" className="mb-3 grid max-w-md grid-cols-3 gap-2">
+                                {[...quickDays, { date: "", name: "Another day", short: "Choose", key: "other" }].map((day) => {
+                                  const on = day.date ? !calendarOpen && details.deliveryDate === day.date : calendarOpen;
+                                  return (
+                                    <button
+                                      key={day.key}
+                                      type="button"
+                                      aria-pressed={on}
+                                      data-track={`gift-one-date-${day.key}`}
+                                      onClick={() => {
+                                        trackStep("gift", "one-date", day.key);
+                                        if (!day.date) return setOtherDay(true);
+                                        setOtherDay(false);
+                                        setDetails((d) => ({ ...d, deliveryDate: day.date }));
+                                      }}
+                                      className={`min-h-14 rounded-xl border px-3 py-2 text-left text-sm leading-tight transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A776D] ${
+                                        on ? "border-[#113D33] bg-[#113D33] text-white" : "border-[#113D33]/20 bg-white hover:border-[#113D33]/60"
+                                      }`}
+                                    >
+                                      <span className="block font-semibold">{day.name}</span>
+                                      <span className={`block ${on ? "text-white/80" : "text-[#113D33]/75"}`}>{day.short}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {calendarOpen && (
+                              <GiftDateCalendar
+                                first={firstLaterDate}
+                                last={lastLaterDate}
                                 value={details.deliveryDate}
-                                onChange={(e) => setDetails((d) => ({ ...d, deliveryDate: e.target.value }))}
+                                onChange={(deliveryDate) => {
+                                  trackStep("gift", "one-date", "picked");
+                                  setDetails((d) => ({ ...d, deliveryDate }));
+                                }}
                               />
-                            </label>
+                            )}
+                            {/* Not typed in: it lets a date the server refuses be marked here (run, above) */}
+                            <input type="hidden" name="deliveryDate" value={details.deliveryDate} />
                             {validation.errorFor("deliveryDate")}
                           </div>
                         )}
