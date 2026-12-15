@@ -110,6 +110,8 @@ function launchContracts(site: LaunchSite): Record<number, SellableContract> {
     out[contractId] = { key: tier, name: `Founding ${tier[0].toUpperCase()}${tier.slice(1)} Membership`, monthly: price };
   }
   if (site.remedyRoom) out[site.remedyRoom.contractId] = { key: "remedy", name: "Remedy Room Membership", monthly: site.remedyRoom.price };
+  // The Aescape membership (two 60-minute sessions a month), on the same terms as the Remedy Room one.
+  if (site.aescape) out[site.aescape.contractId] = { key: "aescape", name: "Aescape Membership", monthly: site.aescape.price };
   return out;
 }
 
@@ -425,8 +427,8 @@ export async function POST(req: Request) {
           // Founding sale at a launch site: what Atlas's Launch Board reads from /api/ops/sales/.
           // The email is kept only as a hash, to match a founder to the spa's interest list.
           ...(launch && founding
-            ? // The Remedy Room membership is not a founding membership: it stays off the Launch Board's founding count.
-              { extra: { founding: contract.key !== "remedy", plan: contract.key, start: founding.startDate, siteId, buyerEmailHash: emailHash(buyerEmail) } }
+            ? // The Remedy Room and Aescape memberships are not founding spots: they stay off the Launch Board's founding count.
+              { extra: { founding: contract.key !== "remedy" && contract.key !== "aescape", plan: contract.key, start: founding.startDate, siteId, buyerEmailHash: emailHash(buyerEmail) } }
             : {}),
         })
       );

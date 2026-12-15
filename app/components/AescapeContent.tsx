@@ -8,6 +8,7 @@ import HolidayGiftStrip from "./gift/HolidayGiftStrip";
 import { BRADY_LANDING_HREF } from "./BradyProtocolBanner";
 import { AESCAPE_BOOK, AESCAPE_FAQS, AESCAPE_MEMBERSHIP, AESCAPE_PHONE, AESCAPE_PHONE_HREF, AESCAPE_PRESS, AESCAPE_SESSIONS, AESCAPE_TWO_HOURS } from "@/lib/aescape";
 import { CHECKOUT_MODE, joinHref } from "@/lib/membershipOffers";
+import { LAUNCH_SITES } from "@/lib/launchSites";
 
 /**
  * /aescape: Aescape robot massage at Sway Larimer. Rebuilt 12/11/2026 on the Spavia site's Fishers
@@ -28,6 +29,12 @@ import { CHECKOUT_MODE, joinHref } from "@/lib/membershipOffers";
 
 const memberHref = (plan: string, from: string) =>
   CHECKOUT_MODE["denver-larimer"] === "page" ? joinHref("denver-larimer", plan, { from }) : "/locations/denver-larimer/membership/#aescape";
+
+// Aescape is coming to Sway Union Market (DC), and its membership is on sale before opening
+// (lib/launchSites.ts, 12/15/2026). One line under the Larimer membership points DC readers to it.
+// Shown = the page-membership chapter view; clicked = aescape-union-market.
+const UM_SITE = LAUNCH_SITES["union-market"];
+const UM_AESCAPE = UM_SITE.founding.salesOpen && UM_SITE.aescape && UM_SITE.aescape.sessions === 2 && UM_SITE.aescape.sessionMinutes === 60 ? UM_SITE.aescape : null;
 
 export default function AescapeContent() {
   const m = AESCAPE_MEMBERSHIP;
@@ -192,6 +199,15 @@ export default function AescapeContent() {
                 </p>
               </div>
             </details>
+            {UM_AESCAPE && (
+              <p className="ae-membership-also">
+                Coming to Washington, DC: Aescape at Sway Union Market.{" "}
+                <Link href="/locations/union-market/founding-membership/#aescape" data-track="aescape-union-market">
+                  Two 60-minute sessions for ${UM_AESCAPE.price} a month, the founding price
+                </Link>
+                .
+              </p>
+            )}
           </div>
         </div>
       </section>

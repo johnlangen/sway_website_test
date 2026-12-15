@@ -178,6 +178,8 @@ html:has(.aescape-page) { scroll-padding-top: calc(var(--ae-header) + 48px); }
 .ae-membership-details[open] summary > span { transform: rotate(45deg); }
 .ae-membership-details p { font-size: 13px; line-height: 1.6; margin-bottom: 0.7rem; color: rgb(17 61 51 / 0.8); }
 .ae-membership-details a { text-decoration: underline; text-underline-offset: 4px; }
+.ae-membership-also { margin-top: 1rem; max-width: 24rem; font-size: 13px; line-height: 1.6; color: rgb(17 61 51 / 0.8); }
+.ae-membership-also a { text-decoration: underline; text-underline-offset: 4px; }
 
 /* ── Press ── */
 .ae-press { background: white; padding-block: 1.6rem; border-bottom: 1px solid var(--ae-rule); }

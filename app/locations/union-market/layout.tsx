@@ -7,6 +7,8 @@ import { LAUNCH_SITES } from "@/lib/launchSites";
 const FOUNDING = LAUNCH_SITES["union-market"].founding;
 // The Remedy Room membership sold before opening (a regular membership, not founding).
 const REMEDY = LAUNCH_SITES["union-market"].remedyRoom ?? null;
+// The Aescape membership sold before opening (since 12/15/2026). Keep in step with page.tsx.
+const AESCAPE = LAUNCH_SITES["union-market"].aescape ?? null;
 const ON_SALE = FOUNDING.salesOpen;
 const FROM = `$${FOUNDING.tiers.essential.price}`;
 const SAVING = FOUNDING.tiers.essential.visit !== undefined ? FOUNDING.tiers.essential.visit - FOUNDING.tiers.essential.price : null;
@@ -114,7 +116,7 @@ const faqJsonLd = {
       name: "What services will Sway Union Market offer?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Sway Union Market will offer expert-led massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), advanced facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), and the Remedy Room recovery circuit featuring sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots.",
+        text: "Sway Union Market will offer expert-led massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), advanced facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), the Remedy Room recovery circuit featuring sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots, and Aescape, the AI-powered robot massage.",
       },
     },
     {
@@ -139,7 +141,7 @@ const faqJsonLd = {
       acceptedAnswer: {
         "@type": "Answer",
         text: ON_SALE
-          ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${SAVING !== null ? `, and each is $${SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}`
+          ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${SAVING !== null ? `, and each is $${SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}${AESCAPE ? ` The Aescape membership is open now as well: ${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute robot massage sessions a month for $${AESCAPE.price}, the founding price.` : ""}`
           : "Three membership tiers will be available: Essential (signature treatments), Premier (enhanced treatments and extended durations), and Ultimate (technology-infused treatments and extended durations), plus a Remedy Room membership for recovery circuit access. Founding member pricing will be announced before we open. Join the waitlist to be notified.",
       },
     },

@@ -26,6 +26,9 @@ export async function GET(req: Request) {
   // Atlas's Launch Board feed (no parameters) stays launch sites only. Larimer's and the clubs'
   // checkouts (kept since 11/23/2026) come back with ?spa=<slug> or ?all=1 (scripts/ops.mjs --stopped).
   const all = q.get("all") === "1";
-  const rows = (await foundingCheckouts()).filter((r) => (spa ? r.spa === spa : all || isLaunchSpa(r.spa)));
+  // The Aescape membership's checkouts (plan "aescape", since 12/15/2026) are left out of Atlas's
+  // feed: Atlas reads every plan except "remedy" as a founding checkout, and this is not a founding
+  // spot. They come back with ?spa=<slug> or ?all=1 like the rest.
+  const rows = (await foundingCheckouts()).filter((r) => (spa ? r.spa === spa : all || (isLaunchSpa(r.spa) && r.plan !== "aescape")));
   return NextResponse.json({ stages: FOUNDING_STAGES, rows: rows.map((r) => ({ ...r, plan: r.plan ?? null })) }, { headers });
 }

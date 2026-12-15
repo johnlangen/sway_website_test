@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  *
  * What the founding page and its checkout can sell right now, read live from the spa's Mindbody:
  *   { location, salesOpen, checkoutReady, plans: [{ tier, contractId, price, available,
- *     startDate, startLabel, fixedStart, nextChargeLabel, terms }], remedy, remedyReady }
+ *     startDate, startLabel, fixedStart, nextChargeLabel, terms }], remedy, remedyReady, aescape, aescapeReady }
  *
  * - `available` is false when Mindbody's contract no longer matches the page (name, sold online,
  *   monthly, price): that tier is off sale until someone fixes it.
@@ -21,6 +21,8 @@ export const runtime = "nodejs";
  *   the same shape as a plan, kept OUT of `plans` because it is not a founding tier (the founding
  *   page lists `plans` as its tiers). `remedyReady` = the staff login works and that contract is
  *   available; it does not depend on the founding tiers, so it can stay on sale after founding closes.
+ * - `aescape` / `aescapeReady` (only where the site sells one): the Aescape membership sold before
+ *   opening, on the same terms as `remedy` (its own contract, kept out of `plans`).
  * The contract read works without a staff login (founding contracts are sold online), so the
  * page can show the real start date before the login exists. Cached 5 minutes per instance.
  */
@@ -36,7 +38,16 @@ type Plan = {
   nextChargeLabel: string | null;
   terms: string | null;
 };
-type Payload = { location: string; salesOpen: boolean; checkoutReady: boolean; plans: Plan[]; remedy: Plan | null; remedyReady: boolean };
+type Payload = {
+  location: string;
+  salesOpen: boolean;
+  checkoutReady: boolean;
+  plans: Plan[];
+  remedy: Plan | null;
+  remedyReady: boolean;
+  aescape: Plan | null;
+  aescapeReady: boolean;
+};
 
 /** One plan as the page and checkout read it: live price check, start date, next charge, agreement. */
 function livePlan(site: LaunchSite, checks: LiveLaunchChecks, tier: LaunchPlanKey): Plan {
@@ -73,6 +84,7 @@ export async function GET(req: Request) {
   const checks = await liveFoundingContracts(site, token);
   const plans: Plan[] = LAUNCH_TIER_KEYS.map((tier) => livePlan(site, checks, tier));
   const remedy = site.remedyRoom ? livePlan(site, checks, "remedy") : null;
+  const aescape = site.aescape ? livePlan(site, checks, "aescape") : null;
   const payload: Payload = {
     location: site.key,
     salesOpen: site.founding.salesOpen,
@@ -80,8 +92,10 @@ export async function GET(req: Request) {
     plans,
     remedy,
     remedyReady: Boolean(token) && Boolean(remedy?.available),
+    aescape,
+    aescapeReady: Boolean(token) && Boolean(aescape?.available),
   };
   // Only keep a good answer: a Mindbody hiccup shouldn't hide the Join buttons for five minutes.
-  if (plans.some((p) => p.available) || remedy?.available) cache.set(site.key, { at: Date.now(), payload });
+  if (plans.some((p) => p.available) || remedy?.available || aescape?.available) cache.set(site.key, { at: Date.now(), payload });
   return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
 }

@@ -17,6 +17,13 @@ export const FOUNDING_STEPS = ["from-founding", "plan", "email", "code", "detail
 export const FOUNDING_SIDE_STEPS = ["member"];
 /** Membership-flow variants (plan keys) that are NOT founding: a launch site's Remedy Room membership. */
 const NOT_FOUNDING_VARIANTS = new Set(["remedy"]);
+/**
+ * A launch site's Aescape membership checkout (variant "aescape", since 12/15/2026). Not a founding
+ * spot, and Atlas has no block for it yet, so it is kept OUT of this feed entirely: sent as
+ * "membership" it would inflate the founding funnel. Read it on the Sway side:
+ * node scripts/ops.mjs --funnel membership --loc union-market (variant "aescape").
+ */
+const NOT_IN_FEED_VARIANTS = new Set(["aescape"]);
 
 /**
  * The Remedy Room membership's checkout at a launch site, as its OWN flow in the feed ("remedy"),
@@ -36,6 +43,7 @@ export function feedRowFor(field: string, spas: Set<string>): { flow: string; sp
   const [flow, spa, step, variant = ""] = field.split("|");
   if (!spas.has(spa) || !step) return null;
   const v = variant || "-";
+  if (NOT_IN_FEED_VARIANTS.has(variant)) return null;
   if (flow === "membership") return NOT_FOUNDING_VARIANTS.has(variant) ? { flow: REMEDY_FLOW, spa, step, from: flow, variant: v } : { flow, spa, step, from: flow, variant: v };
   if (flow === "checkout" && variant === "remedy" && step.startsWith("from-")) return { flow: REMEDY_FLOW, spa, step, from: flow, variant: v };
   return null;

@@ -82,9 +82,9 @@ export function mergeFoundingCheckout(
   // adding the Remedy Room membership) is a new checkout: start the record over, so they show as
   // stopped on the new plan instead of "joined" on it. Their name and phone carry over. A joined
   // row with no plan predates the Remedy Room checkout, so it was a founding tier: only "remedy"
-  // is known to be different from it.
+  // and "aescape" are known to be different from it.
   const another =
-    !!old && old.stage === "joined" && stage !== "joined" && !!plan && (old.plan ? plan !== old.plan : plan === "remedy");
+    !!old && old.stage === "joined" && stage !== "joined" && !!plan && (old.plan ? plan !== old.plan : plan === "remedy" || plan === "aescape");
   if (old && another) old = { ...old, stage, startedAt: now };
   const furthest = old && FOUNDING_STAGES.indexOf(old.stage) > FOUNDING_STAGES.indexOf(stage) ? old.stage : stage;
   const firstName = clean(who.firstName) || old?.firstName;

@@ -2,6 +2,7 @@
 
 import LaunchLocationPage, { type LaunchPageConfig } from "@/app/components/LaunchLocationPage";
 import { RemedyRoomBox } from "@/app/components/LaunchRemedyOffer";
+import { AescapeBox } from "@/app/components/LaunchAescapeOffer";
 import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
 import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 
@@ -16,6 +17,9 @@ const FOUNDING = LAUNCH_SITES["union-market"].founding;
 // its own cream box under the founding card (John 11/23/2026).
 const REMEDY = LAUNCH_SITES["union-market"].remedyRoom ?? null;
 const REMEDY_HREF = "/locations/union-market/founding-membership/join/?tier=remedy&from=membership";
+// The Aescape membership sold before opening (since 12/15/2026): two 60-minute robot massage
+// sessions a month at the founding price, in its own box under the Remedy Room one.
+const AESCAPE = LAUNCH_SITES["union-market"].aescape ?? null;
 const ON_SALE = FOUNDING.salesOpen;
 const LEAD = FOUNDING.tiers.essential;
 const LEAD_SAVING = LEAD.visit !== undefined ? LEAD.visit - LEAD.price : null;
@@ -27,12 +31,12 @@ const cfg: LaunchPageConfig = {
   eyebrowPlace: "Washington, DC",
   whereLine: "Union Market district, Washington, DC",
   heroLine: ON_SALE
-    ? "Massage, facials and the Remedy Room are coming to DC. Founding memberships are open now, ahead of opening day."
-    : "Massage, facials and the Remedy Room are coming to DC. Join the waitlist to hear first.",
+    ? "Massage, facials, the Remedy Room and Aescape robot massage are coming to DC. Founding memberships are open now, ahead of opening day."
+    : "Massage, facials, the Remedy Room and Aescape robot massage are coming to DC. Join the waitlist to hear first.",
   intro: (
     <>
       <strong>Sway Union Market</strong> is bringing our award-winning wellness experience to Washington, DC. Expect targeted facials, deeply effective massage,
-      and the <strong>Remedy Room</strong> recovery circuit with sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots.
+      the <strong>Remedy Room</strong> recovery circuit with sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots, and <strong>Aescape</strong> robot massage.
     </>
   ),
   onSale: ON_SALE,
@@ -53,7 +57,13 @@ const cfg: LaunchPageConfig = {
         }
       : {}),
   })),
-  heroExtra: ON_SALE && REMEDY ? <RemedyRoomBox base="/locations/union-market" offer={REMEDY} /> : undefined,
+  heroExtra:
+    ON_SALE && (REMEDY || AESCAPE) ? (
+      <>
+        {REMEDY && <RemedyRoomBox base="/locations/union-market" offer={REMEDY} />}
+        {AESCAPE && <AescapeBox base="/locations/union-market" offer={AESCAPE} />}
+      </>
+    ) : undefined,
   remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/union-market/founding-membership",
   // Gift cards are on sale before opening (John 12/9/2026: "go ahead and build it"). Same claims as the gift card page.
@@ -106,7 +116,7 @@ const cfg: LaunchPageConfig = {
     },
     {
       q: "What treatments will Sway Union Market offer?",
-      a: "Sway Union Market will offer the full Sway experience: massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), targeted facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), and the Remedy Room recovery circuit (sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots).",
+      a: "Sway Union Market will offer the full Sway experience: massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), targeted facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), the Remedy Room recovery circuit (sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots), and Aescape, the AI-powered robot massage.",
     },
     {
       q: "Does Sway Union Market have a sauna and cold plunge?",
@@ -115,7 +125,7 @@ const cfg: LaunchPageConfig = {
     {
       q: "How much are Sway Union Market memberships?",
       a: ON_SALE
-        ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}`
+        ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}${AESCAPE ? ` The Aescape membership is open now as well: ${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute robot massage sessions a month for $${AESCAPE.price}, the founding price.` : ""}`
         : "Three membership tiers will be available: Essential (signature treatments), Premier (enhanced treatments and extended durations), and Ultimate (technology-infused treatments and extended durations), plus a Remedy Room membership for recovery circuit access. Founding member pricing will be announced before we open. Join the waitlist to be notified.",
     },
     ON_SALE

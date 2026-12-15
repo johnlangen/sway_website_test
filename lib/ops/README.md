@@ -158,6 +158,30 @@ written for `?memtest=1` or off the production site.
 Checks: `npx tsx scripts/test-launch-founding.mts` and
 `npx tsx --experimental-test-module-mocks scripts/test-membership-purchase-route.mts` (Node 22+).
 
+## Aescape membership at a launch site (Union Market, 12/15/2026)
+
+Sold before opening on the spa's REGULAR Aescape contract (120, "Aescape Premier Membership 2
+sessions x 60 min $99"), set in the owner's Mindbody to sold online + start 2027-04-01 (the founding
+contracts' start that day), with agreement terms adapted from contract 102's. The pages call $99 the
+founding price (John 12/15); nothing says it is locked or will rise. It is not one of the capped
+founding spots, so like the Remedy Room membership it is kept out of everything founding:
+
+- Shown: the page view. It is on `/locations/union-market/` (a cream box under the Remedy Room one),
+  the founding page (its own section, `#aescape`), the Union Market membership page (one line) and
+  `/aescape/` (one line under the Larimer membership).
+- Clicked: `aescape-box-join`, `aescape-section-join` (`aescape-section-reserve` if Mindbody says the
+  contract is off sale), `um-membership-page-aescape`, `aescape-union-market` (on `/aescape/`).
+- Checkout: `/locations/union-market/founding-membership/join/?tier=aescape`. Flow `membership`,
+  variant `aescape`; detail in flow `checkout` (`from-location`, `from-membership`, `from-founding`).
+  Read with `node scripts/ops.mjs --funnel membership --loc union-market`.
+- Sale: ledger row `item: "aescape"`, `extra.founding: false`, `extra.plan: "aescape"`, `extra.start`.
+- Atlas's Launch Board does NOT see it yet (Atlas has no Aescape block and reads every plan except
+  "remedy" as founding): its screens are left out of `/api/ops/funnel/`, its sales out of
+  `/api/ops/sales/`, and its stopped checkouts out of the no-parameter
+  `/api/ops/founding-checkouts/` feed (they come back with `?spa=union-market` or `?all=1`).
+- AT OPENING the owner switches contract 120 back to "on the sale date" in Mindbody. If the start
+  date moves, change it on the contract AND `aescape.opens` in `lib/launchSites.ts`.
+
 ## Remedy Room membership at a launch site (Union Market, 11/23/2026)
 
 Sold before opening on the spa's REGULAR Remedy Room contract (102, "Remedy Room Membership | 4

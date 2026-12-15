@@ -23,6 +23,7 @@
  *    A launch site's FOUNDING checkout also sends "from-founding" / "founding-joined" (the Launch
  *    Board reads those). Its Remedy Room membership (?tier=remedy) does not: it is not founding,
  *    and its screens are recorded under variant "remedy", which the Launch Board feed leaves out.
+ *    The same goes for its Aescape membership (?tier=aescape, variant "aescape").
  *  - Detail: flow "checkout", one count per thing that happened (see ev() calls): where they came
  *    from, new vs returning guest, code sent / resent / wrong, saved card vs new card, which card
  *    field failed, declines, plan switches, terms opened, time spent on each screen (bucketed) and
@@ -144,6 +145,8 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
   const foundingLaunch = cfg.launch && cfg.offer === "founding";
   /** "founding membership" / "Remedy Room membership", for the sentences a launch site shows. */
   const thisMembership = cfg.offer === "founding" ? "founding membership" : cfg.label;
+  /** "a Remedy Room membership" / "an Aescape membership". */
+  const aThisMembership = `${/^[aeiou]/i.test(thisMembership) ? "an" : "a"} ${thisMembership}`;
 
   const plan: CheckoutPlan | null = planKey ? cfg.plans.find((p) => p.key === planKey) ?? null : null;
   const livePlan = plan && cfg.launch ? live?.plans.find((p) => p.tier === plan.key) ?? null : null;
@@ -200,8 +203,9 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
         .then((d) =>
           setLive({
             // Founding needs every founding tier on sale; the Remedy Room membership only needs itself.
-            checkoutReady: Boolean(foundingLaunch ? d?.checkoutReady : d?.remedyReady),
-            plans: [...(Array.isArray(d?.plans) ? d.plans : []), ...(d?.remedy ? [d.remedy] : [])],
+            // The Aescape membership (its one plan is family "aescape") likewise only needs its own contract.
+            checkoutReady: Boolean(foundingLaunch ? d?.checkoutReady : cfg.plans[0]?.family === "aescape" ? d?.aescapeReady : d?.remedyReady),
+            plans: [...(Array.isArray(d?.plans) ? d.plans : []), ...(d?.remedy ? [d.remedy] : []), ...(d?.aescape ? [d.aescape] : [])],
           })
         )
         .catch(() => setLiveFailed(true));
@@ -906,7 +910,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       <>
                         <p className="mt-3 text-base text-[#113D33]/85">
                           This email has an active {existing.label}
-                          {existing.home ? ` at ${existing.home}` : ""}. A {thisMembership} here would be a second membership, billed on its own.
+                          {existing.home ? ` at ${existing.home}` : ""}. {aThisMembership.charAt(0).toUpperCase() + aThisMembership.slice(1)} here would be a second membership, billed on its own.
                         </p>
                         <p className="mt-3 text-base text-[#113D33]/85">Want to move your membership to {shortName} instead? Email <a className="underline underline-offset-4" href={`mailto:${help.email}`}>{help.email}</a> and we&apos;ll help.</p>
                       </>
@@ -928,7 +932,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       data-track="checkout-member-continue"
                       className={cfg.launch ? `${primaryBtn} mt-6` : `${quietLink} mt-5 block`}
                     >
-                      {cfg.launch ? `Add a ${thisMembership} anyway` : "I want to purchase an additional membership anyway"}
+                      {cfg.launch ? `Add ${aThisMembership} anyway` : "I want to purchase an additional membership anyway"}
                     </button>
                     {cfg.launch && (
                       <Link href={cfg.back.href} data-track="checkout-member-back" className={`${quietLink} mt-4 inline-block`}>

@@ -49,11 +49,13 @@ const founding = (id: number, tier: string, price: number, patch: Record<string,
 });
 // Union Market's Remedy Room membership sold before opening: the regular contract 102, carrying the spa's start date.
 const remedyPre = (patch: Record<string, unknown> = {}) => ({ ...founding(102, "x", 99), Name: "Remedy Room Membership | 4 Sessions", ...patch });
+// Union Market's Aescape membership sold before opening: the regular contract 120, carrying the founding start date.
+const aescapePre = (patch: Record<string, unknown> = {}) => ({ ...founding(120, "x", 99), Name: "Aescape Premier Membership 2 sessions x 60 min $99", ...patch });
 const okSale = (total: number, id: number | null) => ({ status: 200, json: { ClientContractId: id, Totals: { Total: total, SubTotal: total, Tax: 0 } } });
 function reset() {
   calls = [];
   world = {
-    contracts: [founding(137, "Essential", 89), founding(138, "Premier", 119), founding(139, "Ultimate", 149), remedyPre()],
+    contracts: [founding(137, "Essential", 89), founding(138, "Premier", 119), founding(139, "Ultimate", 149), remedyPre(), aescapePre()],
     preview: () => okSale(89, null),
     charge: () => okSale(89, 777),
   };
@@ -210,6 +212,36 @@ await check("Union Market, Remedy Room membership: refused when 102 is another c
     world.contracts = [founding(137, "Essential", 89), remedyPre(patch)];
     world.preview = () => okSale(99, null);
     const r = await buy(UM, 102);
+    assert.equal(r.status, 409, JSON.stringify(patch));
+    assert.equal(r.data.code, "off_sale");
+    assert.equal(r.sales.length, 0, "Mindbody is never asked to sell");
+    guest = String(Number(guest) + 1000);
+  }
+});
+await check("Union Market, Aescape membership: sold on contract 120 with the same two-step sale, recorded as not founding", async () => {
+  world.preview = () => okSale(99, null);
+  world.charge = () => okSale(99, 779);
+  const r = await buy(UM, 120);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.sales.length, 2);
+  const [preview, sale] = r.sales;
+  assert.deepEqual([preview.Test, preview.SendNotifications], [true, false]);
+  assert.deepEqual([sale.Test, sale.SendNotifications], [false, true]);
+  for (const b of r.sales) assert.deepEqual([b.LocationId, b.ContractId, b.StartDate, b.FirstPaymentOccurs, b.StoredCardInfo.LastFour], [1, 120, "2099-02-05", "Instant", "4242"]);
+  assert.deepEqual([r.data.success, r.data.clientContractId, r.data.membership, r.data.startDate, r.data.fixedStart, r.data.nextCharge], [true, 779, "aescape", "2099-02-05", true, "2099-03-05"]);
+  guest = String(Number(guest) + 1000);
+});
+await check("Union Market, Aescape membership: refused when 120 is another contract, repriced, loses its fixed start or a no-charge total differs", async () => {
+  for (const patch of [
+    { Name: "Aescape Premier Membership 4 sessions x 30 min $99" },
+    { Name: "Aescape Robot Flex Membership | 12 Months" },
+    { FirstPaymentAmountTotal: 109, RecurringPaymentAmountTotal: 109 },
+    { ClientsChargedOn: "OnSaleDate", ClientsChargedOnSpecificDate: null },
+    { SoldOnline: false },
+  ]) {
+    world.contracts = [founding(137, "Essential", 89), aescapePre(patch)];
+    world.preview = () => okSale(99, null);
+    const r = await buy(UM, 120);
     assert.equal(r.status, 409, JSON.stringify(patch));
     assert.equal(r.data.code, "off_sale");
     assert.equal(r.sales.length, 0, "Mindbody is never asked to sell");

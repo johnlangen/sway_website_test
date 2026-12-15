@@ -8,8 +8,9 @@
  * MINDBODY_STAFF_USER_<siteId> / MINDBODY_STAFF_PASS_<siteId>. If John's shared Manager login
  * (MINDBODY_STAFF_USER2) is added to the site instead, it is picked up with no Vercel change.
  *
- * Besides founding, a launch site can sell its Remedy Room membership before opening (remedyRoom
- * below): the regular membership on a contract that starts when the spa does. Not founding.
+ * Besides founding, a launch site can sell its Remedy Room membership (remedyRoom below) and its
+ * Aescape membership (aescape below) before opening: the regular membership on a contract that
+ * starts when the spa does. Neither is one of the founding spots.
  *
  * What is sold is decided by Mindbody, not by this file: the purchase route re-reads the contract
  * before every sale and refuses when its name, price or billing date no longer match (see
@@ -23,8 +24,8 @@
 
 export type LaunchSiteKey = "union-market";
 export type LaunchTierKey = "essential" | "premier" | "ultimate";
-/** Everything the website can sell at a launch site: the founding tiers, plus the Remedy Room membership. */
-export type LaunchPlanKey = LaunchTierKey | "remedy";
+/** Everything the website can sell at a launch site: the founding tiers, plus the Remedy Room and Aescape memberships. */
+export type LaunchPlanKey = LaunchTierKey | "remedy" | "aescape";
 
 export interface LaunchSite {
   key: LaunchSiteKey;
@@ -69,6 +70,19 @@ export interface LaunchSite {
    * Mindbody has it starting on a fixed date; from that day on, "on the sale date" is fine too.
    */
   remedyRoom?: { contractId: number; price: number; visits: number; visitMinutes: number; visit?: number; opens: string };
+  /**
+   * The Aescape membership, sold before opening (Union Market, 12/15/2026, after the owner signed
+   * for an Aescape robot; John: "its regular price but we frame it as founding price ... we just do
+   * 1 plan 2 x 60"). Like the Remedy Room membership it is the spa's REGULAR contract with one
+   * setting changed until opening: "clients charged on" is the founding contracts' start date
+   * (first month charged at signup, next charge a month after the start). The page calls $99 the
+   * founding price; it never says the price is locked or will rise. It is NOT one of the founding
+   * spots (the cap counts the massage and facial tiers), so its sale is recorded founding: false.
+   * sessions = sessions a month, sessionMinutes = one session, visit = the single-session price.
+   * opens = the start date the contract carries (yyyy-mm-dd): before it, the site sells this
+   * contract only while Mindbody has it starting on a fixed date.
+   */
+  aescape?: { contractId: number; price: number; sessions: number; sessionMinutes: number; visit?: number; opens: string };
 }
 
 export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
@@ -101,6 +115,13 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
     // back to "on the sale date" in Mindbody; nothing changes here (see lib/launchFounding.ts). If the
     // opening date moves, change `opens` (and the date on the contracts in Mindbody).
     remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "2027-02-05" },
+    // Contract 120 "Aescape Premier Membership 2 sessions x 60 min $99": the regular contract (the
+    // same one Larimer sells), set on 12/15/2026 to sold online + start 2027-04-01, the date the
+    // founding contracts carried that day, with agreement terms adapted from contract 102's (two
+    // 60-minute sessions a month, no rollover, three-month minimum). Its pricing option (102338)
+    // is 2 sessions that expire after a month: no rollover. $139 = "Aescape Massage | 60 min" in
+    // Union Market's Mindbody. AT OPENING the owner switches 120 back to "on the sale date".
+    aescape: { contractId: 120, price: 99, sessions: 2, sessionMinutes: 60, visit: 139, opens: "2027-04-01" },
   },
 };
 
@@ -125,13 +146,25 @@ export function launchTierForContract(site: LaunchSite, contractId: number): Lau
 /** The plan a contract id sells at this site (a founding tier or the Remedy Room membership), or null. */
 export function launchPlanForContract(site: LaunchSite, contractId: number): LaunchPlanKey | null {
   if (site.remedyRoom && site.remedyRoom.contractId === contractId) return "remedy";
+  if (site.aescape && site.aescape.contractId === contractId) return "aescape";
   return launchTierForContract(site, contractId);
 }
 
 /** Contract id and page price of a plan at this site, or null when the site doesn't sell it. */
 export function launchPlanPrice(site: LaunchSite, plan: LaunchPlanKey): { contractId: number; price: number } | null {
   if (plan === "remedy") return site.remedyRoom ? { contractId: site.remedyRoom.contractId, price: site.remedyRoom.price } : null;
+  if (plan === "aescape") return site.aescape ? { contractId: site.aescape.contractId, price: site.aescape.price } : null;
   return site.founding.tiers[plan] ?? null;
+}
+
+/** The plans a launch site sells beside its founding tiers (each on the spa's regular contract). */
+export function launchExtraPlans(site: LaunchSite): ("remedy" | "aescape")[] {
+  return [...(site.remedyRoom ? (["remedy"] as const) : []), ...(site.aescape ? (["aescape"] as const) : [])];
+}
+
+/** The start date an extra plan's contract must carry until it has passed (its fixed-start rule). */
+export function launchPlanOpens(site: LaunchSite, plan: LaunchPlanKey): string | undefined {
+  return plan === "remedy" ? site.remedyRoom?.opens : plan === "aescape" ? site.aescape?.opens : undefined;
 }
 
 /** Env var names for this site's staff login, most specific first. */

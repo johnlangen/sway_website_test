@@ -11,7 +11,7 @@ import fs from "node:fs";
 import { checkFoundingContract, longDate, monthAfter, termsToPlainText } from "../lib/launchFounding";
 import { mergeFoundingCheckout } from "../lib/foundingCheckouts";
 import { feedDays, feedRowFor, giftSaleFor, membershipSaleFor } from "../lib/ops/feeds";
-import { LAUNCH_SITES, LAUNCH_TIER_KEYS, launchPlanForContract, launchPlanPrice, launchTierForContract, launchToday, type LaunchPlanKey } from "../lib/launchSites";
+import { LAUNCH_SITES, LAUNCH_TIER_KEYS, launchExtraPlans, launchPlanForContract, launchPlanOpens, launchPlanPrice, launchTierForContract, launchToday, type LaunchPlanKey } from "../lib/launchSites";
 
 let n = 0;
 const ok = (name: string, fn: () => void) => {
@@ -184,11 +184,60 @@ ok("the follow-up list records the plan, and a founder who starts the Remedy Roo
   const remedy = mergeFoundingCheckout(joined, "union-market", "a@b.co", "email", { plan: "remedy" }, "2026-11-24T09:00:00.000Z");
   assert.deepEqual([remedy.plan, remedy.stage, remedy.startedAt, remedy.firstName], ["remedy", "email", "2026-11-24T09:00:00.000Z", "Ada"]);
   assert.equal(mergeFoundingCheckout(remedy, "union-market", "a@b.co", "joined", { plan: "remedy" }, "t").stage, "joined");
-  // a joined row from before plans were recorded (founding): only "remedy" restarts it
+  // a founder starting the Aescape checkout restarts the record the same way
+  assert.equal(mergeFoundingCheckout(joined, "union-market", "a@b.co", "email", { plan: "aescape" }, "t").stage, "email");
+  // a joined row from before plans were recorded (founding): only "remedy" and "aescape" restart it
   const old = { spa: "union-market", email: "a@b.co", startedAt: "s", updatedAt: "u", stage: "joined" as const };
   assert.deepEqual([mergeFoundingCheckout(old, "union-market", "a@b.co", "email", { plan: "essential" }, "t").stage, mergeFoundingCheckout(old, "union-market", "a@b.co", "email", { plan: "remedy" }, "t").stage], ["joined", "email"]);
   // the same plan again after joining stays joined
   assert.equal(mergeFoundingCheckout(joined, "union-market", "a@b.co", "email", { plan: "essential" }, "t").stage, "joined");
+});
+// The Aescape membership sold before opening: the regular contract 120 with the founding start date (trimmed).
+const aescapeBase = {
+  ...base,
+  Id: 120,
+  Name: "Aescape Premier Membership 2 sessions x 60 min $99",
+  ClientsChargedOnSpecificDate: "2027-04-01T00:00:00",
+  FirstPaymentAmountTotal: 99,
+  RecurringPaymentAmountTotal: 99,
+};
+ok("the Aescape membership sells only on the 2 x 60 Aescape contract, at its price, while it has a fixed start", () => {
+  const site = LAUNCH_SITES["union-market"];
+  assert.equal(launchPlanForContract(site, 120), "aescape");
+  assert.equal(launchTierForContract(site, 120), null); // not a founding tier
+  assert.equal(launchPlanForContract(site, 119), null); // the 4 x 30 contract is not sold
+  assert.deepEqual(launchPlanPrice(site, "aescape"), { contractId: 120, price: 99 });
+  assert.deepEqual(launchExtraPlans(site), ["remedy", "aescape"]);
+  assert.equal(launchPlanOpens(site, "aescape"), "2027-04-01");
+  assert.equal(launchPlanOpens(site, "essential"), undefined);
+  const c = checkFoundingContract(aescapeBase, "aescape", 99, today, "2027-04-01");
+  assert.equal(c.ok, true);
+  if (c.ok) {
+    assert.equal(c.contract.contractId, 120);
+    assert.equal(c.contract.startDate, "2027-04-01");
+    assert.equal(c.contract.fixedStart, true);
+  }
+  // the 4 x 30 contract, a Flex one, the Remedy Room contract and a founding tier are refused
+  for (const Name of ["Aescape Premier Membership 4 sessions x 30 min $99", "Aescape Robot Flex Membership | 12 Months", "Remedy Room Membership | 4 Sessions", "Founding Essential Membership - $89 per month"]) {
+    const r = checkFoundingContract({ ...aescapeBase, Name }, "aescape", 99, today, "2027-04-01");
+    assert.equal(r.ok, false, Name);
+    if (!r.ok) assert.equal(r.reason, "not_founding");
+  }
+  // and the Aescape contract is neither a founding tier nor the Remedy Room plan
+  assert.equal(checkFoundingContract(aescapeBase, "essential", 99, today).ok, false);
+  assert.equal(checkFoundingContract(aescapeBase, "remedy", 99, today).ok, false);
+  // wrong price, not sold online
+  assert.equal(checkFoundingContract(aescapeBase, "aescape", 89, today, "2027-04-01").ok, false);
+  assert.equal(checkFoundingContract({ ...aescapeBase, SoldOnline: false }, "aescape", 99, today, "2027-04-01").ok, false);
+  // switched to "on the sale date" before the start date: it would bill from today for a spa that isn't open
+  const onSale = { ...aescapeBase, ClientsChargedOn: "OnSaleDate", ClientsChargedOnSpecificDate: null };
+  const flipped = checkFoundingContract(onSale, "aescape", 99, "2027-03-31", "2027-04-01");
+  assert.equal(flipped.ok, false);
+  if (!flipped.ok) assert.equal(flipped.reason, "shape");
+  // from the start date on it sells from the day it is bought
+  const opened = checkFoundingContract(onSale, "aescape", 99, "2027-04-01", "2027-04-01");
+  assert.equal(opened.ok && opened.contract.startDate, "2027-04-01");
+  assert.equal(opened.ok && opened.contract.fixedStart, false);
 });
 ok("the Launch Board funnel keeps founding and the Remedy Room checkout in separate flows", () => {
   const spas = new Set(["union-market"]);
@@ -202,6 +251,10 @@ ok("the Launch Board funnel keeps founding and the Remedy Room checkout in separ
   assert.equal(row("checkout|union-market|from-founding|essential"), null); // founding detail stays out of the feed, as before
   assert.equal(row("checkout|union-market|code-sent|remedy"), null);
   assert.equal(row("membership|denver-larimer|email|remedy"), null); // launch sites only
+  // the Aescape membership's checkout is not a founding spot and Atlas has no block for it: out of the feed
+  assert.equal(row("membership|union-market|email|aescape"), null);
+  assert.equal(row("membership|union-market|joined|aescape"), null);
+  assert.equal(row("checkout|union-market|from-location|aescape"), null);
   assert.equal(row("service|union-market|done|x"), null);
 });
 ok("website gift card sales reach the sales feed with the Mindbody sale id, and nothing else does", () => {
@@ -241,11 +294,11 @@ if (livePath) {
   const live = JSON.parse(fs.readFileSync(livePath, "utf8"));
   const site = LAUNCH_SITES["union-market"];
   ok(`live contracts from ${livePath} all match the page`, () => {
-    const plans: LaunchPlanKey[] = [...LAUNCH_TIER_KEYS, ...(site.remedyRoom ? (["remedy"] as const) : [])];
+    const plans: LaunchPlanKey[] = [...LAUNCH_TIER_KEYS, ...launchExtraPlans(site)];
     for (const tier of plans) {
       const { contractId, price } = launchPlanPrice(site, tier)!;
       const raw = (live.Contracts as any[]).find((c) => c.Id === contractId);
-      const c = checkFoundingContract(raw, tier, price, launchToday(site), site.remedyRoom?.opens);
+      const c = checkFoundingContract(raw, tier, price, launchToday(site), launchPlanOpens(site, tier));
       assert.equal(c.ok, true, `${tier}: ${JSON.stringify(c)}`);
       if (c.ok) console.log(`    ${tier}: "${c.contract.name}" $${c.contract.price}, starts ${c.contract.startDate}, terms ${c.contract.terms?.length ?? 0} chars`);
     }

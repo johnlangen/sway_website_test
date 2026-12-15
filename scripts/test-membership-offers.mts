@@ -107,6 +107,27 @@ ok("Union Market: the Remedy Room membership is its own checkout, on the Remedy 
   // a site without one falls back to founding
   assert.equal(launchCheckout({ ...site, remedyRoom: undefined }, "remedy").config.offer, "founding");
 });
+ok("Union Market: the Aescape membership is its own checkout, on the 2 x 60 Aescape contract, at the founding price", () => {
+  const site = LAUNCH_SITES["union-market"];
+  const c = launchCheckout(site, "aescape");
+  assert.equal(c.initialPlan, "aescape");
+  assert.deepEqual(c.config.plans.map((p) => [p.key, p.family, p.contractId, p.price, p.visit]), [["aescape", "aescape", 120, 99, 139]]);
+  assert.equal(c.config.siteId, "5757939");
+  assert.equal(c.config.offer, "membership"); // not "founding": no founding funnel steps, no founding count
+  assert.equal(c.config.launch, true); // price, start date and agreement are read live
+  assert.equal(c.config.ads, "none");
+  assert.equal(c.config.marketingDefault, false);
+  assert.equal(c.config.salesOpen, site.founding.salesOpen);
+  const said = JSON.stringify(c.config);
+  assert.match(said, /founding price/);
+  // never a locked or rising price, never a rollover, and the usual content rules
+  assert.doesNotMatch(said, /lock|for life|goes up|will rise|roll ?over/i);
+  assert.doesNotMatch(said, /aerwear|normatec|infrared|cancel anytime|30 or 60/i);
+  // the founding checkout never offers it
+  assert.deepEqual(launchCheckout(site, "essential").config.plans.map((p) => p.contractId), [137, 138, 139]);
+  // a site without one falls back to founding
+  assert.equal(launchCheckout({ ...site, aescape: undefined }, "aescape").config.offer, "founding");
+});
 ok("join links", () => {
   assert.equal(joinHref("denver-larimer", "premier", { from: "tier" }), "/locations/denver-larimer/membership/join/?plan=premier&from=tier");
   assert.equal(joinHref("denver-rino", "essential", { perk: "visits", from: "tier" }), "/locations/denver-rino/membership/join/?plan=essential&perk=visits&from=tier");

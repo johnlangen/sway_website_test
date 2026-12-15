@@ -12,6 +12,8 @@ import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 // founding price and a Join button. With it false the page reads as it did before 11/23/2026.
 const FOUNDING = LAUNCH_SITES["union-market"].founding;
 const ON_SALE = FOUNDING.salesOpen;
+// The Aescape membership sold before opening (since 12/15/2026): two 60-minute sessions a month.
+const AESCAPE = LAUNCH_SITES["union-market"].aescape ?? null;
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -281,6 +283,18 @@ export default function GeorgetownMembershipPage() {
             Your first month is charged when you join. Unused treatments roll over for 12 months while you stay active.
           </p>
         )}
+        {ON_SALE && AESCAPE && (
+          <p className="text-center text-sm text-[#113D33] -mt-8 mb-12">
+            Aescape robot massage is coming too: {AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} {AESCAPE.sessionMinutes}-minute sessions a month for ${AESCAPE.price}, the founding price.{" "}
+            <Link
+              href="/locations/union-market/founding-membership/join/?tier=aescape&from=membership"
+              data-track="um-membership-page-aescape"
+              className="font-semibold underline underline-offset-4"
+            >
+              Start an Aescape membership
+            </Link>
+          </p>
+        )}
 
         {/* FAQ */}
         <motion.div className="max-w-2xl mx-auto" {...fadeUp}>
@@ -292,7 +306,9 @@ export default function GeorgetownMembershipPage() {
                 <span className="text-lg group-open:rotate-45 transition-transform">+</span>
               </summary>
               <p className="mt-3 text-sm leading-relaxed opacity-80">
-                Sway Union Market will offer three tiers: Essential (signature 50-minute treatments), Premier (enhanced products and extended durations), and Ultimate (tech-enhanced premium treatments with LED, microcurrent, and more). Additional Remedy Room and Aescape robot massage memberships will also be available.
+                Sway Union Market will offer three tiers: Essential (signature 50-minute treatments), Premier (enhanced products and extended durations), and Ultimate (tech-enhanced premium treatments with LED, microcurrent, and more). {ON_SALE && AESCAPE
+                  ? `A Remedy Room membership and an Aescape robot massage membership (${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute sessions a month for $${AESCAPE.price}) are open now too.`
+                  : "Additional Remedy Room and Aescape robot massage memberships will also be available."}
               </p>
             </details>
             <details className="bg-white rounded-xl p-4 group">

@@ -18,9 +18,10 @@
  * same check with its own name rule (the spa's "Remedy Room Membership …" contract, never a Flex
  * or founding one) and one extra rule: it must carry a fixed start date until that date has
  * passed, so the site can never bill a guest from today for a spa that is not open. It is not
- * founding.
+ * founding. The Aescape membership (site.aescape, plan "aescape") is checked the same way: the
+ * spa's "Aescape … 2 sessions x 60 min" contract, with the same fixed-start rule.
  */
-import { launchPlanPrice, launchToday, type LaunchPlanKey, type LaunchSite, type LaunchTierKey } from "@/lib/launchSites";
+import { launchExtraPlans, launchPlanOpens, launchPlanPrice, launchToday, type LaunchPlanKey, type LaunchSite, type LaunchTierKey } from "@/lib/launchSites";
 
 const MB = "https://api.mindbodyonline.com/public/v6";
 
@@ -40,7 +41,7 @@ export type FoundingContractCheck =
   | { ok: false; reason: "unreachable" | "missing" | "not_founding" | "not_online" | "shape" | "price"; detail: string };
 
 /** One check per founding tier, plus `remedy` where the site sells the Remedy Room membership. */
-export type LiveLaunchChecks = Record<LaunchTierKey, FoundingContractCheck> & { remedy?: FoundingContractCheck };
+export type LiveLaunchChecks = Record<LaunchTierKey, FoundingContractCheck> & { remedy?: FoundingContractCheck; aescape?: FoundingContractCheck };
 
 const money = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN);
 
@@ -69,6 +70,8 @@ export function termsToPlainText(html: string): string {
  */
 function planNameMatches(plan: LaunchPlanKey, name: string): boolean {
   if (plan === "remedy") return /^\s*remedy room membership\b/i.test(name);
+  // "Aescape Premier Membership 2 sessions x 60 min $99": never the 4 x 30 contract or a Flex one.
+  if (plan === "aescape") return /^\s*aescape\b/i.test(name) && /\b2 sessions x 60 min\b/i.test(name) && !/\bflex\b/i.test(name);
   return /^\s*founding\b/i.test(name) && new RegExp(`\\b${plan}\\b`, "i").test(name);
 }
 
@@ -78,7 +81,7 @@ export function checkFoundingContract(
   tier: LaunchPlanKey,
   price: number,
   today: string,
-  /** The spa's start date (yyyy-mm-dd), for the Remedy Room contract's fixed-start rule. */
+  /** The plan's start date (yyyy-mm-dd), for the Remedy Room and Aescape contracts' fixed-start rule. */
   opens?: string
 ): FoundingContractCheck {
   if (!raw || typeof raw !== "object") return { ok: false, reason: "missing", detail: "contract not returned" };
@@ -111,11 +114,11 @@ export function checkFoundingContract(
     }
   } else if (raw.ClientsChargedOn !== "OnSaleDate") {
     return { ok: false, reason: "shape", detail: `charged on "${raw.ClientsChargedOn}"` };
-  } else if (tier === "remedy" && !(opens && today >= opens)) {
-    // Before opening, the Remedy Room contract is sold only while it carries the spa's start date.
-    // On "the sale date" it would bill a guest from today for a spa that is not open. From the
-    // spa's start date on, the owner switches it back and it sells as a normal membership.
-    return { ok: false, reason: "shape", detail: "Remedy Room contract has no fixed start date" };
+  } else if ((tier === "remedy" || tier === "aescape") && !(opens && today >= opens)) {
+    // Before opening, the Remedy Room and Aescape contracts are sold only while they carry the
+    // spa's start date. On "the sale date" they would bill a guest from today for a spa that is
+    // not open. From the start date on, the owner switches them back and they sell as normal.
+    return { ok: false, reason: "shape", detail: `${tier === "aescape" ? "Aescape" : "Remedy Room"} contract has no fixed start date` };
   }
   return {
     ok: true,
@@ -140,7 +143,7 @@ export async function liveFoundingContracts(
   token?: string | null
 ): Promise<LiveLaunchChecks> {
   // The founding tiers, plus the Remedy Room membership where the site sells one (key "remedy").
-  const tiers: LaunchPlanKey[] = [...(Object.keys(site.founding.tiers) as LaunchTierKey[]), ...(site.remedyRoom ? (["remedy"] as const) : [])];
+  const tiers: LaunchPlanKey[] = [...(Object.keys(site.founding.tiers) as LaunchTierKey[]), ...launchExtraPlans(site)];
   const fail = (reason: "unreachable", detail: string) =>
     Object.fromEntries(tiers.map((t) => [t, { ok: false, reason, detail }])) as LiveLaunchChecks;
   const url = new URL(`${MB}/sale/contracts`);
@@ -165,7 +168,7 @@ export async function liveFoundingContracts(
     return Object.fromEntries(
       tiers.map((t) => {
         const { contractId, price } = launchPlanPrice(site, t)!;
-        return [t, checkFoundingContract(list.find((c) => Number(c?.Id) === contractId), t, price, today, site.remedyRoom?.opens)];
+        return [t, checkFoundingContract(list.find((c) => Number(c?.Id) === contractId), t, price, today, launchPlanOpens(site, t))];
       })
     ) as LiveLaunchChecks;
   } catch (err: any) {

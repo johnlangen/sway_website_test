@@ -10,6 +10,8 @@
  *   /locations/union-market/founding-membership/join/?tier=essential   (launch site, lib/launchSites.ts)
  *   /locations/union-market/founding-membership/join/?tier=remedy      (its Remedy Room membership,
  *                                                                       sold before opening; NOT founding)
+ *   /locations/union-market/founding-membership/join/?tier=aescape     (its Aescape membership, sold
+ *                                                                       before opening at the founding price)
  * all rendered by app/components/MembershipCheckout.tsx on the SAME server routes the pop-up used.
  *
  * Contract ids and prices are NOT retyped here where they already live somewhere: Larimer's plans
@@ -388,8 +390,68 @@ function launchRemedyCheckout(site: LaunchSite): { config: CheckoutConfig; initi
   };
 }
 
+/** What an Aescape session is, in the words Larimer's Aescape membership uses. */
+export const AESCAPE_SESSION_POINTS = ["Real-time muscle mapping and personalized pressure", "Compression apparel provided at check-in"];
+
+/**
+ * The Aescape membership a launch site sells before it opens (site.aescape; Union Market since
+ * 12/15/2026). Its own checkout, like the Remedy Room one: the spa's regular Aescape contract, not
+ * one of the founding spots, so the Launch Board's founding funnel and count never see it. The
+ * price is called the founding price (John 12/15/2026); nothing says it is locked or will rise.
+ * Price, start date and agreement are read live, like founding.
+ */
+function launchAescapeCheckout(site: LaunchSite): { config: CheckoutConfig; initialPlan: string | null } {
+  const base = `/locations/${site.key}`;
+  const a = site.aescape!;
+  const count = a.sessions === 2 ? "Two" : String(a.sessions);
+  return {
+    initialPlan: "aescape",
+    config: {
+      offer: "membership",
+      locationKey: site.key,
+      shortName: site.shortName,
+      cityLine: site.cityLine,
+      siteId: site.siteId,
+      analyticsKey: site.key.replace(/-/g, "_"),
+      help: { email: site.helpEmail },
+      back: { href: `${base}/founding-membership/#aescape`, label: "Back to memberships" },
+      label: "Aescape membership",
+      memberLabel: "Aescape member",
+      welcome: "Welcome to Sway.",
+      joinVerb: "Start my membership",
+      plans: [
+        {
+          key: "aescape",
+          family: "aescape",
+          contractId: a.contractId,
+          name: "Aescape",
+          price: a.price,
+          line: `${count} ${a.sessionMinutes}-minute Aescape robot massage sessions every month, at the founding price.${a.visit !== undefined ? ` A single session is $${a.visit}.` : ""}`,
+          headline: `${count} ${a.sessionMinutes}-minute sessions, every month`,
+          short: `${count} ${a.sessionMinutes}-minute Aescape sessions`,
+          chooseLabel: "Every month",
+          choose: [`${count} ${a.sessionMinutes}-minute Aescape robot massage sessions`, ...AESCAPE_SESSION_POINTS],
+          visit: a.visit,
+          doneNotes: ["We'll email you as soon as booking opens."],
+          doneCta: { href: `${base}/`, label: `Back to ${site.shortName}` },
+        },
+      ],
+      perksLabel: "",
+      perks: [],
+      finePrint: "",
+      renewal: "Your membership renews every 12 months until you cancel. To cancel, contact the spa by phone or email.",
+      marketingDefault: false,
+      followUp: true,
+      salesOpen: site.founding.salesOpen,
+      launch: true,
+      ads: "none",
+    },
+  };
+}
+
 export function launchCheckout(site: LaunchSite, tierParam: string | undefined): { config: CheckoutConfig; initialPlan: string | null } {
   if ((tierParam || "").toLowerCase() === "remedy" && site.remedyRoom) return launchRemedyCheckout(site);
+  if ((tierParam || "").toLowerCase() === "aescape" && site.aescape) return launchAescapeCheckout(site);
   const base = `/locations/${site.key}`;
   const plans: CheckoutPlan[] = LAUNCH_TIER_KEYS.map((k) => {
     const t = FOUNDING_TIER_CONTENT[k];
