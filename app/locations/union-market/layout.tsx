@@ -16,8 +16,8 @@ const SAVING = FOUNDING.tiers.essential.visit !== undefined ? FOUNDING.tiers.ess
 export const metadata: Metadata = {
   title: { absolute: "Sway Union Market | Spa & Wellness Club in Washington, DC | Coming Soon" },
   description: ON_SALE
-    ? `Sway Wellness Spa is coming to Union Market in Washington, DC. Massage, facials, sauna, cold plunge, and the Remedy Room. Founding memberships are open, from ${FROM} a month.`
-    : "Sway Wellness Spa is coming to Union Market in Washington, DC. Massage, facials, sauna, cold plunge, and the Remedy Room. Join the waitlist for founding member pricing.",
+    ? `Sway Wellness Spa is coming to Union Market in Washington, DC. Massage, facials, sauna, cold plunge, the Remedy Room, and Aescape robot massage. Founding memberships are open, from ${FROM} a month.`
+    : "Sway Wellness Spa is coming to Union Market in Washington, DC. Massage, facials, sauna, cold plunge, the Remedy Room, and Aescape robot massage. Join the waitlist for founding member pricing.",
   alternates: {
     canonical: "https://swaywellnessspa.com/locations/union-market/",
   },
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     url: "https://swaywellnessspa.com/locations/union-market/",
     title: "Sway Union Market | Spa & Wellness Club in Washington, DC | Coming Soon",
     description:
-      "Targeted facials, deeply effective massage, sauna, cold plunge, and the Remedy Room. Sway Wellness Spa opening soon in Union Market, Washington, DC.",
+      "Targeted facials, deeply effective massage, sauna, cold plunge, the Remedy Room, and Aescape robot massage. Sway Wellness Spa opening soon in Union Market, Washington, DC.",
     images: [
       {
         url: "/assets/SWAY.jpg",
@@ -40,8 +40,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Sway Union Market | Spa & Wellness Club in Washington, DC | Coming Soon",
     description: ON_SALE
-      ? `Massage, facials, sauna, cold plunge, and the Remedy Room. Sway Wellness Spa opening soon in Union Market, DC. Founding memberships are open, from ${FROM} a month.`
-      : "Massage, facials, sauna, cold plunge, and the Remedy Room. Sway Wellness Spa opening soon in Union Market, DC. Join the waitlist for founding member pricing.",
+      ? `Massage, facials, sauna, cold plunge, the Remedy Room, and Aescape robot massage. Sway Wellness Spa opening soon in Union Market, DC. Founding memberships are open, from ${FROM} a month.`
+      : "Massage, facials, sauna, cold plunge, the Remedy Room, and Aescape robot massage. Sway Wellness Spa opening soon in Union Market, DC. Join the waitlist for founding member pricing.",
     images: ["/assets/SWAY.jpg"],
   },
   robots: { index: true, follow: true },

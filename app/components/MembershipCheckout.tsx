@@ -727,7 +727,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
     plan && plan.visit !== undefined && price !== null ? (
       <dl className="mt-4 space-y-1 border-y border-[#113D33]/15 py-3 text-sm">
         <div className="flex justify-between gap-3">
-          <dt className="text-[#113D33]/80">Single visit</dt>
+          <dt className="text-[#113D33]/80">{plan.visitNoun ? plan.visitNoun.charAt(0).toUpperCase() + plan.visitNoun.slice(1) : "Single visit"}</dt>
           <dd className="text-[#113D33]/80 line-through decoration-[#113D33]/50">${plan.visit}</dd>
         </div>
         {plan.regular !== undefined && (
@@ -737,7 +737,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
           </div>
         )}
         <div className="flex justify-between gap-3 font-semibold">
-          <dt>{plan.regular !== undefined ? "Founding rate" : "Member rate"}</dt>
+          <dt>{plan.rateLabel ?? (plan.regular !== undefined ? "Founding rate" : "Member rate")}</dt>
           <dd>${price} a month</dd>
         </div>
       </dl>
@@ -778,7 +778,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
               {plan && (
                 <p className="mt-3 text-sm text-[#113D33]/85">
                   {plan.short}, every month
-                  {plan.visit !== undefined && price !== null ? `. $${plan.visit - price} less than a single visit.` : "."}
+                  {plan.visit !== undefined && price !== null ? `. $${plan.visit - price} less than a ${plan.visitNoun ?? "single visit"}.` : "."}
                 </p>
               )}
             </div>
@@ -826,7 +826,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                               <span className="shrink-0 text-right">
                                 <span className="cf-num block text-3xl">${shown}</span>
                                 <span className="text-xs text-[#113D33]/75">a month</span>
-                                {p.visit !== undefined && <span className="block text-xs text-[#113D33]/75"><s>${p.visit}</s> single visit</span>}
+                                {p.visit !== undefined && <span className="block text-xs text-[#113D33]/75"><s>${p.visit}</s> {p.visitNoun ?? "single visit"}</span>}
                               </span>
                             </button>
                           </li>

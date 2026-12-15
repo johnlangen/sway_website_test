@@ -229,6 +229,19 @@ const treatments = [
   },
 ];
 
+// Aescape is coming to this spa (lib/launchSites.ts `aescape`): a fourth card in "The Full Sway Experience".
+const aescapeTreatment = {
+  image: "/assets/aescapeblog6.jpg",
+  title: "Aescape",
+  tagline: "Robot Massage",
+  items: [
+    { name: "Body mapping", time: "before the first touch" },
+    { name: "Two robotic arms", time: "AI-guided" },
+    { name: "Pressure, focus and music", time: "you choose" },
+    { name: "Member sessions", time: "60 min" },
+  ],
+};
+
 const faqs = [
   {
     question: "When does Sway Union Market open?",
@@ -406,6 +419,17 @@ export default function GeorgetownFoundingMembershipPage() {
             }
           : f
       );
+  // The Aescape membership (not a founding spot, sold on the same page): its own question while on sale.
+  const faqList =
+    SALES_OPEN && AESCAPE
+      ? [
+          ...shownFaqs,
+          {
+            question: "Is there an Aescape membership?",
+            answer: `Yes. Aescape, the AI-powered robot massage, is coming to Sway Union Market, and its membership is open now at the founding price: ${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute sessions a month for $${AESCAPE.price}${AESCAPE.visit ? ` (a single session is $${AESCAPE.visit})` : ""}. Your first month is charged when you join. Sessions are for the month they are issued and do not roll over. It is separate from the Essential, Premier and Ultimate founding memberships.`,
+          },
+        ]
+      : shownFaqs;
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -1036,9 +1060,9 @@ export default function GeorgetownFoundingMembershipPage() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true }}
-          className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5"
+          className={`mx-auto grid grid-cols-1 sm:grid-cols-2 gap-5 ${AESCAPE ? "max-w-6xl lg:grid-cols-4" : "max-w-5xl md:grid-cols-3"}`}
         >
-          {treatments.map((t, i) => {
+          {(AESCAPE ? [...treatments, aescapeTreatment] : treatments).map((t, i) => {
             const isOpen = expandedTreatment === i;
 
             return (
@@ -1370,7 +1394,7 @@ export default function GeorgetownFoundingMembershipPage() {
           </motion.h2>
 
           <div className="space-y-2">
-            {shownFaqs.map((faq, i) => (
+            {faqList.map((faq, i) => (
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 8 }}

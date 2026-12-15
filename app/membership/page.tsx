@@ -284,7 +284,11 @@ export default function MembershipHubPage() {
               <p className="mt-3">
                 At Sway Larimer, ${L.aescape30.price} a month each: four 30-minute or two 60-minute Aescape robot
                 massage sessions, or four Remedy Room visits.
-                {UM.remedyRoom && UM.founding.salesOpen ? " The Remedy Room membership is also open at Sway Union Market ahead of its opening." : ""}
+                {UM.founding.salesOpen && UM.remedyRoom && UM.aescape
+                  ? " Both are also open at Sway Union Market ahead of its opening."
+                  : UM.remedyRoom && UM.founding.salesOpen
+                    ? " The Remedy Room membership is also open at Sway Union Market ahead of its opening."
+                    : ""}
               </p>
             </div>
           </div>

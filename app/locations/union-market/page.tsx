@@ -64,6 +64,7 @@ const cfg: LaunchPageConfig = {
         {AESCAPE && <AescapeBox base="/locations/union-market" offer={AESCAPE} />}
       </>
     ) : undefined,
+  aescape: AESCAPE ? { sessionMinutes: AESCAPE.sessionMinutes } : undefined,
   remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/union-market/founding-membership",
   // Gift cards are on sale before opening (John 12/9/2026: "go ahead and build it"). Same claims as the gift card page.

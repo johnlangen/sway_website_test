@@ -170,7 +170,9 @@ founding spots, so like the Remedy Room membership it is kept out of everything 
   the founding page (its own section, `#aescape`), the Union Market membership page (one line) and
   `/aescape/` (one line under the Larimer membership).
 - Clicked: `aescape-box-join`, `aescape-section-join` (`aescape-section-reserve` if Mindbody says the
-  contract is off sale), `um-membership-page-aescape`, `aescape-union-market` (on `/aescape/`).
+  contract is off sale), `aescape-section-learn` (the section's link to `/aescape/`),
+  `um-membership-page-aescape`, `aescape-union-market` (on `/aescape/`), `um-coming-aescape` (the
+  fourth "what's coming" card on the location page).
 - Checkout: `/locations/union-market/founding-membership/join/?tier=aescape`. Flow `membership`,
   variant `aescape`; detail in flow `checkout` (`from-location`, `from-membership`, `from-founding`).
   Read with `node scripts/ops.mjs --funnel membership --loc union-market`.

@@ -96,6 +96,8 @@ export type LaunchPageConfig = {
   heroExtra?: ReactNode;
   /** The Remedy Room membership sold before opening */
   remedy?: { price: number; visits: number; href: string };
+  /** A spa that is getting an Aescape robot: a fourth "what's coming" card (Union Market, 12/15/2026). Clicked = <track>-coming-aescape. */
+  aescape?: { sessionMinutes: number };
   foundingHref: string;
   timeline: { when: string; what: string }[];
   neighbors: LaunchNeighbor[];
@@ -386,6 +388,21 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
     },
   ];
 
+  if (cfg.aescape)
+    coming.push({
+      key: "aescape",
+      title: "Aescape",
+      chip: "Robot massage",
+      desc: "The AI-powered massage: the table maps your body, then two robotic arms work at the pressure you choose.",
+      href: "/aescape",
+      img: "/assets/aescapeMobile.jpg",
+      alt: "An Aescape robotic arm, lit against a dark background",
+      w: 1667,
+      h: 2500,
+      pos: "50% 38%",
+    });
+  const four = coming.length === 4;
+
   const circuit = [
     { min: 15, name: "Compression + LED light", line: "Compression boots with LED light therapy overhead.", img: "/assets/homepage-remedy.jpg", alt: "A lounge chair under red LED light in the Remedy Room at Sway Larimer", w: 2400, h: 1600 },
     { min: 20, name: "Sauna", line: "Time in the sauna to warm all the way through.", img: "/assets/sauna.jpg", alt: "The inside of a wood-lined sauna", w: 1080, h: 1080 },
@@ -555,7 +572,7 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
         <div className="mx-auto max-w-6xl">
           <div className="md:flex md:items-end md:justify-between md:gap-10">
             <div>
-              <Eyebrow>Three ways to feel better</Eyebrow>
+              <Eyebrow>{four ? "Four" : "Three"} ways to feel better</Eyebrow>
               <h2 className="mt-3" style={{ fontSize: "clamp(30px, 4vw, 54px)", lineHeight: 1.05 }}>
                 What&apos;s coming to {shortName}
               </h2>
@@ -568,11 +585,11 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
             </p>
           </div>
 
-          <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-3 md:gap-5">
+          <div className={`mt-8 grid gap-4 md:mt-12 md:gap-5 ${four ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`}>
             {coming.map((c, i) => (
-              <motion.div key={c.key} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.08 }} className={i === 1 ? "md:mt-10" : ""}>
+              <motion.div key={c.key} {...fadeUp} transition={{ duration: 0.6, delay: i * 0.08 }} className={four ? (i % 2 === 1 ? "lg:mt-10" : "") : i === 1 ? "md:mt-10" : ""}>
                 <Link href={c.href} data-track={`${track}-coming-${c.key}`} className="group block">
-                  <span className="relative block aspect-[16/11] overflow-hidden rounded-2xl md:aspect-[4/5]">
+                  <span className={`relative block aspect-[16/11] overflow-hidden rounded-2xl ${four ? "lg:aspect-[4/5]" : "md:aspect-[4/5]"} ${c.key === "aescape" ? "bg-black" : ""}`}>
                     <Image
                       src={c.img}
                       alt={c.alt}
@@ -585,7 +602,7 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
                     <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                     <span className="absolute left-4 top-4 rounded-full bg-[#F7F4E9] px-3 py-1 text-xs font-semibold text-[#113D33]">{c.chip}</span>
                     <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5 text-white">
-                      <span className="text-2xl font-semibold leading-tight md:text-3xl">{c.title}</span>
+                      <span className={`text-2xl font-semibold leading-tight ${four ? "lg:text-[26px]" : "md:text-3xl"}`}>{c.title}</span>
                       <span aria-hidden="true" className="mb-1 text-xl transition-transform group-hover:translate-x-1">&rarr;</span>
                     </span>
                   </span>
