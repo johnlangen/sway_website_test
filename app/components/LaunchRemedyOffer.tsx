@@ -102,12 +102,15 @@ export function RemedyRoomSection({
   offer,
   live,
   onReserve,
+  dark = false,
 }: {
   base: string;
   shortName: string;
   offer: RemedyRoomOffer;
   live: RemedyRoomLive | null;
   onReserve: () => void;
+  /** On the dark green band the founding tiers use (the founding page's "Choose your membership" zone). */
+  dark?: boolean;
 }) {
   const price = live?.available ? live.price : offer.price;
   const separately = offer.visit !== undefined ? offer.visit * offer.visits : null;
@@ -115,7 +118,7 @@ export function RemedyRoomSection({
   const available = live ? live.available : true;
   const against = againstSingleVisits(price, offer.visit, offer.visits);
   return (
-    <section id="remedy-room" className="club-founding scroll-mt-20 bg-[#F7F4E9] px-5 pb-20 pt-4 text-[#113D33] md:px-6 md:pb-28" aria-labelledby="remedy-room-title">
+    <section id="remedy-room" className={`club-founding scroll-mt-20 px-5 pb-20 pt-4 text-[#113D33] md:px-6 md:pb-28 ${dark ? "bg-[#113D33]" : "bg-[#F7F4E9]"}`} aria-labelledby="remedy-room-title">
       <div className="mx-auto max-w-6xl">
         <article className="overflow-hidden rounded-[4px] border border-[#D8CDB0] bg-[#FBF8EE] md:grid md:grid-cols-[1.05fr_1fr]">
           <div className="relative aspect-[16/10] md:aspect-auto md:min-h-[440px]">

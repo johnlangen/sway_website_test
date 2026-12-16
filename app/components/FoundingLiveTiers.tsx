@@ -49,6 +49,7 @@ export default function FoundingLiveTiers({
   plans,
   anchors,
   onReserve,
+  compactTop = false,
 }: {
   base: string;
   shortName: string;
@@ -56,6 +57,8 @@ export default function FoundingLiveTiers({
   plans: LiveFoundingPlan[];
   anchors: FoundingAnchorPrices;
   onReserve: () => void;
+  /** Under the founding page's "Choose your membership" cards: less space above the heading. */
+  compactTop?: boolean;
 }) {
   const first = plans.find((p) => p.available && p.startLabel);
   const lead = plans.find((p) => p.tier === "essential") ?? plans[0];
@@ -63,7 +66,7 @@ export default function FoundingLiveTiers({
   const saving = lead && leadVisit ? leadVisit - lead.price : null;
 
   return (
-    <section id="founding-rates" className="club-founding scroll-mt-20 bg-[#113D33] px-5 py-16 text-[#F7F4E9] md:px-6 md:py-24" aria-labelledby="founding-rates-title">
+    <section id="founding-rates" className={`club-founding scroll-mt-20 bg-[#113D33] px-5 pb-16 text-[#F7F4E9] md:px-6 md:pb-24 ${compactTop ? "pt-8 md:pt-10" : "pt-16 md:pt-24"}`} aria-labelledby="founding-rates-title">
       <div className="mx-auto max-w-6xl">
         <div className="md:flex md:items-end md:justify-between md:gap-12">
           <div>

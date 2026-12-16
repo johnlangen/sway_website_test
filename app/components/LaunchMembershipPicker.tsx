@@ -102,10 +102,10 @@ export default function LaunchMembershipPicker({
         {items.map((it) => {
           const on = active === it.key;
           const dim = onSelect && active !== undefined && !on;
-          const ring = on ? (dark ? "outline outline-[3px] outline-offset-2 outline-[#B6CFBF]" : "outline outline-[3px] outline-offset-2 outline-[#113D33]") : "";
-          const cls = `group relative block w-full overflow-hidden rounded-2xl text-left transition-opacity duration-300 focus:outline-none focus-visible:ring-4 sm:rounded-3xl ${
+          // Only opacity and transform are animated (a box-shadow or outline transition flickers here).
+          const cls = `group relative block w-full overflow-hidden rounded-2xl text-left transition-[opacity,transform] duration-500 ease-out will-change-transform active:scale-[0.98] focus:outline-none focus-visible:ring-4 sm:rounded-3xl ${
             dark ? "focus-visible:ring-[#F7F4E9]/60" : "focus-visible:ring-[#113D33]/40"
-          } ${ring} ${dim ? "opacity-70 hover:opacity-100" : ""}`;
+          } ${on ? "scale-[1.02]" : ""} ${dim ? "opacity-60 hover:opacity-100" : "opacity-100"}`;
           const body = (
             <span className="relative block h-32 w-full bg-[#0B2A23] sm:h-40 md:h-48">
               <Image
@@ -113,6 +113,7 @@ export default function LaunchMembershipPicker({
                 alt=""
                 fill
                 sizes="(max-width: 1024px) 33vw, 340px"
+                priority={Boolean(onSelect)}
                 className="object-cover transition-transform duration-700 group-hover:scale-105"
                 style={it.pos ? { objectPosition: it.pos } : undefined}
               />
@@ -122,11 +123,17 @@ export default function LaunchMembershipPicker({
                 <span className="mt-0.5 hidden text-[11px] text-white/80 sm:block md:text-xs">{it.sub}</span>
                 <span className="mt-0.5 block text-[11px] font-semibold text-white/95 sm:mt-1 sm:text-xs">{it.price}</span>
               </span>
-              {on && (
-                <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#F7F4E9] sm:right-3 sm:top-3 sm:h-6 sm:w-6" aria-hidden="true">
-                  <Check className="h-3 w-3 text-[#113D33] sm:h-3.5 sm:w-3.5" />
-                </span>
-              )}
+              {/* The chosen mark: a frame and a check, always in the page and faded in */}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 rounded-2xl border-[3px] transition-opacity duration-500 sm:rounded-3xl ${dark ? "border-[#B6CFBF]" : "border-[#113D33]"} ${on ? "opacity-100" : "opacity-0"}`}
+              />
+              <span
+                aria-hidden="true"
+                className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#F7F4E9] transition-opacity duration-500 sm:right-3 sm:top-3 sm:h-6 sm:w-6 ${on ? "opacity-100" : "opacity-0"}`}
+              >
+                <Check className="h-3 w-3 text-[#113D33] sm:h-3.5 sm:w-3.5" />
+              </span>
             </span>
           );
           return onSelect ? (

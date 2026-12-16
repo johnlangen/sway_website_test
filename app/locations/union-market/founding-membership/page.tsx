@@ -395,7 +395,7 @@ export default function GeorgetownFoundingMembershipPage() {
       const k = h === "#aescape" && AESCAPE ? "aescape" : h === "#remedy-room" && REMEDY ? "remedy" : h === "#founding-rates" ? "spa" : null;
       if (!k) return;
       setFamily(k);
-      requestAnimationFrame(() => document.getElementById("memberships")?.scrollIntoView());
+      requestAnimationFrame(() => document.getElementById("membership-panel")?.scrollIntoView());
     };
     apply();
     window.addEventListener("hashchange", apply);
@@ -526,6 +526,13 @@ export default function GeorgetownFoundingMembershipPage() {
   };
   // On sale: the page's main buttons go to the founding rates (the interest form if they
   // haven't loaded).
+  // Choosing a card: show that membership and bring it up under the header. The zone it lands in
+  // keeps a minimum height, so the scroll has somewhere to go while the panels crossfade.
+  const pickFamily = (k: string) => {
+    setFamily(k as "spa" | "aescape" | "remedy");
+    requestAnimationFrame(() => document.getElementById("membership-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const backToPicker = () => document.getElementById("memberships")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const scrollToRates = () => {
     setFamily("spa");
     (document.getElementById("memberships") ?? document.getElementById("founding-rates") ?? document.getElementById("reserve"))
@@ -656,11 +663,11 @@ export default function GeorgetownFoundingMembershipPage() {
           FOUNDING RATES — straight under the hero while memberships are on sale
       ======================================================== */}
       {selling && PICKS.length > 1 && (
-        <section id="memberships" className="scroll-mt-20 bg-[#113D33] px-4 pb-2 pt-10 sm:px-6 md:pt-14">
-          <LaunchMembershipPicker items={PICKS} track="um-pick" active={family} onSelect={(k) => setFamily(k as "spa" | "aescape" | "remedy")} dark />
+        <section id="memberships" className="scroll-mt-20 bg-[#113D33] px-4 pb-4 pt-10 sm:px-6 md:pt-14">
+          <LaunchMembershipPicker items={PICKS} track="um-pick" active={family} onSelect={pickFamily} dark />
         </section>
       )}
-      {selling && (family === "spa" || PICKS.length < 2) && (
+      {selling && PICKS.length < 2 && (
         <FoundingLiveTiers
           base="/locations/union-market"
           shortName={LAUNCH.shortName}
@@ -670,14 +677,47 @@ export default function GeorgetownFoundingMembershipPage() {
           onReserve={scrollToReserve}
         />
       )}
-      {selling && family === "aescape" && AESCAPE && (
-        <div className="bg-[#F7F4E9] pt-8 md:pt-12">
-          <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
-        </div>
-      )}
-      {selling && family === "remedy" && REMEDY && (
-        <div className="bg-[#F7F4E9] pt-8 md:pt-12">
-          <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} />
+      {/* The chosen membership. One dark green zone for all three, so the page does not change
+          color between them; the panels crossfade (opacity and a small rise, nothing else). */}
+      {selling && PICKS.length > 1 && (
+        <div id="membership-panel" className="min-h-[90vh] scroll-mt-20 bg-[#113D33] md:scroll-mt-24">
+          <div className="flex justify-center px-5 pt-6 md:pt-8">
+            <button
+              type="button"
+              onClick={backToPicker}
+              data-track="um-pick-back"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#F7F4E9]/35 px-5 text-sm text-[#F7F4E9] transition-colors duration-300 hover:bg-[#F7F4E9]/10"
+            >
+              <ArrowDown className="h-4 w-4 rotate-180" aria-hidden="true" /> All memberships
+            </button>
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={family}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+            >
+              {family === "spa" && (
+                <FoundingLiveTiers
+                  base="/locations/union-market"
+                  shortName={LAUNCH.shortName}
+                  cap={LAUNCH.founding.cap}
+                  plans={livePlans ?? FALLBACK_PLANS}
+                  anchors={LAUNCH.founding.tiers}
+                  onReserve={scrollToReserve}
+                  compactTop
+                />
+              )}
+              {family === "aescape" && AESCAPE && (
+                <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} dark />
+              )}
+              {family === "remedy" && REMEDY && (
+                <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} dark />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       )}
 
