@@ -749,7 +749,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
       <HideFloatingWidgets />
       <div className="mx-auto grid max-w-6xl gap-8 px-5 md:grid-cols-[minmax(0,1fr)_380px] md:gap-14 md:px-6">
         <div className="min-w-0">
-          <Link href={cfg.back.href} data-track="checkout-back" className="text-sm underline underline-offset-4 hover:no-underline">
+          <Link href={cfg.back.href} data-track="checkout-back" className="-my-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:no-underline">
             {cfg.back.label}
           </Link>
           <p className="sway-eyebrow mt-6 text-[#4A776D]">

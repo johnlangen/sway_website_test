@@ -5,6 +5,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronDown } from "lucide-react";
 import { ReviewBadge } from "@/app/components/GoogleReviews";
+import LaunchMembershipPicker, { launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
 import { LAUNCH_SITES, type LaunchTierKey } from "@/lib/launchSites";
 import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 
@@ -14,6 +15,7 @@ const FOUNDING = LAUNCH_SITES["union-market"].founding;
 const ON_SALE = FOUNDING.salesOpen;
 // The Aescape membership sold before opening (since 12/15/2026): two 60-minute sessions a month.
 const AESCAPE = LAUNCH_SITES["union-market"].aescape ?? null;
+const PICKS = ON_SALE ? launchMembershipPicks(LAUNCH_SITES["union-market"], "/locations/union-market") : null;
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -125,9 +127,10 @@ export default function GeorgetownMembershipPage() {
             Sway Union Market Memberships
           </h1>
           <p className="text-xl md:text-2xl font-semibold mb-3">
-            {ON_SALE
-              ? `Founding memberships are open · from $${FOUNDING.tiers.essential.price} a month`
-              : "Three membership tiers · pricing announced at launch"}
+            {/* Two lines on a phone: the dot used to start the second line there */}
+            {ON_SALE ? "Founding memberships are open" : "Three membership tiers"}
+            <span className="hidden sm:inline"> · </span>
+            <span className="block sm:inline">{ON_SALE ? `from $${FOUNDING.tiers.essential.price} a month` : "pricing announced at launch"}</span>
           </p>
           <div className="flex justify-center mb-4">
             <ReviewBadge attribution="Sway Larimer in Denver" />
@@ -138,6 +141,15 @@ export default function GeorgetownMembershipPage() {
               : "Essential, Premier, and Ultimate tiers will be available at our Washington, DC location. Join the waitlist to be first in line for founding member pricing."}
           </p>
         </motion.div>
+
+        {/* The three memberships on sale, as on the location and founding pages: the Aescape and
+            Remedy Room memberships used to be one line of text under the tiers here. Each card
+            opens the founding page on that membership. Clicked = um-mem-pick-<key>. */}
+        {PICKS && PICKS.length > 1 && (
+          <motion.div className="mb-10 md:mb-12" {...fadeUp}>
+            <LaunchMembershipPicker items={PICKS} track="um-mem-pick" />
+          </motion.div>
+        )}
 
         {/* Membership Tier Previews */}
         <div className="grid md:grid-cols-3 gap-5 max-w-5xl mx-auto mb-12">
@@ -184,7 +196,7 @@ export default function GeorgetownMembershipPage() {
               <div className="border-t border-gray-100 pt-3">
                 <button
                   onClick={() => toggleSection(`${tier.key}-facials`)}
-                  className="w-full flex items-center justify-between text-sm font-semibold text-[#113D33] py-2"
+                  className="w-full flex min-h-11 items-center justify-between text-sm font-semibold text-[#113D33] py-2"
                 >
                   <span>Facials ({tier.facials.length})</span>
                   <motion.span
@@ -227,7 +239,7 @@ export default function GeorgetownMembershipPage() {
               <div className="border-t border-gray-100 pt-3">
                 <button
                   onClick={() => toggleSection(`${tier.key}-massages`)}
-                  className="w-full flex items-center justify-between text-sm font-semibold text-[#113D33] py-2"
+                  className="w-full flex min-h-11 items-center justify-between text-sm font-semibold text-[#113D33] py-2"
                 >
                   <span>Massages ({tier.massages.length})</span>
                   <motion.span
@@ -301,7 +313,7 @@ export default function GeorgetownMembershipPage() {
           <h2 className="text-xl font-bold text-center mb-6">Membership FAQs</h2>
           <div className="space-y-3">
             <details className="bg-white rounded-xl p-4 group">
-              <summary className="font-semibold cursor-pointer list-none flex items-center justify-between">
+              <summary className="font-semibold cursor-pointer list-none flex min-h-11 items-center justify-between gap-4">
                 What membership tiers will be available?
                 <span className="text-lg group-open:rotate-45 transition-transform">+</span>
               </summary>
@@ -312,7 +324,7 @@ export default function GeorgetownMembershipPage() {
               </p>
             </details>
             <details className="bg-white rounded-xl p-4 group">
-              <summary className="font-semibold cursor-pointer list-none flex items-center justify-between">
+              <summary className="font-semibold cursor-pointer list-none flex min-h-11 items-center justify-between gap-4">
                 {ON_SALE ? "What is the founding member rate?" : "Will there be founding member pricing?"}
                 <span className="text-lg group-open:rotate-45 transition-transform">+</span>
               </summary>
@@ -323,7 +335,7 @@ export default function GeorgetownMembershipPage() {
               </p>
             </details>
             <details className="bg-white rounded-xl p-4 group">
-              <summary className="font-semibold cursor-pointer list-none flex items-center justify-between">
+              <summary className="font-semibold cursor-pointer list-none flex min-h-11 items-center justify-between gap-4">
                 When does Sway Union Market open?
                 <span className="text-lg group-open:rotate-45 transition-transform">+</span>
               </summary>

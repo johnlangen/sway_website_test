@@ -13,7 +13,9 @@
  *
  * So, top to bottom:
  * - Hero: the name, one line, and (on sale) the founding spots card: the real number left, read from
- *   Mindbody (/api/founding/count/), one dot per spot, taken ones hollow. Nothing else.
+ *   Mindbody (/api/founding/count/), one dot per spot, taken ones hollow. On sale, the giveaway is a
+ *   one-line strip above it and the "Choose your membership" cards sit straight under it, so a
+ *   phone's first screen is the name, the spots card and its button (John 12/15/2026).
  * - The tiers: bars on one 90-minute ruler, since a tier IS time on the table (50, up to 70, up to
  *   90 minutes), with prices when founding is on sale, beside how joining goes.
  * - What's coming: photos, not paragraphs. Taken at Sway Larimer and labeled so: neither spa has
@@ -93,7 +95,7 @@ export type LaunchPageConfig = {
   /** Dollars under a single visit, when known */
   saving: number | null;
   tiers: LaunchTierRow[];
-  /** "Choose your membership" cards at the top of the membership section (more than one membership on sale). Clicked = <track>-loc-pick-<key>. */
+  /** "Choose your membership" cards straight under the hero's spots card (more than one membership on sale). Clicked = <track>-loc-pick-<key>. */
   picker?: MembershipPick[];
   /** Under the founding tiers card */
   heroExtra?: ReactNode;
@@ -168,18 +170,20 @@ function SpotsCard({ cap, claimed, fromPrice, saving, href, track }: { cap: numb
     <Link
       href={href}
       data-track={`${track}-hero-founding`}
-      className="group block rounded-[1.75rem] bg-[#113D33] p-6 text-white shadow-[0_30px_60px_-30px_rgba(17,61,51,0.6)] md:p-8"
+      className="group block rounded-[1.5rem] bg-[#113D33] p-5 text-white shadow-[0_30px_60px_-30px_rgba(17,61,51,0.6)] md:rounded-[1.75rem] md:p-8"
     >
       <Eyebrow dark>Founding membership</Eyebrow>
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-semibold tracking-tight" style={{ fontSize: "clamp(56px, 6vw, 84px)", lineHeight: 1 }}>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 md:mt-3">
+        <span className="font-semibold tracking-tight" style={{ fontSize: "clamp(48px, 6vw, 84px)", lineHeight: 1 }}>
           {claimed === null ? cap : left}
         </span>
         <span className="text-base text-white/85 md:text-lg">
           {claimed === null ? "founding spots" : `of ${cap} founding spots left`}
         </span>
       </p>
-      <div aria-hidden="true" className="mt-6 grid gap-[6px]" style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}>
+      {/* 25 dots a row (it was 15): the whole card, button included, has to fit a phone's first
+          screen, and a laptop's (at 15 a row the button fell below a 720px-tall window). */}
+      <div aria-hidden="true" className="mt-4 grid grid-cols-[repeat(25,minmax(0,1fr))] gap-[4px] md:mt-6 md:gap-[5px]">
         {Array.from({ length: cap }).map((_, i) => {
           const gone = emptied && i < taken;
           return (
@@ -191,11 +195,11 @@ function SpotsCard({ cap, claimed, fromPrice, saving, href, track }: { cap: numb
           );
         })}
       </div>
-      <p className="mt-6 text-sm text-white/85 md:text-base" style={{ lineHeight: 1.55 }}>
+      <p className="mt-4 text-sm text-white/85 md:mt-6 md:text-base" style={{ lineHeight: 1.5 }}>
         One massage or facial every month{fromPrice !== undefined ? `, from $${fromPrice}` : ""}
         {saving !== null ? `. Every tier is $${saving} less than a single visit` : ""}. When the {cap} are gone, the founding rate is gone.
       </p>
-      <span className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#F7F4E9] px-6 font-semibold text-[#113D33] transition group-hover:bg-white">
+      <span className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#F7F4E9] px-6 font-semibold text-[#113D33] transition-colors group-hover:bg-white md:mt-6 md:inline-flex md:w-auto">
         Become a Founding Member&nbsp;<span aria-hidden="true" className="transition-transform group-hover:translate-x-1">&rarr;</span>
       </span>
     </Link>
@@ -414,28 +418,50 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
 
   return (
     <div className="min-h-screen bg-[#F7F4E9] font-vance text-[#113D33]">
-      <GiveawayBanner location={cfg.slug} />
+      {/* On sale, the first screen belongs to joining: the giveaway is one slim line (John 12/15/2026). */}
+      <GiveawayBanner location={cfg.slug} compact={onSale} />
 
-      {/* ====== HERO: the name and, when founding is on sale, the spots left ====== */}
-      <section className="bg-[#E9EDDF] px-5 pb-14 pt-10 md:px-8 md:pb-20 md:pt-16">
-        <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:items-center md:gap-16">
-          <motion.div {...fadeUp}>
+      {/* ====== HERO: the name and, when founding is on sale, the spots left ======
+          On sale, a phone's first screen is the name, one line and the whole spots card with its
+          button (John 12/15/2026: "there is literally no CTA or anything in the first view. it
+          should probably have that box with the animation"). The sentence, the two quiet links and
+          the reviews line follow the card on phones; beside it on wider screens, as before. */}
+      <section className={`bg-[#E9EDDF] px-5 md:px-8 md:pb-20 md:pt-16 ${onSale ? "pb-12 pt-6" : "pb-14 pt-10"}`}>
+        <div className={`mx-auto grid max-w-6xl md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:gap-x-16 md:gap-y-0 ${onSale ? "gap-y-5" : "gap-y-6"}`}>
+          <motion.div {...fadeUp} className="md:col-start-1 md:row-start-1 md:self-end">
             <Eyebrow>Coming soon &middot; {cfg.eyebrowPlace}</Eyebrow>
-            <SwayCurve width={120} strokeWidth={2} animate className="my-4 block text-[#4A776D]/85" />
-            <h1 className="tracking-tight" style={{ fontSize: "clamp(44px, 6.4vw, 88px)", lineHeight: 1 }}>
+            <SwayCurve width={120} strokeWidth={2} animate className={`my-4 text-[#4A776D]/85 ${onSale ? "hidden md:block" : "block"}`} />
+            <h1 className={`tracking-tight ${onSale ? "mt-2 md:mt-0" : ""}`} style={{ fontSize: "clamp(40px, 6.4vw, 88px)", lineHeight: 1 }}>
               {shortName}
             </h1>
-            <p className="mt-3 text-base md:text-lg">{cfg.whereLine}</p>
-            <p className="mt-6 max-w-md text-lg md:text-xl" style={{ lineHeight: 1.5 }}>
+            <p className={`text-base md:mt-3 md:text-lg ${onSale ? "mt-2" : "mt-3"}`}>{cfg.whereLine}</p>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, delay: 0.1 }}
+            className={`md:col-start-2 md:row-span-2 md:row-start-1 md:self-center ${onSale ? "" : "order-3 pt-4 md:order-none md:pt-0"}`}
+          >
+            {onSale && cfg.cap ? (
+              <SpotsCard cap={cfg.cap} claimed={claimed} fromPrice={lead?.price} saving={cfg.saving} href={cfg.foundingHref} track={track} />
+            ) : (
+              <WaitlistForm location={cfg.slug} source="location-page" variant="compact" />
+            )}
+          </motion.div>
+
+          <motion.div {...fadeUp} className={`md:col-start-1 md:row-start-2 md:self-start ${onSale ? "order-4 md:order-none" : "order-2 md:order-none"}`}>
+            <p className={`max-w-md text-lg md:mt-6 md:text-xl ${onSale ? "mt-3" : ""}`} style={{ lineHeight: 1.5 }}>
               {cfg.heroLine}
             </p>
 
             {onSale ? (
-              <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm md:text-base">
-                <Link href="/treatments" data-track={`${track}-hero-treatments`} className="font-semibold underline underline-offset-4">
+              <p className="mt-3 flex flex-wrap gap-x-6 text-sm md:mt-4 md:text-base">
+                <Link href="/treatments" data-track={`${track}-hero-treatments`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
                   Explore treatments
                 </Link>
-                <a href="#waitlist" data-track={`${track}-hero-waitlist`} className="underline underline-offset-4">
+                <a href="#waitlist" data-track={`${track}-hero-waitlist`} className="inline-flex min-h-11 items-center underline underline-offset-4">
                   Not ready? Join the waitlist
                 </a>
               </p>
@@ -457,18 +483,18 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
                 </Link>
               </div>
             )}
-            <div className="mt-6">
+            <div className={onSale ? "mt-3 md:mt-4" : "mt-6"}>
               <ReviewBadge attribution="Sway Larimer in Denver" />
             </div>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.1 }}>
-            {onSale && cfg.cap ? (
-              <SpotsCard cap={cfg.cap} claimed={claimed} fromPrice={lead?.price} saving={cfg.saving} href={cfg.foundingHref} track={track} />
-            ) : (
-              <WaitlistForm location={cfg.slug} source="location-page" variant="compact" />
-            )}
-          </motion.div>
+          {/* The three memberships, straight under the spots card: the next step of joining, not a
+              section further down the page. Each card opens the founding page on that membership. */}
+          {cfg.picker && cfg.picker.length > 1 && (
+            <motion.div {...fadeUp} className="order-3 pt-5 md:order-none md:col-span-2 md:row-start-3 md:pt-16">
+              <LaunchMembershipPicker items={cfg.picker} track={`${track}-loc-pick`} />
+            </motion.div>
+          )}
         </div>
       </section>
 
@@ -501,11 +527,6 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
 
       {/* ====== FOUNDING: the tiers, and how it goes ====== */}
       <section ref={foundingRef} id="founding" className="scroll-mt-28 px-5 py-16 md:px-8 md:py-24">
-        {cfg.picker && cfg.picker.length > 1 && (
-          <div className="mx-auto mb-12 max-w-6xl md:mb-20">
-            <LaunchMembershipPicker items={cfg.picker} track={`${track}-loc-pick`} />
-          </div>
-        )}
         <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-2 md:gap-16">
           <motion.div {...fadeUp}>
             <Eyebrow>{onSale ? "Founding memberships are open" : "Membership tiers coming soon"}</Eyebrow>
@@ -785,9 +806,9 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
       <section className="px-6 py-12">
         <div className="mx-auto max-w-4xl text-center">
           <p className="mb-3 text-sm opacity-80">Explore other Sway locations</p>
-          <div className="flex flex-wrap justify-center gap-4">
+          <div className="flex flex-wrap justify-center gap-x-4">
             {cfg.crossLinks.map((l) => (
-              <Link key={l.href} href={l.href} className="text-sm font-semibold text-[#4A776D] hover:underline">
+              <Link key={l.href} href={l.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-[#4A776D] hover:underline">
                 {l.label} &rarr;
               </Link>
             ))}

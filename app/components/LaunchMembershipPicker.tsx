@@ -14,14 +14,25 @@
  * 320px screen). Each card is at least 44px tall. The chosen card is marked with aria-pressed, a
  * check and a ring, never by color alone.
  *
+ * Also here, for the founding page's zone under the cards:
+ *   - LaunchMembershipSwitcher: the same three choices as small pills that stay under the site
+ *     header while the chosen membership is on screen, so changing membership never needs a scroll
+ *     back up to the cards (John 12/15/2026: after a tap "the view is horrible. it is like cut in
+ *     half", the cards sliced under the header).
+ *   - MembershipPanelHead: the heading every membership panel opens with, so the three share one
+ *     look (John 12/15: "massage has green background while others are creme").
+ *
  * Tracking: clicked = `<track>-<key>` (um-pick-spa / um-pick-aescape / um-pick-remedy on the
- * founding page, um-loc-pick-… on the location page). Shown = the page view.
+ * founding page, um-loc-pick-… on the location page). The pills: um-switch-spa / um-switch-aescape /
+ * um-switch-remedy, and um-pick-back for "All memberships" (wide screens). Shown = the page view.
  * Read: node scripts/ops.mjs --clicks /locations/union-market/
  */
 
 import Image from "next/image";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, ArrowUp, Check } from "lucide-react";
+import { SwayCurve } from "./SwayCurve";
 import type { LaunchSite } from "@/lib/launchSites";
 
 export type MembershipPick = {
@@ -123,6 +134,12 @@ export default function LaunchMembershipPicker({
                 <span className="mt-0.5 hidden text-[11px] text-white/80 sm:block md:text-xs">{it.sub}</span>
                 <span className="mt-0.5 block text-[11px] font-semibold text-white/95 sm:mt-1 sm:text-xs">{it.price}</span>
               </span>
+              {/* Link mode: an arrow where the chosen check sits in button mode, so the card reads as a way in */}
+              {!onSelect && (
+                <span aria-hidden="true" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#F7F4E9] text-[#113D33] transition-transform duration-300 group-hover:translate-x-0.5 sm:right-3 sm:top-3 sm:h-7 sm:w-7">
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </span>
+              )}
               {/* The chosen mark: a frame and a check, always in the page and faded in */}
               <span
                 aria-hidden="true"
@@ -147,6 +164,95 @@ export default function LaunchMembershipPicker({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** The fixed site header's height (NavBar: 72px at every width). The pills stick right under it. */
+export const SITE_HEADER_PX = 72;
+
+/**
+ * The three choices again, as pills that stick under the site header while the chosen membership is
+ * on screen. Invisible (and out of the tab order) while the photo cards above are still in view, so
+ * the page never shows the same choice twice. The chosen pill is filled, bold and checked, with
+ * aria-pressed. Only opacity is animated.
+ */
+export function LaunchMembershipSwitcher({
+  items,
+  track,
+  active,
+  onSelect,
+  visible,
+  onBack,
+  backTrack,
+}: {
+  items: MembershipPick[];
+  /** data-track prefix for the pills */
+  track: string;
+  active: string;
+  onSelect: (key: string) => void;
+  /** True once the photo cards have scrolled away under the header */
+  visible: boolean;
+  /** "All memberships": back up to the photo cards (wide screens only; phones have no room) */
+  onBack: () => void;
+  backTrack: string;
+}) {
+  return (
+    <div
+      inert={!visible}
+      style={{ top: SITE_HEADER_PX }}
+      className={`sticky z-30 border-b border-[#F7F4E9]/15 bg-[#113D33] transition-opacity duration-300 ease-out ${visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+    >
+      <div className="relative mx-auto flex max-w-6xl items-center justify-center px-2.5 py-1.5 sm:px-6">
+        <div role="group" aria-label="Choose your membership" className="grid w-full max-w-xl grid-cols-[1.25fr_0.8fr_1fr] gap-1.5 sm:grid-cols-3 sm:gap-2">
+          {items.map((it) => {
+            const on = active === it.key;
+            return (
+              <button
+                key={it.key}
+                type="button"
+                onClick={() => onSelect(it.key)}
+                aria-pressed={on}
+                data-track={`${track}-${it.key}`}
+                className={`flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-1.5 text-[12px] leading-none transition-colors duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#F7F4E9]/60 min-[390px]:text-[13px] sm:gap-1.5 sm:px-4 sm:text-sm ${
+                  on ? "border-[#F7F4E9] bg-[#F7F4E9] font-semibold text-[#113D33]" : "border-[#F7F4E9]/40 text-[#F7F4E9] hover:bg-[#F7F4E9]/10"
+                }`}
+              >
+                {on && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                {it.label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          data-track={backTrack}
+          className="absolute right-6 hidden min-h-11 items-center gap-1.5 text-sm text-[#F7F4E9]/90 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-[#F7F4E9]/60 xl:inline-flex"
+        >
+          <ArrowUp className="h-4 w-4" aria-hidden="true" /> All memberships
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Each membership panel's section: one band, one set of paddings. 57px = the pills above it. */
+export const MEMBERSHIP_PANEL_SECTION = "club-founding scroll-mt-[57px] bg-[#113D33] px-5 pb-16 pt-6 text-[#F7F4E9] md:px-6 md:pb-24 md:pt-10";
+
+/** How every membership panel opens on the dark green band: eyebrow, curve, title, one paragraph. */
+export function MembershipPanelHead({ id, eyebrow, title, children, aside }: { id: string; eyebrow: string; title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="md:flex md:items-end md:justify-between md:gap-12">
+      <div>
+        <p className="sway-eyebrow text-[#B6CFBF]">{eyebrow}</p>
+        <SwayCurve width={110} strokeWidth={2} className="my-4 hidden text-[#B6CFBF] md:block" />
+        <h2 id={id} className="cf-title mt-3 max-w-3xl text-[36px] leading-[1.03] text-[#F7F4E9] md:mt-0 md:text-5xl lg:text-6xl">
+          {title}
+        </h2>
+        <p className="mt-3 max-w-xl text-[15px] leading-snug text-[#F7F4E9]/90 md:mt-4 md:text-lg">{children}</p>
+      </div>
+      {aside}
     </div>
   );
 }

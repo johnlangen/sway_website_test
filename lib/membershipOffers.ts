@@ -495,7 +495,8 @@ export function launchCheckout(site: LaunchSite, tierParam: string | undefined):
       siteId: site.siteId,
       analyticsKey: site.key.replace(/-/g, "_"),
       help: { email: site.helpEmail },
-      back: { href: `${base}/founding-membership/`, label: "Back to founding membership" },
+      // Back to the founding tiers themselves, not the top of the founding page
+      back: { href: `${base}/founding-membership/#founding-rates`, label: "Back to founding membership" },
       label: "Founding membership",
       memberLabel: "Founding member",
       welcome: "Welcome, founding member.",
