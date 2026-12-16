@@ -59,6 +59,11 @@ export type CheckoutPlan = {
   regular?: number;
   /** What `visit` is called, when "single visit" is the wrong word ("single session" for Aescape). */
   visitNoun?: string;
+  /**
+   * The first row of the price comparison, when one single visit is the wrong thing to compare with:
+   * what the month's visits cost booked one at a time ("Two single 60-minute sessions" at 278).
+   */
+  compare?: { label: string; amount: number };
   /** What the monthly price is called in the price comparison, instead of "Member rate" / "Founding rate". */
   rateLabel?: string;
   /** Extra lines on the welcome screen. */
@@ -437,7 +442,8 @@ function launchAescapeCheckout(site: LaunchSite): { config: CheckoutConfig; init
           choose: [`${count} ${a.sessionMinutes}-minute Aescape robot massage sessions`, ...AESCAPE_SESSION_POINTS],
           visit: a.visit,
           visitNoun: `single ${a.sessionMinutes}-minute session`,
-          rateLabel: "Founding price",
+          compare: a.visit !== undefined ? { label: `${count} single ${a.sessionMinutes}-minute sessions, $${a.visit} each`, amount: a.visit * a.sessions } : undefined,
+          rateLabel: `${count} ${a.sessionMinutes}-minute sessions, founding price`,
           doneNotes: ["We'll email you as soon as booking opens."],
           doneCta: { href: `${base}/`, label: `Back to ${site.shortName}` },
         },

@@ -120,7 +120,9 @@ ok("Union Market: the Aescape membership is its own checkout, on the 2 x 60 Aesc
   assert.equal(c.config.salesOpen, site.founding.salesOpen);
   const said = JSON.stringify(c.config);
   assert.match(said, /founding price/);
-  assert.deepEqual([c.config.plans[0].visitNoun, c.config.plans[0].rateLabel], ["single 60-minute session", "Founding price"]);
+  assert.deepEqual([c.config.plans[0].visitNoun, c.config.plans[0].rateLabel], ["single 60-minute session", "Two 60-minute sessions, founding price"]);
+  // like for like: two sessions booked singly against two sessions on the membership
+  assert.deepEqual(c.config.plans[0].compare, { label: "Two single 60-minute sessions, $139 each", amount: 278 });
   // every other checkout keeps the default words
   assert.equal(launchCheckout(site, "remedy").config.plans[0].visitNoun, undefined);
   // never a locked or rising price, never a rollover, and the usual content rules
