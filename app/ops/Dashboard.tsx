@@ -6,6 +6,7 @@ import { FLOW_NAMES, LOCATION_NAMES, itemLabel, variantLabel } from "@/lib/ops/l
 import OpsControls from "./OpsControls";
 import type { LaunchHealth } from "@/lib/ops/launchHealth";
 import LaunchHealthPanel, { launchHealthLine } from "./LaunchHealthPanel";
+import GiftLookupPanel from "./GiftLookupPanel";
 
 const STEP_NAMES: Record<string, Record<string, string>> = {
   service: {
@@ -358,6 +359,7 @@ export default function Dashboard({
   trend,
   launch = [],
   launchUnread = [],
+  giftLocs = [],
   day,
   today,
   days,
@@ -370,6 +372,8 @@ export default function Dashboard({
   trend: OpsTrend;
   /** Launch-site membership health (lib/ops/launchHealth.ts): always "now", whatever day is shown */
   launch?: LaunchHealth[];
+  /** The locations that sell gift cards on the site, for the Gift cards lookup (app/ops/GiftLookupPanel.tsx) */
+  giftLocs?: { slug: string; name: string }[];
   /** Launch sites whose health could not be read at all */
   launchUnread?: string[];
   day: string;
@@ -605,6 +609,9 @@ export default function Dashboard({
             <Empty>Could not be read just now. Reload in a minute.</Empty>
           </Panel>
         ))}
+
+        {/* ===== Gift cards: find an order, send its emails again, correct a scheduled or bounced one (12/15/2026) ===== */}
+        <GiftLookupPanel locs={giftLocs} />
 
         {/* ===== The three funnels (as on the Spavia monitor) ===== */}
         <div className="grid gap-6 lg:grid-cols-3">

@@ -11,6 +11,7 @@ import { opsDay } from "@/lib/ops/record";
 import { LOCATION_NAMES } from "@/lib/ops/labels";
 import { launchHealth, type LaunchHealth } from "@/lib/ops/launchHealth";
 import { LAUNCH_SITES } from "@/lib/launchSites";
+import { giftSites } from "@/lib/giftCards/sites";
 import AutoRefresh from "./AutoRefresh";
 import Dashboard from "./Dashboard";
 import "./ops.css";
@@ -62,6 +63,7 @@ export default async function OpsPage({
         trend={trend}
         launch={launch}
         launchUnread={launchUnread}
+        giftLocs={giftSites().map((s) => ({ slug: s.slug, name: s.name }))}
         day={day}
         today={today}
         days={days}

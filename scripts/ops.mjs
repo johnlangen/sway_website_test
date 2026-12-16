@@ -11,6 +11,13 @@
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
 //   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
+//   node scripts/ops.mjs --gift "name, email, GIFT-1A2B3C4D or sale number" [--loc denver-larimer] [--day 2026-12-08]
+//                                              # website gift card orders: what was emailed, to whom, how it stands (prints names, addresses, the gift link: keep private)
+//   node scripts/ops.mjs --gift-copy GIFT-1A2B3C4D [--email new@address --confirmed-buyer] [--typo-ok] [--preview you@swaywellnessspa.com]
+//   node scripts/ops.mjs --bonus-copy GIFT-1A2B3C4D [same options]       # the same email again, same card number / same bonus code
+//   node scripts/ops.mjs --gift-fix GIFT-1A2B3C4D [--name "Olivia"] [--email …] [--date 2026-12-23] [--confirmed-buyer] [--preview …]   # a scheduled or bounced gift
+//   node scripts/ops.mjs --bonus-fix GIFT-1A2B3C4D --email … --confirmed-buyer [--preview …]                                         # a scheduled or bounced bonus email
+//                                              # rules: lib/giftCards/README.md "Staff tools". --preview sends only "[Preview]" to you and changes nothing.
 //   node scripts/ops.mjs --json                # the whole report as JSON
 //   node scripts/ops.mjs --link                # the dashboard login link (prints the key: keep private)
 //
@@ -59,6 +66,63 @@ if (args.includes("--stopped")) {
   for (const r of open)
     console.log(`  ${r.updatedAt.slice(0, 16)}  ${r.spa.padEnd(20)} ${r.stage.padEnd(8)} ${[r.firstName, r.lastName].filter(Boolean).join(" ") || "(no name yet)"}  ${r.email}${r.phone ? `  ${r.phone}` : ""}`);
   process.exit(0);
+}
+
+// ---- website gift card orders (lib/giftCards/lookup.ts + corrections.ts, through /api/ops/gifts/) ----
+const giftAction = ["gift", "gift-copy", "bonus-copy", "gift-fix", "bonus-fix"].find((a) => args.includes(`--${a}`));
+if (giftAction) {
+  const text = (name) => (typeof arg(name) === "string" && !arg(name).startsWith("--") ? arg(name) : undefined);
+  const post = async (body) => {
+    // Names and addresses go in the body, never the address line (request logs)
+    const res = await fetch(`${base}/api/ops/gifts/?key=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  if (giftAction === "gift") {
+    const body = { action: "find" };
+    if (text("gift")) body.q = text("gift");
+    if (text("loc")) body.loc = text("loc");
+    if (text("day")) body.day = text("day");
+    const { status, data } = await post(body);
+    if (status !== 200) {
+      console.error(`gift lookup ${status}${data.message ? `: ${data.message}` : ""}`);
+      process.exit(1);
+    }
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(data, null, 2));
+      process.exit(0);
+    }
+    const mail = (m) => (m ? `${m.status || "not sent"}${m.to ? ` → ${m.to}` : ""}${m.sendAt && m.sendAt !== "at purchase" ? ` (send time ${m.sendAt})` : ""}${m.live ? "" : m.status ? " [last seen]" : ""}${m.note ? ` · ${m.note}` : ""}` : "none");
+    console.log(`website gift orders: ${data.matched} match${data.matched === 1 ? "" : "es"}${data.matched > data.shown ? `, newest ${data.shown} shown` : ""}`);
+    for (const o of data.orders) {
+      console.log(`\n${o.ref} · $${o.value} · ${o.location.name} · ${o.date.slice(0, 16)}Z${o.saleId ? ` · Mindbody sale #${o.saleId}` : ""}${o.state !== "purchased" ? ` · ${o.state.toUpperCase()}` : ""}`);
+      console.log(`  from     ${o.buyer.name} <${o.buyer.email}>`);
+      console.log(`  to       ${o.recipient.name} <${o.recipient.email}> · ${o.delivery.mode === "scheduled" ? `scheduled for ${o.delivery.date}` : "sent right after purchase"}`);
+      console.log(`  gift     ${mail(o.giftEmail)}`);
+      console.log(`  receipt  ${mail(o.receiptEmail)}`);
+      console.log(`  bonus    ${o.bonus ? `${mail(o.bonus.mail)} · for ${o.bonus.name}${o.bonus.code ? ` · code ${o.bonus.code}` : ""}` : "none on this order"}`);
+      for (const s of o.sends) console.log(`  ${s.at.slice(0, 16)}Z  ${s.kind}${s.to ? ` → ${s.to}` : ""}${s.mail?.status ? ` · ${s.mail.status}` : ""}`);
+      console.log(`  copies   gift ${o.counts.giftCopies}/${o.counts.copyLimit} · bonus ${o.counts.bonusCopies}/${o.counts.copyLimit} · buyer's own resends ${o.counts.buyerResends}/3`);
+      console.log(`  can      ${Object.entries(o.can).filter(([, v]) => v).map(([k]) => ({ copyGift: "--gift-copy", copyBonus: "--bonus-copy", fixGift: "--gift-fix", fixBonus: "--bonus-fix" })[k]).join(" · ") || "nothing right now"}`);
+      if (o.giftUrl) console.log(`  link     ${o.giftUrl}   (opens the live card: only for the buyer)`);
+    }
+    process.exit(0);
+  }
+  const order = text(giftAction);
+  if (!order) {
+    console.error(`--${giftAction} needs the order: its GIFT- reference`);
+    process.exit(1);
+  }
+  const body = { action: { "gift-copy": "copy-gift", "bonus-copy": "copy-bonus", "gift-fix": "fix-gift", "bonus-fix": "fix-bonus" }[giftAction], order };
+  if (text("email")) body.email = text("email");
+  if (giftAction === "gift-fix" && text("name")) body.name = text("name");
+  if (giftAction === "gift-fix" && text("date")) body.date = text("date");
+  if (args.includes("--confirmed-buyer")) body.confirmed = "buyer";
+  if (args.includes("--typo-ok")) body.typo = "ok";
+  if (args.includes("--preview")) body.preview = text("preview") ?? "";
+  const { status, data } = await post(body);
+  console.log(`${data.ok ? "DONE" : "NOT DONE"} (${status})${data.ref ? ` ${data.ref}` : ""}: ${data.message ?? data.error ?? "no answer"}`);
+  if (data.hint) console.log(`  did you mean: ${data.hint}`);
+  process.exit(data.ok ? 0 : 1);
 }
 
 if (args.includes("--launch")) {
