@@ -4,6 +4,10 @@
 import assert from "node:assert/strict";
 
 process.env.RESEND_API_KEY = "test";
+// Mindbody is stubbed below (fetch); made-up staff credentials so a token is asked for
+process.env.MINDBODY_STAFF_USER = "test";
+process.env.MINDBODY_STAFF_PASS = "test";
+process.env.MINDBODY_API_KEY = "test";
 // The staff tools below (12/15/2026) are reached with the ops key; a made-up one for this run
 process.env.OPS_KEY = "test-ops-key-0123456789abcdef0123";
 for (const k of Object.keys(process.env)) if (/^(KV_|UPSTASH_|OPS_KV_|BONUS_|VERCEL)/.test(k)) delete process.env[k];
@@ -31,8 +35,19 @@ const forgotten = new Set<string>();
 const limited = new Set<string>();
 const reads: { id: string; at: number }[] = [];
 const realFetch = globalThis.fetch;
+/** The buyer's phone on their Mindbody profile ("" = none) */
+let mbPhone = "720-555-0142";
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
+  // Mindbody, read-only here: the staff token and the buyer's profile (for the spa's "please call" note)
+  if (url.startsWith("https://api.mindbodyonline.com/")) {
+    if (url.includes("/usertoken/")) return new Response(JSON.stringify({ AccessToken: "test-token" }), { status: 200 });
+    if (url.includes("/client/clients")) {
+      const id = new URL(url).searchParams.get("request.clientIds") || "";
+      return new Response(JSON.stringify({ Clients: [{ Id: id, MobilePhone: mbPhone, HomePhone: "" }] }), { status: 200 });
+    }
+    return new Response("{}", { status: 404 });
+  }
   if (!url.startsWith("https://api.resend.com/")) return realFetch(input, init);
   if (init?.method === "POST" && url.endsWith("/cancel")) {
     const id = decodeURIComponent(url.split("/").slice(-2)[0]);
@@ -851,14 +866,23 @@ await ok("the buyer's own receipt bounces: the team is alerted once that a perso
     await confirmGiftDelivered(store, "ab300000");
   });
   assert.equal(outcome, "failed");
-  assert.equal(sent.length - before, mails.length, "nothing is sent to the buyer: every note would bounce too");
+  const spaNote = sent.slice(before).filter((x) => x.key.startsWith("sway-spa-reach-buyer:ab300000:"));
+  assert.equal(sent.length - before, mails.length + spaNote.length, "nothing is sent to the buyer: every note would bounce too");
+  // The spa is asked once (however often it is checked) to call the buyer, with name and phone; replies go to website support
+  assert.equal(spaNote.length, 1);
+  assert.deepEqual(spaNote[0].to, ["contact@swaywellnessspa.com"]);
+  assert.deepEqual((spaNote[0] as unknown as { reply_to: string[] }).reply_to, ["websitesupport@spaviadayspa.com"]);
+  assert.equal(spaNote[0].subject, "Please call a gift card buyer: their email bounced (Sway Larimer)");
+  assert.ok(spaNote[0].text.includes("Phone: 720-555-0142") && spaNote[0].text.includes("sam@exampel.com") && spaNote[0].text.includes("sale #9030") && spaNote[0].text.includes("GIFT-AB300000"));
+  assert.ok(spaNote[0].text.includes("their receipt or their holiday bonus code") && spaNote[0].text.includes("reply to this email"));
+  assert.ok(!spaNote[0].text.includes(code), "the bonus code is not in the spa's note");
   assert.equal(mail("ab300000", "bounced"), undefined);
   assert.equal(mail("ab300000", "bonus-bounced"), undefined);
   assert.equal(mails.length, 2, "one alert about the buyer, one about the gift, however often it is checked");
   const [buyer, gift] = mails;
   assert.equal(buyer.subject, "[Sway site] Gift card: the buyer's own email address is bad, a person must reach them (Sway Larimer)");
   assert.ok(buyer.text.includes("GIFT-AB300000") && buyer.text.includes("sale #9030") && buyer.text.includes("sam@exampel.com"));
-  assert.ok(buyer.text.includes("Nothing the website sends the buyer reached them") && buyer.text.includes("may have a phone number") && buyer.text.includes("Correct the buyer's email"));
+  assert.ok(buyer.text.includes("Nothing the website sends the buyer reached them") && buyer.text.includes("has been emailed the buyer's name and phone") && buyer.text.includes("Correct the buyer's email"));
   assert.ok(buyer.text.includes("holiday bonus code, which was going to this same address"));
   assert.equal(gift.subject, "[Sway site] Gift card email not delivered, and the buyer could not be reached (Sway Larimer)");
   assert.ok(gift.text.includes("The buyer could NOT be told") && gift.text.includes("has not been emailed the gift link or the bonus code"));

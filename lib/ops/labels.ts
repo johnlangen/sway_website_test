@@ -87,7 +87,7 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // checkout ended in a purchase (12/4/2026). Variant = location.
     // popup-released = a guest who had closed it got Larimer's sign-up pop-up back (once per visit).
     "popup-shown", "popup-click", "popup-reclick", "popup-closed", "popup-released", "popup-checkout", "popup-purchased",
-    // The one-page checkout (app/components/gift/GiftOnePageCheckout.tsx, 12/10/2026; everyone but
+    // The one-page checkout (app/components/gift/GiftOnePageCheckout.tsx; everyone 12/10-12/16/2026, only ?v=2 since; then everyone but
     // ?v=1, gift links, a pause or the declined-card guard). Its own step names so the step-by-step
     // funnel above isn't inflated. Funnel, once a checkout: one-open (page shown) → one-gift-done
     // (Continue from Your gift) → one-recipient-done (Continue from Who is it for?) →

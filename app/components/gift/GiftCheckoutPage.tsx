@@ -12,7 +12,7 @@ export default function GiftCheckoutPage({ slug }: { slug: string }) {
   return (
     <>
       <HideFloatingWidgets />
-      {/* The one-page checkout, or the step-by-step one for ?v=1, gift links, a pause or the card-testing guard */}
+      {/* The step-by-step checkout with the email code (since 12/16); ?v=2 shows the one-page checkout */}
       <GiftCheckoutChoice
         paused={!giftCheckoutOn()}
         site={{

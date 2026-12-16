@@ -33,7 +33,8 @@ import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
 import { suggestEmail } from "@/lib/emailTypo";
 import { queueBuyerNote } from "./buyerNote";
-import { giftCardBalance, giftCardExists } from "./mindbody";
+import { buyerPhone, giftCardBalance, giftCardExists } from "./mindbody";
+import { opsAlertRecipients } from "@/lib/ops/alertEmail";
 import { RECORD_TTL, type GiftResult, type PurchaseRecord } from "./checkout";
 import { bookPath, giftCheckoutPath, giftReach, giftSite, publicOrigin, WEBSITE_SUPPORT, type GiftSite } from "./sites";
 
@@ -602,13 +603,46 @@ export async function checkReceiptBounced(store: GiftStore, order: string): Prom
   await store.put(`buyer-unreachable:${order}`, to, RECORD_TTL);
   const bonus = r.gift.giftBonus;
   const bonusToBuyer = Boolean(bonus && bonus.email.trim().toLowerCase() === to);
+  // The spa is asked to call or text the buyer for the right address, the way John did it by hand
+  // (12/16/2026, GIFT-8C5D41F7; the Spavia session's step 4). The buyer's name and phone go to the
+  // spa's own inbox, which already gets every sale's note with the buyer's name and email. Replies
+  // go to website support, who fix the order (ops --buyer-fix). Once per order and bad address.
+  const reachAsked = await askSpaToReachBuyer(store, order, { ...r, receipt: r.receipt }, site, to, bonusToBuyer).catch(() => false);
   await alert(store, `gift-buyer-unreachable:${order}`, `Gift card: the buyer's own email address is bad, a person must reach them (${site.name})`, [
     `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId} at ${site.name}: the buyer's receipt to ${to} ${receipt.event}.`,
     `The buyer's own address is bad. Nothing the website sends the buyer reached them: not the receipt, not a "your gift didn't arrive" note${bonusToBuyer ? ", and not the holiday bonus code, which was going to this same address" : ", and not any later note"}. The website can't tell them.`,
-    `A person has to reach the buyer (${r.gift.sender}). Their Mindbody client profile on sale #${r.receipt.saleId} may have a phone number. Ask for the right email address.`,
+    reachAsked
+      ? `${site.name} (${site.contactEmail}) has been emailed the buyer's name and phone and asked to call or text them for the right address and reply with it. Their reply comes here.`
+      : `A person has to reach the buyer (${r.gift.sender}). Their Mindbody client profile on sale #${r.receipt.saleId} may have a phone number. Ask for the right email address. (The email asking ${site.name} to do this didn't send.)`,
     `Then open Gift cards on https://swaywellnessspa.com/ops/, find ${r.result.reference} and use "Correct the buyer's email" (tick that the buyer confirmed it): the same receipt goes to the right address${bonusToBuyer ? ", and so does the holiday bonus email with the same code" : ""}. If the gift email bounced too, correct its address there as well. The gift card itself is purchased in Mindbody and is fine.`,
   ]);
   return "unreachable";
+}
+
+/** The note to the spa: please reach this buyer for the right email address. True once it is sent. */
+async function askSpaToReachBuyer(store: GiftStore, order: string, r: PurchaseRecord & { receipt: NonNullable<PurchaseRecord["receipt"]> }, site: GiftSite, bad: string, bonusToBuyer: boolean): Promise<boolean> {
+  const phone = await buyerPhone(site, r.clientId).catch(() => "");
+  const missed = bonusToBuyer ? "their receipt or their holiday bonus code" : "their receipt";
+  const lines = [
+    `Hi ${site.name} team,`,
+    `A gift card bought on the website needs a quick call. The buyer's own email address bounced, so they never got ${missed}. The gift card itself is purchased and fine.`,
+    `Buyer: ${r.gift.sender}`,
+    `Phone: ${phone || `not on their Mindbody profile (look them up on sale #${r.receipt.saleId})`}`,
+    `Email that bounced: ${bad}`,
+    `Order: ${r.result.reference} · ${money(r.receipt.value)} gift card · Mindbody sale #${r.receipt.saleId}`,
+    `Could you call or text them for the right email address and reply to this email with it? We'll send ${bonusToBuyer ? "the receipt and the bonus code" : "the receipt"} to the right address.`,
+    "Thank you!",
+  ];
+  const sent = await sendOnce(store, `spa-reach-buyer:${order}:${sha256(bad).slice(0, 16)}`, {
+    from: FROM,
+    reply_to: opsAlertRecipients(),
+    to: [site.contactEmail],
+    tags: [{ name: "type", value: "gift-spa-reach-buyer" }],
+    subject: `Please call a gift card buyer: their email bounced (${site.name})`,
+    text: lines.join("\n\n"),
+    html: `<div style="font:14px/1.6 Arial,sans-serif;color:#113D33">${lines.map((l) => `<p style="margin:0 0 10px">${esc(l)}</p>`).join("")}</div>`,
+  });
+  return Boolean(sent?.id);
 }
 
 /**

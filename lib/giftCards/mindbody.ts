@@ -109,6 +109,21 @@ export async function buyerProfile(site: GiftSite, clientId: string): Promise<Bu
   };
 }
 
+/**
+ * The buyer's phone, read-only, for the spa to reach a buyer whose own email bounced
+ * (delivery.ts checkReceiptBounced, 12/16/2026). Mobile first, then home, then work; "" if none.
+ */
+export async function buyerPhone(site: GiftSite, clientId: string): Promise<string> {
+  const r = await mb(site, "/client/clients", { params: { "request.clientIds": clientId, "request.limit": "1" }, timeoutMs: 10000 });
+  const c = Array.isArray(r.Clients) ? (r.Clients[0] as Row | undefined) : undefined;
+  if (!c || String(c.Id) !== clientId) return "";
+  for (const k of ["MobilePhone", "HomePhone", "WorkPhone"]) {
+    const v = String(c[k] ?? "").trim();
+    if (v.replace(/\D/g, "").length >= 7) return v;
+  }
+  return "";
+}
+
 /** A new guest's profile, with no card (the gift's card is charged once and never saved) */
 export async function addBuyer(
   site: GiftSite,
