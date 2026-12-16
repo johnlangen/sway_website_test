@@ -31,6 +31,7 @@ import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
 import { bonusCodeForCard, issueBonusCode, sharedBonusDb, type BonusRecord, type SharedBonusDb } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
+import { suggestEmail } from "@/lib/emailTypo";
 import { queueBuyerNote } from "./buyerNote";
 import { giftCardBalance, giftCardExists } from "./mindbody";
 import { RECORD_TTL, type GiftResult, type PurchaseRecord } from "./checkout";
@@ -579,6 +580,23 @@ export async function checkReceiptBounced(store: GiftStore, order: string): Prom
   if (receipt.state !== "bounced") return receipt.state;
   const site = giftSite(r.gift.slug) as GiftSite;
   const to = receipt.to || buyerAddress(r);
+  // An obvious typo (gmail.con, gamil.com…): the same receipt goes once to the corrected address and
+  // the order keeps it, through the staff correction (which also moves a bonus kept by the buyer).
+  // Spavia 2181155, 12/16/2026 (John, after GIFT-5EDFAE6D: gmail.con got through at Central Park).
+  const fixed = suggestEmail(to);
+  if (fixed && (await store.put(`buyer-typo-tried:${order}`, fixed, RECORD_TTL, true))) {
+    const { correctBuyerEmail } = await import("./corrections");
+    await correctBuyerEmail(store, order, fixed, { typoFixOf: to }).catch(() => null);
+    const now = await store.get<PurchaseRecord>(`purchase:${order}`);
+    if (now?.buyerEmail === fixed) {
+      await alert(store, `gift-buyer-typo-fixed:${order}`, `Gift card: a buyer's email typo was fixed automatically (${site.name})`, [
+        `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId} at ${site.name}: the buyer's receipt to ${to} ${receipt.event}. It looked like a typo, so the same receipt went to ${fixed}${r.gift.giftBonus?.email.trim().toLowerCase() === to ? " (and the holiday bonus email with it, if it had bounced)" : ""}, and the order now uses that address.`,
+        "Nothing to do unless the buyer writes in. If that new address bounces too, a separate alert says so.",
+      ]);
+      // The corrected receipt is checked again in a couple of minutes (noteReceiptToCheck)
+      return "waiting";
+    }
+  }
   // Once per order and address: a corrected address that bounces too is said again
   if ((await store.get<string>(`buyer-unreachable:${order}`)) === to) return "unreachable";
   await store.put(`buyer-unreachable:${order}`, to, RECORD_TTL);

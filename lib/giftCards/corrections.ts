@@ -101,6 +101,9 @@ export type OpsSendOptions = {
   typoOk?: boolean;
   /** Send "[Preview]" to this staff address only and change nothing */
   previewTo?: string;
+  /** Internal only (never read from a request): the receipt check's automatic fix of an obvious typo.
+   *  Lets correctBuyerEmail use suggestEmail(this) without a buyer's confirmation, and nothing else. */
+  typoFixOf?: string;
 };
 
 const STAFF_DOMAINS = ["swaywellnessspa.com", "spaviadayspa.com"];
@@ -619,7 +622,9 @@ async function correctBuyer(store: GiftStore, order: string, email: string, o: O
   const was = firstTo(sent) || buyerAddress(r);
   if (!BOUNCED.includes(sent.lastEvent || ""))
     return refuse("The buyer's receipt did not bounce, so their address is not known to be bad and nothing was changed. To send the buyer the gift again, use Send the gift again and choose the buyer's address.", 409, { was });
-  const address = checkAddress(email, [], o);
+  // The receipt check's automatic typo fix: only the one suggestion for the address that bounced
+  const typoFix = o.typoFixOf && o.typoFixOf === was && suggestEmail(was) === normalizeEmail(email) ? [normalizeEmail(email)] : [];
+  const address = checkAddress(email, typoFix, o);
   if ("refusal" in address) return address.refusal;
   const { to } = address;
   if (to === was) return refuse("That's the address that bounced. Check it for a typo.", 400, { was });

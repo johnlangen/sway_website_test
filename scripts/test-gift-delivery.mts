@@ -1209,5 +1209,36 @@ await ok("guest wording: a website problem points to website support, not the fr
   await assert.rejects(giftAccess(store, "f".repeat(64)), (e: Error) => e.message.includes(`email ${WEBSITE_SUPPORT}`) && !/call/i.test(e.message));
 });
 
+await ok("the buyer's own receipt bounces on an obvious typo: the same receipt goes once to the corrected address and the order keeps it (Spavia 2181155)", async () => {
+  await purchase("ab400000", { recipientEmail: "tina@example.com", giftBonus: { who: "self", name: "Jay", email: "jay@gmail.con", date: today() } }, 9040, "jay@gmail.con");
+  await fulfillGift(store, "ab400000");
+  const original = mail("ab400000", "receipt")!;
+  events.set(original.id, "bounced");
+  events.set(mail("ab400000", "bonusmail")!.id, "bounced");
+  await due("receipt:ab400000", "bonusmail:ab400000");
+  const before = sent.length;
+  let outcome = "";
+  const mails = await alertsDuring(async () => {
+    outcome = await checkReceiptBounced(store, "ab400000");
+  });
+  assert.equal(outcome, "waiting", "the corrected receipt is checked again, like the first");
+  const out = sent.slice(before).filter((s) => !s.subject.startsWith("[Sway site]"));
+  assert.deepEqual(out.map((s) => s.to[0]), ["jay@gmail.com", "jay@gmail.com"], "the receipt and the bonus email kept for the buyer, nothing else");
+  assert.deepEqual([out[0].subject, out[0].text], [original.subject, original.text], "the same receipt");
+  assert.equal((await store.get<{ buyerEmail?: string }>("purchase:ab400000"))!.buyerEmail, "jay@gmail.com");
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].subject, "[Sway site] Gift card: a buyer's email typo was fixed automatically (Sway Larimer)");
+  assert.ok(mails[0].text.includes("jay@gmail.con") && mails[0].text.includes("jay@gmail.com") && mails[0].text.includes("Nothing to do"));
+  // Once only: if the corrected address bounces too, a person is asked to reach the buyer
+  events.set(out[0].id, "bounced");
+  await due("receipt:ab400000");
+  const second = await alertsDuring(async () => {
+    outcome = await checkReceiptBounced(store, "ab400000");
+  });
+  assert.equal(outcome, "unreachable");
+  assert.equal(sent.filter((s) => s.to[0] === "jay@gmail.com" && !s.subject.startsWith("[Sway site]")).length, 2, "never resent automatically twice");
+  assert.ok(second[0].subject.includes("a person must reach them"));
+});
+
 globalThis.fetch = realFetch;
 console.log(`\n${n} checks passed`);

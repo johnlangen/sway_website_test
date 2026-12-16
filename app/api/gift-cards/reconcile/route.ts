@@ -30,7 +30,8 @@ export const maxDuration = 120;
  *
  * Since 12/15/2026 (from the Spavia site; none of it touches how a payment is settled):
  *   - the buyer's own receipt is checked in the same pass: a bounce means the buyer can't be reached
- *     by email at all, and alerts the team once (checkReceiptBounced);
+ *     by email at all, and alerts the team once (checkReceiptBounced). Since 12/16 (Spavia 2181155) an
+ *     obvious typo (gmail.con) is fixed instead: the same receipt goes once to the corrected address;
  *   - each new card is looked up in Mindbody 10 minutes after the sale, read-only, and a charged card
  *     Mindbody doesn't have alerts the team once (checkGiftCard; Spavia 7b9bb8d, 940969e);
  *   - the note on the buyer's Mindbody profile is written here, never in the guest's request
