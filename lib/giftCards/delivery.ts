@@ -28,7 +28,7 @@ import { giftDeliveryLabel } from "./schedule";
 import { giftBarcodeUrl } from "./barcode";
 import { giftEmail, receiptEmail, formatCode, holidayBonusEmail, withBonusLine, giftBouncedEmail, esc, money } from "./emails";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
-import { issueBonusCode } from "./bonus";
+import { bonusCodeForCard, issueBonusCode } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
 import { RECORD_TTL, type GiftResult, type PurchaseRecord } from "./checkout";
@@ -53,7 +53,7 @@ export type IssuedGift = {
   barcodeSvg?: string;
 };
 
-type Delivery = {
+export type Delivery = {
   firstAttempt: number;
   state: "pending" | "sent" | "needs_help";
   id?: string;
@@ -62,16 +62,16 @@ type Delivery = {
   payload: Record<string, unknown>;
 };
 
-const FROM = "Sway Wellness <contact@swaywellnessspa.com>";
-const BAD_EVENTS = ["bounced", "failed", "suppressed", "canceled"];
+export const FROM = "Sway Wellness <contact@swaywellnessspa.com>";
+export const BAD_EVENTS = ["bounced", "failed", "suppressed", "canceled"];
 /** Resend events that mean the recipient's mail server has it */
-const ARRIVED_EVENTS = ["delivered", "opened", "clicked", "complained"];
+export const ARRIVED_EVENTS = ["delivered", "opened", "clicked", "complained"];
 
 /** A gift email to check once it has gone out (the reconcile job reads this list) */
 export type GiftToConfirm = { order: string; slug: string; at: number };
 const CONFIRM_LIST = "confirm";
 /** A gift sent right away is checked this long after: enough for a bad address to bounce */
-const CONFIRM_AFTER = 2 * 60000;
+export const CONFIRM_AFTER = 2 * 60000;
 
 export async function giftAccess(store: GiftStore, token: string): Promise<IssuedGift> {
   if (!/^[a-f0-9]{64}$/.test(token)) throw new GiftError("gift", "This gift link isn't valid.", 404);
@@ -80,7 +80,8 @@ export async function giftAccess(store: GiftStore, token: string): Promise<Issue
   return gift;
 }
 
-async function sendOnce(store: GiftStore, key: string, payload: Record<string, unknown>): Promise<Delivery | null> {
+/** Exported for the staff tools in corrections.ts (12/15/2026); every email still goes through here. */
+export async function sendOnce(store: GiftStore, key: string, payload: Record<string, unknown>): Promise<Delivery | null> {
   let delivery = await store.get<Delivery>(key);
   if (!delivery?.id) {
     const owner = randomUUID();
@@ -140,31 +141,14 @@ async function sendOnce(store: GiftStore, key: string, payload: Record<string, u
 
 const dateIn = (ms: number, zone: string) => new Date(ms).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: zone });
 
-/** Issues the gift and sends (or schedules) its email and the buyer's receipt. Safe to repeat. */
-export async function fulfillGift(store: GiftStore, order: string): Promise<GiftResult> {
-  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
-  if (!r?.receipt || r.result.state !== "purchased") throw new GiftError("gift", "Purchase confirmation is still pending.", 409);
+/**
+ * What every email about one gift is built from: the spa block, the gift's own details and its
+ * private link. Used by fulfillGift and by the staff corrections (corrections.ts), so a corrected
+ * email is drawn from exactly the same parts as the first one.
+ */
+export function giftMailBase(r: PurchaseRecord & { receipt: NonNullable<PurchaseRecord["receipt"]> }, site: GiftSite) {
   const q = r.gift;
-  const site = giftSite(q.slug) as GiftSite;
   const design = q.product.designs.find((d) => d.id === q.designId) ?? q.product.designs[0];
-  const gift: IssuedGift = {
-    slug: site.slug,
-    spa: site.name,
-    address: site.address,
-    // How to reach the spa: its phone, or its email where there is no phone line yet
-    phone: giftReach(site),
-    title: q.title,
-    recipient: q.recipient,
-    sender: q.sender,
-    message: q.message,
-    value: r.receipt.value,
-    barcode: r.receipt.barcode,
-    image: design.image,
-    printImage: design.printImage,
-    terms: `${GIFT_CARD_TERMS}${q.product.terms ? `\n\n${q.product.terms}` : ""}`,
-  };
-  await store.put(`issued:${sha256(r.token)}`, gift, RECORD_TTL);
-
   const origin = publicOrigin();
   const giftUrl = `${origin}${giftCheckoutPath(site.slug)}#gift=${r.token}`;
   const spa = {
@@ -190,6 +174,34 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     logoUrl: `${origin}/gift-cards/sway-logo-white.png`,
     barcodeUrl: giftBarcodeUrl(origin, r.receipt.barcode),
   };
+  return { design, giftUrl, spa, base };
+}
+
+/** Issues the gift and sends (or schedules) its email and the buyer's receipt. Safe to repeat. */
+export async function fulfillGift(store: GiftStore, order: string): Promise<GiftResult> {
+  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
+  if (!r?.receipt || r.result.state !== "purchased") throw new GiftError("gift", "Purchase confirmation is still pending.", 409);
+  const q = r.gift;
+  const site = giftSite(q.slug) as GiftSite;
+  const { design, giftUrl, spa, base } = giftMailBase({ ...r, receipt: r.receipt }, site);
+  const gift: IssuedGift = {
+    slug: site.slug,
+    spa: site.name,
+    address: site.address,
+    // How to reach the spa: its phone, or its email where there is no phone line yet
+    phone: giftReach(site),
+    title: q.title,
+    recipient: q.recipient,
+    sender: q.sender,
+    message: q.message,
+    value: r.receipt.value,
+    barcode: r.receipt.barcode,
+    image: design.image,
+    printImage: design.printImage,
+    terms: `${GIFT_CARD_TERMS}${q.product.terms ? `\n\n${q.product.terms}` : ""}`,
+  };
+  await store.put(`issued:${sha256(r.token)}`, gift, RECORD_TTL);
+
   const scheduled = Boolean(q.scheduledAt && Date.parse(q.scheduledAt) > Date.now());
   const deliveryLabel = q.scheduledAt ? giftDeliveryLabel(q.deliveryDate, true, site.zone) : "Right after purchase";
   // Holiday bonus (lib/holidayBonus.ts), fixed at quote time. The same card always gets the same
@@ -282,14 +294,18 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
       `Paid: ${money(r.receipt.amount)} · Mindbody sale #${r.receipt.saleId}`,
       ...(bonus ? [`Holiday bonus (free ${HOLIDAY_BONUS.treatment}): to ${bonus.name} (${bonus.email}), ${bonusWhen}${bonusCode ? `. Code ${bonusCode}, look it up in Atlas under Holiday Bonus` : ""}`] : []),
     ];
+    // The gift itself, for the desk to open, download or print and pass on when a guest typed the
+    // recipient's address wrong (the Spavia site, 11/30/2026: Mindbody's store let the desk pull
+    // the graphic, website gifts didn't)
+    const deskLine = "View, download or print the gift card (to pass it on if the recipient's email was wrong):";
     const deskNote = await sendOnce(store, `spa-notice:${order}`, {
       from: FROM,
       reply_to: r.email,
       to: [site.contactEmail],
       tags: [{ name: "type", value: "gift-spa-notice" }],
       subject: `Online gift card: ${money(r.receipt.value)} for ${q.recipient}`,
-      text: lines.join("\n"),
-      html: `<div style="font:14px/1.6 Arial,sans-serif;color:#113D33">${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("")}</div>`,
+      text: [...lines, "", deskLine, giftUrl].join("\n"),
+      html: `<div style="font:14px/1.6 Arial,sans-serif;color:#113D33">${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("")}<p style="margin:16px 0 8px">${esc(deskLine)}<br><a href="${giftUrl}" style="color:#113D33;font-weight:bold">Open the gift card</a></p></div>`,
     });
     deskNotePending = !deskNote?.id && deskNote?.state !== "needs_help";
   } catch {
@@ -409,45 +425,22 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
   const shell = (paragraphs: string[]) => `<div style="max-width:560px;margin:0 auto;padding:32px 24px;font:15px/1.6 Helvetica,Arial,sans-serif;color:#113D33">${paragraphs.map((p) => `<p>${p}</p>`).join("")}</div>`;
 
   if (BAD_EVENTS.includes(giftEvent) || BAD_EVENTS.includes(bonusEvent)) {
-    const what = [BAD_EVENTS.includes(giftEvent) && `the gift email to ${q.recipientEmail} ${giftEvent}`, BAD_EVENTS.includes(bonusEvent) && `the holiday bonus email to ${q.giftBonus?.email} ${bonusEvent}`].filter(Boolean).join("; ");
+    const giftBad = BAD_EVENTS.includes(giftEvent);
+    const bonusBad = BAD_EVENTS.includes(bonusEvent);
+    // The buyer first (so the alert can say what they already have), then the team
+    const giftTold = giftBad ? await notifyBuyerBounced(store, order).catch(() => false) : false;
+    // The bonus code: in the gift's note when both went to the same address, else in a note of its own
+    const bonusTold = bonusBad ? await notifyBuyerBonusBounced(store, order).catch(() => false) : false;
+    const what = [giftBad && `the gift email to ${q.recipientEmail} ${giftEvent}`, bonusBad && `the holiday bonus email to ${q.giftBonus?.email} ${bonusEvent}`].filter(Boolean).join("; ");
+    const bonusLine = !bonusBad
+      ? ""
+      : bonusTold
+        ? ` The buyer${giftBad ? "" : ` (${r.email})`} also has the holiday bonus code to forward. To send it to a corrected address yourself, use Gift cards on /ops/.`
+        : ` The buyer does not have the bonus code (it went to their own address, or the note didn't send): ask the buyer (${r.email}) for a working address, then send it from Gift cards on /ops/ or read them the code from Atlas (Holiday Bonus).`;
     await alert(store, `gift-bounced:${order}`, `Gift card email not delivered (${site.name})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${what}.`,
-      `The gift card is purchased in Mindbody.${BAD_EVENTS.includes(giftEvent) ? ` The buyer (${r.email}) has been emailed the gift link to forward to the right address, so there is nothing to do unless they reply: ${giftUrl}` : ` Ask the buyer (${r.email}) for a working address for the bonus and send them the code from Atlas (Holiday Bonus).`}`,
+      `The gift card is purchased in Mindbody.${giftBad ? ` The buyer (${r.email}) ${giftTold ? "has been emailed" : "should have been emailed (the note didn't send: check)"} the gift link to forward to the right address, so there is nothing to do unless they reply: ${giftUrl}` : ""}${bonusLine}`,
     ]);
-    if (BAD_EVENTS.includes(giftEvent)) {
-      // The branded note (emails.ts giftBouncedEmail). Told later than two days after buying (a
-      // scheduled gift, or a backlog): one calm follow-up line with the purchase date, no apology.
-      const design = q.product.designs.find((d) => d.id === q.designId) ?? q.product.designs[0];
-      const late = Date.now() - r.startedAt > 2 * 86400000;
-      const note = giftBouncedEmail({
-        spa: { name: site.name },
-        senderName: q.sender,
-        recipientName: q.recipient,
-        bouncedEmail: q.recipientEmail,
-        value: r.receipt.value,
-        artworkUrl: design ? absoluteArtwork(design.image) : undefined,
-        giftUrl,
-        // The gift page offers "send it to a different email" while this bounce stands (giftResendFor)
-        resendUrl: `${giftUrl}&resend=1`,
-        bonusSameAddress: Boolean(q.giftBonus && q.giftBonus.email === q.recipientEmail),
-        logoUrl: `${publicOrigin()}/gift-cards/sway-logo-white.png`,
-        lateSince: late ? new Date(r.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: site.timezone }) : undefined,
-      });
-      await store.put(`resend-token:${sha256(r.token)}`, order, RECORD_TTL);
-      // One notice per bounced address: if a corrected address bounces too, the buyer hears again.
-      // The first keeps the original key, so a recheck of the first bounce never sends a copy.
-      const bouncedAddress = q.recipientEmail.trim().toLowerCase();
-      const firstBounced = await store.get<string>(`bounced-address:${order}`);
-      if (!firstBounced) await store.put(`bounced-address:${order}`, bouncedAddress, RECORD_TTL);
-      const noticeKey = !firstBounced || firstBounced === bouncedAddress ? `bounced:${order}` : `bounced:${order}:${sha256(bouncedAddress).slice(0, 16)}`;
-      await sendOnce(store, noticeKey, {
-        from: FROM,
-        reply_to: site.contactEmail,
-        to: [r.email],
-        tags: [{ name: "type", value: "gift-bounced" }],
-        ...note,
-      });
-    }
     return "failed";
   }
   if (!ARRIVED_EVENTS.includes(giftEvent)) return "waiting";
@@ -477,7 +470,122 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
   return notice?.id ? "notified" : "waiting";
 }
 
-// ---------------------------------------------------------------- printable PDF
+// ---------------------------------------------------------------- a bounce, told to the buyer
+/** A "[Preview]" of an email to a staff address: sent right away, recorded nowhere, changes nothing. */
+export async function sendPreview(payload: Record<string, unknown>, previewTo: string): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false;
+  const { scheduled_at: _later, ...now } = payload;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...now, to: [previewTo], subject: `[Preview] ${String(now.subject ?? "")}`, tags: [{ name: "type", value: "gift-preview" }] }),
+      signal: AbortSignal.timeout(15000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The gift email bounced: the buyer gets one branded note (emails.ts giftBouncedEmail) with the
+ * address that bounced and the gift link to forward. When the holiday bonus went to the same
+ * address it bounced too, so its code rides along in this note (the Spavia site's f56fbfa, ported
+ * 12/15/2026: Sway's note told the buyer to share a bonus code it never showed). One notice per
+ * bounced address. `previewTo` sends the same note to a staff address only and changes nothing.
+ * True once the note is with the mail service.
+ */
+export async function notifyBuyerBounced(store: GiftStore, order: string, previewTo?: string): Promise<boolean> {
+  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
+  const sent = await store.get<Delivery>(`delivery:${order}`);
+  if (!r?.receipt || !sent?.payload || !r.email) return false;
+  const q = r.gift;
+  const site = giftSite(q.slug) as GiftSite;
+  const giftUrl = `${publicOrigin()}${giftCheckoutPath(site.slug)}#gift=${r.token}`;
+  const bouncedAddress = q.recipientEmail.trim().toLowerCase();
+  const sameAddress = Boolean(q.giftBonus && q.giftBonus.email.trim().toLowerCase() === bouncedAddress);
+  const bonusCode = sameAddress ? await bonusCodeForCard(store, site, r.receipt.barcode).catch(() => undefined) : undefined;
+  // Told later than two days after buying (a scheduled gift, or a backlog): one calm follow-up
+  // line with the purchase date, no apology.
+  const design = q.product.designs.find((d) => d.id === q.designId) ?? q.product.designs[0];
+  const late = Date.now() - r.startedAt > 2 * 86400000;
+  const note = giftBouncedEmail({
+    spa: { name: site.name },
+    senderName: q.sender,
+    recipientName: q.recipient,
+    bouncedEmail: q.recipientEmail,
+    value: r.receipt.value,
+    artworkUrl: design ? absoluteArtwork(design.image) : undefined,
+    giftUrl,
+    // The gift page offers "send it to a different email" while this bounce stands (giftResendFor)
+    resendUrl: `${giftUrl}&resend=1`,
+    ...(bonusCode ? { bonus: { code: bonusCode } } : {}),
+    logoUrl: `${publicOrigin()}/gift-cards/sway-logo-white.png`,
+    lateSince: late ? new Date(r.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: site.timezone }) : undefined,
+  });
+  const payload = { from: FROM, reply_to: site.contactEmail, to: [r.email], tags: [{ name: "type", value: "gift-bounced" }], ...note };
+  if (previewTo) return sendPreview(payload, previewTo);
+  await store.put(`resend-token:${sha256(r.token)}`, order, RECORD_TTL);
+  // One notice per bounced address: if a corrected address bounces too, the buyer hears again.
+  // The first keeps the original key, so a recheck of the first bounce never sends a copy.
+  const firstBounced = await store.get<string>(`bounced-address:${order}`);
+  if (!firstBounced) await store.put(`bounced-address:${order}`, bouncedAddress, RECORD_TTL);
+  const noticeKey = !firstBounced || firstBounced === bouncedAddress ? `bounced:${order}` : `bounced:${order}:${sha256(bouncedAddress).slice(0, 16)}`;
+  const notice = await sendOnce(store, noticeKey, payload);
+  // The buyer has the bonus code for this address: the bonus's own bounce needs no second note
+  if (notice?.id && bonusCode) await store.put(`bonus-covered:${order}`, bouncedAddress, RECORD_TTL);
+  return Boolean(notice?.id);
+}
+
+/**
+ * The holiday bonus email bounced: the buyer gets that same email once, with a line on top saying
+ * it bounced and to forward it, so the code isn't lost (the Spavia site's f56fbfa, after a guest
+ * there never got a code that had bounced; Sway only alerted the team). Skipped when the gift's own
+ * bounce note already carried the code for this address, and when the bonus went to the buyer's own
+ * address (a note there would bounce too: the alert asks a person). One notice per bounced address.
+ * `previewTo` sends it to a staff address only and changes nothing. True once the buyer has the code.
+ */
+export async function notifyBuyerBonusBounced(store: GiftStore, order: string, previewTo?: string): Promise<boolean> {
+  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
+  const sent = await store.get<Delivery>(`bonusmail:${order}`);
+  if (!r?.receipt || !sent?.id || !sent.payload || !r.email) return false;
+  const site = giftSite(r.gift.slug) as GiftSite;
+  const to = String((sent.payload.to as string[] | undefined)?.[0] || r.gift.giftBonus?.email || "")
+    .trim()
+    .toLowerCase();
+  if (!previewTo && (await store.get<string>(`bonus-covered:${order}`)) === to) return true;
+  if (!previewTo && to === r.email.trim().toLowerCase()) return false;
+  const name = r.gift.giftBonus?.name || r.gift.recipient;
+  const lead = `The email with the holiday bonus code for ${name} bounced (${to}). The address may have a typo. Forward this email to ${name} at the right address: the code below is theirs.`;
+  const help = "Questions? Just reply to this email.";
+  const top = `<div style="max-width:560px;margin:0 auto;padding:24px 24px 0;font:15px/1.6 Helvetica,Arial,sans-serif;color:#113D33;"><p style="margin:0;">${esc(lead)}</p><p style="margin:8px 0 0;">${help}</p></div>`;
+  const payload = {
+    from: FROM,
+    reply_to: site.contactEmail,
+    to: [r.email],
+    tags: [{ name: "type", value: "gift-bonus-bounced" }],
+    subject: `Your holiday bonus for ${name} didn't reach their inbox`,
+    text: `${lead}\n\n${help}\n\n---\n\n${String(sent.payload.text ?? "")}`,
+    html: String(sent.payload.html ?? "").replace(/(<body[^>]*>)/, (body) => body + top),
+  };
+  if (previewTo) return sendPreview(payload, previewTo);
+  const first = await store.get<string>(`bonus-bounced-address:${order}`);
+  if (!first) await store.put(`bonus-bounced-address:${order}`, to, RECORD_TTL);
+  const notice = await sendOnce(store, !first || first === to ? `bonus-bounced:${order}` : `bonus-bounced:${order}:${sha256(to).slice(0, 16)}`, payload);
+  if (notice?.id) await store.put(`bonus-covered:${order}`, to, RECORD_TTL);
+  return Boolean(notice?.id);
+}
+
+/** Has the bonus email bounced? If so the buyer gets the code to forward (once per address). Never sends the bonus itself. */
+export async function checkBonusBounced(store: GiftStore, order: string): Promise<"none" | "ok" | "told" | "failed"> {
+  const b = await store.get<Delivery>(`bonusmail:${order}`);
+  if (!b?.id || !b.payload) return "none";
+  const now = await sendOnce(store, `bonusmail:${order}`, b.payload);
+  if (!BAD_EVENTS.includes(now?.lastEvent || "")) return "ok";
+  return (await notifyBuyerBonusBounced(store, order)) ? "told" : "failed";
+}
+
 // ---------------------------------------------------------------- a bounced gift, sent again
 const RESEND_LIMIT = 3;
 const BOUNCED = ["bounced", "failed", "suppressed"];

@@ -237,3 +237,51 @@ export async function bonusCodes(store: GiftStore): Promise<BonusRecord[]> {
   const rows = await Promise.all(codes.map((c) => store.get<BonusRecord>(`bonus:code:${c}`)));
   return rows.filter((r): r is BonusRecord => !!r).sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
+
+// ---------------------------------------------------------------- after it's issued (staff tools, 12/15/2026)
+/** The code already issued for a card, if any. Read-only: never issues one. */
+export async function bonusCodeForCard(store: GiftStore, site: Pick<GiftSite, "siteId">, barcode: string): Promise<string | undefined> {
+  return (await store.get<string>(`bonus:card:${site.siteId}:${barcode}`)) || undefined;
+}
+
+/**
+ * The bonus email was sent to a corrected address (or the recipient's name was corrected): the
+ * card's bonus record follows it, in the gift store's copy AND in the shared database, so the
+ * desk's Atlas screen shows where it went (the Spavia site's setBonusRecipientEmail). Only
+ * `recipient_name`, `recipient_email` and `delivery_date` can be set. Never issues, voids or
+ * changes a code. Returns what was updated; `shared: false` means Atlas still shows the old value.
+ */
+export async function setBonusRecipient(
+  store: GiftStore,
+  site: Pick<GiftSite, "siteId">,
+  barcode: string,
+  fields: { recipient_name?: string; recipient_email?: string; delivery_date?: string },
+  shared: SharedBonusDb | null = sharedBonusDb(),
+): Promise<{ code?: string; local: boolean; shared: boolean }> {
+  const code = await bonusCodeForCard(store, site, barcode);
+  if (!code) return { local: false, shared: false };
+  const set: Record<string, string> = {};
+  if (fields.recipient_name?.trim()) set.recipient_name = fields.recipient_name.trim();
+  if (fields.recipient_email?.trim()) set.recipient_email = fields.recipient_email.trim().toLowerCase();
+  if (fields.delivery_date && /^\d{4}-\d{2}-\d{2}$/.test(fields.delivery_date)) set.delivery_date = fields.delivery_date;
+  if (!Object.keys(set).length) return { code, local: false, shared: false };
+  let local = false;
+  const record = await store.get<BonusRecord>(`bonus:code:${code}`);
+  if (record) {
+    await store.put(`bonus:code:${code}`, { ...record, ...set }, TTL);
+    local = true;
+  }
+  let inShared = false;
+  if (shared) {
+    try {
+      // Only this site's own code (the contract keys a card by its barcode alone)
+      if ((await shared<string | null>(["HGET", `bonus:code:${code}`, "site_id"])) === String(site.siteId)) {
+        await shared<number>(["HSET", `bonus:code:${code}`, ...Object.entries(set).flat()]);
+        inShared = true;
+      }
+    } catch {
+      /* reported to the caller as shared: false */
+    }
+  }
+  return { code, local, shared: inShared };
+}

@@ -129,3 +129,36 @@ export function giftStore(): GiftStore {
   if (!process.env.VERCEL && process.env.NODE_ENV !== "production") return (cached = memoryStore());
   throw new GiftError("unavailable", "Gift cards can't be purchased online right now. Please use the Mindbody link below.", 503);
 }
+
+/**
+ * Every record whose key starts with `start` (e.g. "purchase:"), read in batches: one SCAN page of
+ * keys, then one MGET per 100 (the Spavia site's ops lookup, 668a32d: one read per order had grown
+ * past the time limit). For the staff lookup only (lib/giftCards/lookup.ts): the checkout itself
+ * never scans. Keys come back without the sway:gift:v1: prefix. Read-only.
+ */
+export async function giftScan<T>(start: string): Promise<{ key: string; value: T }[]> {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const out = new Map<string, T>();
+  if (url && token) {
+    const r = new Redis({ url, token });
+    // Only what an order id or a key name is made of: never a pattern character from outside
+    const match = `${PREFIX}${start.replace(/[^A-Za-z0-9:_-]/g, "")}*`;
+    let cursor = "0";
+    do {
+      const [next, keys] = await r.scan(cursor, { match, count: 1000 });
+      cursor = String(next);
+      for (let i = 0; i < keys.length; i += 100) {
+        const batch = keys.slice(i, i + 100);
+        const values = await r.mget<(T | null)[]>(...batch);
+        batch.forEach((key, n) => {
+          const value = values[n];
+          if (value !== null && value !== undefined) out.set(key.slice(PREFIX.length), value);
+        });
+      }
+    } while (cursor !== "0");
+  } else if (!process.env.VERCEL && process.env.NODE_ENV !== "production") {
+    for (const [key, e] of mem) if (key.startsWith(start) && Date.now() <= e.exp) out.set(key, structuredClone(e.v) as T);
+  } else throw new GiftError("unavailable", "The gift card records can't be read right now.", 503);
+  return [...out].map(([key, value]) => ({ key, value }));
+}

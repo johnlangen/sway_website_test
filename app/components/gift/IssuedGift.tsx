@@ -89,7 +89,8 @@ export default function IssuedGift({ slug, token }: { slug: string; token: strin
     <section className="mt-6" aria-label="Your gift card">
       {resent && (
         <p role="status" className="mb-4 rounded-xl bg-[#E9EDDF] p-4 text-sm font-semibold">
-          Sent. Your gift is on its way to {resent}.
+          Sent to <span className="break-all">{resent}</span>. It should reach {gift?.recipient ?? "them"} in a minute or two. If it doesn&rsquo;t show up, have them check spam or
+          promotions.
         </p>
       )}
       {resend && gift && (

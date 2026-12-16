@@ -160,9 +160,25 @@ export function giftBouncedEmail(i: {
   lateSince?: string;
   /** The gift page with its "send it to a different email" form open (12/10/2026, the Spavia site's 12/9) */
   resendUrl?: string;
-  /** The holiday bonus code went to the same (bounced) address: it isn't resent, the buyer shares it */
+  /** Kept for older callers; says nothing by itself. The note only talks about a bonus code it
+   *  actually shows (`bonus`): until 12/15/2026 it told the buyer to share a code it never gave. */
   bonusSameAddress?: boolean;
+  /** The holiday bonus code went to the same address and bounced too: it rides along here, so
+   *  forwarding this one email shares both (the Spavia site's f56fbfa) */
+  bonus?: { code: string };
 }): RenderedEmail {
+  const bonusRow = i.bonus
+    ? `<tr><td style="padding:16px 32px 0;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${CREAM};border:1px solid #B08D57;border-radius:12px;">
+<tr><td style="padding:18px 24px;text-align:center;">
+<div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#B08D57;">Holiday bonus code</div>
+<div style="margin-top:8px;font-size:24px;letter-spacing:4px;font-family:'Courier New',monospace;color:${FOREST};">${esc(i.bonus.code)}</div>
+<div style="margin-top:8px;font-size:14px;line-height:1.5;color:${MUTED};">One complimentary ${HOLIDAY_BONUS.treatment}, valid ${HOLIDAY_BONUS.windowLabel}, only at ${esc(i.spa.name)}. It went to the same address, so it&#39;s here too.</div>
+</td></tr>
+</table>
+</td></tr>`
+    : "";
+  const bonusShare = i.bonus ? ` The bonus code above goes with it: they call ${i.spa.name} to book and bring the code.` : "";
   const lateLine = i.lateSince
     ? `We're following up on your purchase from ${i.lateSince}. If you've already shared your gift with ${i.recipientName}, you're all set.`
     : "";
@@ -184,21 +200,22 @@ ${lateLine ? `<p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:${F
 </td></tr>
 </table>
 </td></tr>
+${bonusRow}
 ${
   i.resendUrl
     ? `<tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>Send it to the right address</strong><br>
-Your gift card is purchased and ready. Enter ${esc(i.recipientName)}&#39;s correct email and we&#39;ll send it right away.${i.bonusSameAddress ? " Your holiday bonus code isn&#39;t resent: share it with them yourself." : ""}
+Your gift card is purchased and ready. Enter ${esc(i.recipientName)}&#39;s correct email and we&#39;ll send it right away.${i.bonus ? " The bonus code above isn&#39;t resent: share it with them yourself." : ""}
 </td></tr>
 <tr><td style="padding:22px 32px 0;text-align:center;">${button(i.resendUrl, "Send to a different email")}</td></tr>
 <tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>Or share it yourself</strong><br>
-Forward this email to ${esc(i.recipientName)}, or send them the link below. They can view, download or print the gift card from it.
+Forward this email to ${esc(i.recipientName)}, or send them the link below. They can view, download or print the gift card from it.${esc(bonusShare)}
 <div style="margin-top:12px;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(i.giftUrl)}" style="color:${FOREST};">${esc(i.giftUrl)}</a></div>
 </td></tr>`
     : `<tr><td style="padding:24px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>How to share it</strong><br>
-Your gift card is purchased and ready. Forward this email to ${esc(i.recipientName)} at the right address, or send them the link below. They can view, download or print the gift card from it.
+Your gift card is purchased and ready. Forward this email to ${esc(i.recipientName)} at the right address, or send them the link below. They can view, download or print the gift card from it.${esc(bonusShare)}
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.giftUrl, "Open the gift card")}
 <div style="margin-top:14px;font-size:12px;line-height:1.5;color:${MUTED};word-break:break-all;">${esc(i.giftUrl)}</div>
@@ -212,6 +229,12 @@ Questions? Just reply to this email.<br>
     `${i.senderName}, we couldn't deliver your ${what} from ${i.spa.name} to ${i.recipientName}.`,
     `The email to ${i.bouncedEmail} bounced. The address may have a typo.`,
     ...(lateLine ? [lateLine] : []),
+    ...(i.bonus
+      ? [
+          `\nHoliday bonus code: ${i.bonus.code}`,
+          `One complimentary ${HOLIDAY_BONUS.treatment}, valid ${HOLIDAY_BONUS.windowLabel}, only at ${i.spa.name}. It went to the same address, so it's here too. They call ${i.spa.name} to book and bring the code.`,
+        ]
+      : []),
     ...(i.resendUrl
       ? [`\nYour gift card is purchased and ready. Send it to ${i.recipientName}'s correct email here:`, i.resendUrl, `\nOr forward this email, or send them this link to view, download or print it:`]
       : [`\nYour gift card is purchased and ready. Forward this email to ${i.recipientName} at the right address, or send them this link to view, download or print it:`]),
