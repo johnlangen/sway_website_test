@@ -109,12 +109,12 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
       },
     },
     // Contract 102 "Remedy Room Membership | 4 Sessions": the regular contract, set on 11/23/2026 to
-    // start 2027-02-05 until the spa opens (John, after the owner asked for one contract rather than
+    // start 2027-02-05 (moved in Mindbody to 2027-03-05 by 12/15/2026; `opens` below follows Mindbody) until the spa opens (John, after the owner asked for one contract rather than
     // a separate pre-opening copy; that copy, 145, was made the same day and retired). $49 = "The
     // Remedy Room Experience | 40 min" in Union Market's Mindbody. AT OPENING the owner switches 102
     // back to "on the sale date" in Mindbody; nothing changes here (see lib/launchFounding.ts). If the
     // opening date moves, change `opens` (and the date on the contracts in Mindbody).
-    remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "2027-02-05" },
+    remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "2027-03-05" },
     // Contract 120 "Aescape Premier Membership 2 sessions x 60 min $99": the regular contract (the
     // same one Larimer sells), set on 12/15/2026 to sold online + start 2027-04-01, the date the
     // founding contracts carried that day, with agreement terms adapted from contract 102's (two

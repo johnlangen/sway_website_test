@@ -151,7 +151,7 @@ ok("the Remedy Room membership sells only on the Remedy Room contract, at its pr
   const opened = checkFoundingContract(onSale, "remedy", 99, "2027-02-05", "2027-02-05");
   assert.equal(opened.ok && opened.contract.startDate, "2027-02-05");
   assert.equal(opened.ok && opened.contract.fixedStart, false);
-  assert.equal(LAUNCH_SITES["union-market"].remedyRoom?.opens, "2027-02-05");
+  assert.equal(LAUNCH_SITES["union-market"].remedyRoom?.opens, "2027-03-05");
   // a founding tier on the sale date is still allowed, as before
   assert.equal(checkFoundingContract({ ...base, ClientsChargedOn: "OnSaleDate", ClientsChargedOnSpecificDate: null }, "essential", 89, today).ok, true);
   // once the fixed date has passed it starts the day it is bought
