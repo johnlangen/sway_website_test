@@ -2470,6 +2470,19 @@ body {
   font-size: 13px;
 }
 
+/* Membership checkout on phones (MembershipCheckout.tsx ActionBar): the step's main button is
+   pinned to the bottom of the screen. Keep a focused field or a tabbed-to link clear of the bar
+   when the browser scrolls it into view (WCAG 2.4.11), and leave room under the footer so its
+   last line can be scrolled out from behind the bar. Wider screens have no bar. */
+@media (max-width: 767px) {
+  html:has([data-checkout-bar]) {
+    scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+  html:has([data-checkout-bar]) body {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Founding checkout welcome screen (MembershipCheckout step "done"): the lines rise in, the
    founder's card lands and catches the light once, the name writes itself in. Plays once.
    Animated wrappers only, never the card's own box-shadow. */

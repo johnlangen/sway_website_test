@@ -332,3 +332,52 @@ What changed, and what to read:
 
 Read: `node scripts/ops.mjs --clicks /locations/union-market/` (every page under it), and
 `node scripts/ops.mjs --funnel membership --loc union-market` for what the clicks turned into.
+
+## Knox/Henderson first screen (12/15/2026)
+
+John, after the Union Market pass above: "yes knox henderson". Layout only, no new step names
+(nothing added to `FLOW_STEPS`).
+
+- Knox/Henderson location page and founding page: the giveaway is the same one-line strip,
+  clicked = `giveaway-strip`. Clicks are stored per page, so the Knox/Henderson rows are apart
+  from Union Market's. The band it replaced had no data-track: its clicks are under its own words
+  ("✦ Giveaway Win a year of wellness at Sway Knox/Henderson Enter free →"). Compare that row
+  before 12/15 with `giveaway-strip` after, and the giveaway entries (flow `lead`).
+- Location page on phones: the waitlist form is now straight under the name (it was last, under
+  the sentence, two buttons and the reviews line). Its button has no data-track and is listed
+  under its words, "Join the Waitlist", as before; the measure is waitlist sign-ups for
+  `knox-henderson` with source `location-page` before and after 12/15 against page views.
+  `kh-hero-memberships` and `kh-hero-treatments` keep their names and now sit under the form on
+  phones, so expect their counts to drop.
+- Founding page: "Reserve Your Founding Spot" (no data-track, listed under its words) moved up
+  into the first screen on phones.
+
+Read: `node scripts/ops.mjs --clicks /locations/knox-henderson/`.
+
+## Membership checkout on phones, to the Spavia pattern (12/15/2026)
+
+John, with Spavia's founding checkout and ours side by side on his phone: "why in the world do we
+have that green box ... the spavia founding member checkout is meticulously designed that way.
+please update this for union market and our sway locations". The checkout page
+(`app/components/MembershipCheckout.tsx`, every location) now follows it on phones: back link,
+a four-part progress row (Plan, Account, Payment, Review), a headline and one sentence, the
+field, and the step's main button pinned to the bottom of the screen. The green member card no
+longer sits above the form; plan, price, first charge, start date, the price comparison and the
+perks follow the form, and the review step repeats them above the pinned join button. An error
+shows in the pinned bar on phones. Wider screens keep their two columns.
+
+Presentation only. No step, step name, button name or request changed, so nothing was added to
+`FLOW_STEPS` and every report reads as before:
+
+- Buttons keep their names: `checkout-email-continue`, `checkout-code-continue`,
+  `checkout-details-continue`, `checkout-card-continue`, `checkout-join-submit` (now pinned on
+  phones), and every other `checkout-*` name.
+- The progress row went from five labels to four. That is display only: the funnel still counts
+  the real screens (plan, email, code, member, details, payment, review, done).
+- Messages guests saw are still counted once each by `useFlowTrack`, wherever they are drawn.
+- The measure of this change: of guests who reach `email`, how many go on to `code` or
+  `details`, and on to `joined`; and `left-email` / `time-email` in the detail stream. Compare
+  the days before 12/15 with the days after, per location.
+
+Read: `node scripts/ops.mjs --funnel membership [--loc union-market]` and
+`node scripts/ops.mjs --funnel checkout`.

@@ -11,6 +11,16 @@
  *   (plan) → email → (emailed code for an existing account) → your details → card → review → welcome.
  * The member card on the side fills in as they go: what the plan is, then their name.
  *
+ * ON PHONES it follows the Spavia site's membership checkout (MembershipFlow there), which John
+ * calls "meticulously designed" (12/15/2026, with both on his phone: "why in the world do we have
+ * that green box"): back link, a four-part progress row, a warm headline, one sentence, the field,
+ * and the step's main button pinned to the bottom of the screen (ActionBar below). No card above
+ * the form. What they are buying and what it costs follows the form in a plain summary (plan,
+ * price, first charge, start date, price comparison, perks), and the review step states all of it
+ * again with the agreement before the pinned join button. An error shows in the pinned bar on
+ * phones, so it is never off screen or under the keyboard. Presentation only: the steps, their
+ * order, validation, requests and every data-track name are what they were.
+ *
  * It runs on the SAME server routes the pop-up (MembershipJoinFlow) uses: email-code session,
  * session-pinned account + card routes, /api/membership/purchase with its double-charge lock.
  * Nothing here talks to Mindbody directly and card fields never enter React state. Larimer sends no
@@ -37,10 +47,11 @@
  * ?memtest=1 = Mindbody's no-charge test sale. ?memtest=1&preview=welcome opens on the welcome screen.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { trackStep, useFlowTrack } from "@/lib/ops/client";
+import { useKeyboardInset } from "@/lib/useKeyboardInset";
 import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { fireClubAdsConversionBySite } from "@/lib/clubAds";
 import type { CheckoutConfig, CheckoutPlan } from "@/lib/membershipOffers";
@@ -127,6 +138,62 @@ const labelClass = "mb-1.5 block text-sm font-medium";
 const primaryBtn = "sway-button w-full justify-center !gap-3 text-[15px] disabled:cursor-not-allowed disabled:opacity-40";
 const quietLink = "text-sm underline underline-offset-4 hover:no-underline disabled:opacity-40";
 const h1Class = "cf-title text-[34px] leading-[1.05] focus:outline-none md:text-5xl";
+
+/**
+ * A step's main button. On phones it is pinned to the bottom of the screen in its own bar (the
+ * Spavia site's StickyFlowActions, in Sway's colors, as the gift checkout's bar already is): always
+ * in reach, clear of the home indicator, and lifted above the keyboard while a field has focus
+ * (lib/useKeyboardInset.ts). The step's error message rides in the bar on phones, so it can't be
+ * off screen or behind the keyboard. From 768px up it is not a bar at all: the button sits in the
+ * form where it always did. The button itself (one element, same data-track) is passed in.
+ * app/editorial.css reserves the room under the page for it ([data-checkout-bar]).
+ */
+function ActionBar({ children, hint, error, className = "" }: { children: ReactNode; hint?: ReactNode; error?: string | null; className?: string }) {
+  const keyboardInset = useKeyboardInset();
+  // A field being typed in is never left under the bar: once the keyboard has settled, or the bar
+  // has grown by an error message, nudge the page up by however much of the field it covers.
+  // Phones only (the bar is not pinned on wider screens). Scrolls the page, nothing else.
+  const barRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clear = () => {
+      const bar = barRef.current;
+      const el = document.activeElement as HTMLElement | null;
+      if (!bar || !el || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+      if (getComputedStyle(bar).position !== "fixed") return;
+      const covered = el.getBoundingClientRect().bottom + 14 - bar.getBoundingClientRect().top;
+      if (covered > 0) window.scrollBy({ top: covered });
+    };
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(clear, 350);
+    };
+    soon();
+    document.addEventListener("focusin", soon);
+    window.visualViewport?.addEventListener("resize", soon);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", soon);
+      window.visualViewport?.removeEventListener("resize", soon);
+    };
+  }, [error]);
+  return (
+    <div
+      ref={barRef}
+      data-checkout-bar
+      style={{ bottom: keyboardInset }}
+      className={`fixed inset-x-0 z-40 border-t border-[#113D33]/10 bg-[#F7F4E9] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-3 shadow-[0_-8px_24px_rgba(17,61,51,0.08)] md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:shadow-none ${className}`}
+    >
+      {error && (
+        <p role="alert" className="mb-2.5 max-h-[32vh] overflow-y-auto rounded-[4px] border border-[#8A2B1D]/40 bg-[#FBEDEA] px-3 py-2 text-[13px] leading-snug text-[#7A2418] md:hidden">
+          {error}
+        </p>
+      )}
+      {hint && <p className="mb-2 truncate text-sm text-[#113D33] md:hidden">{hint}</p>}
+      {children}
+    </div>
+  );
+}
 
 export default function MembershipCheckout({ config: cfg, initialPlan, test, previewWelcome: previewProp, from }: MembershipCheckoutProps) {
   const { shortName, cityLine, siteId, help } = cfg;
@@ -684,15 +751,14 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
 
   /* ── render ───────────────────────────────────────────────────── */
   const fullName = `${firstName} ${lastName}`.trim();
-  const progress: { key: Step; label: string }[] = [
-    ...(single ? [] : [{ key: "plan" as Step, label: "Plan" }]),
-    { key: "email", label: "Email" },
-    { key: "details", label: "You" },
-    { key: "payment", label: "Card" },
-    { key: "review", label: "Review" },
-  ];
-  const progressKey: Step = step === "code" || step === "member" ? "email" : step;
-  const progressIdx = progress.findIndex((p) => p.key === progressKey);
+  // Four parts, as on the Spavia checkout: the plan (already chosen when they arrive from a plan's
+  // button), who they are (email, code, name), the card, the review. Display only.
+  const progress = ["Plan", "Account", "Payment", "Review"];
+  const progressIdx = step === "plan" ? 0 : step === "payment" ? 2 : step === "review" ? 3 : 1;
+  /** Steps whose main button is pinned on phones (ActionBar). Their error shows in the bar there. */
+  const hasBar = step === "email" || step === "code" || step === "details" || step === "payment" || step === "review";
+  /** "your Founding Essential membership" / "your membership" */
+  const yourMembership = plan ? `your ${plan.name} membership` : "your membership";
   const notReady = cfg.launch && live !== null && !live.checkoutReady;
   const closed = (!cfg.salesOpen && !test) || notReady || (cfg.launch && liveFailed);
   const fixedStart = Boolean(livePlan?.startLabel && livePlan.fixedStart);
@@ -744,7 +810,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
     ) : null;
 
   return (
-    <div className="club-founding min-h-screen bg-[#F7F4E9] pb-16 pt-24 text-[#113D33] md:pt-32" data-ops-private>
+    <div className="club-founding min-h-screen bg-[#F7F4E9] pb-14 pt-[88px] text-[#113D33] md:pb-16 md:pt-32" data-ops-private>
       {/* The chat bubble and offer chip would sit on top of the Continue button on phones. */}
       <HideFloatingWidgets />
       <div className="mx-auto grid max-w-6xl gap-8 px-5 md:grid-cols-[minmax(0,1fr)_380px] md:gap-14 md:px-6">
@@ -752,39 +818,35 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
           <Link href={cfg.back.href} data-track="checkout-back" className="-my-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:no-underline">
             {cfg.back.label}
           </Link>
-          <p className="sway-eyebrow mt-6 text-[#4A776D]">
+          {/* Phones go straight from the back link to the progress row (the headline's sentence names
+              the membership and the spa); the eyebrow is for wider screens. */}
+          <p className="sway-eyebrow mt-6 hidden text-[#4A776D] md:block">
             {shortName} · {cfg.label}
             {test && <span className="ml-2 rounded-[2px] bg-[#EBE4D1] px-1.5 py-0.5 normal-case tracking-normal text-[#113D33]">Test mode, no charge</span>}
           </p>
+          {test && (
+            <p className="mt-2 text-xs md:hidden">
+              <span className="rounded-[2px] bg-[#EBE4D1] px-1.5 py-0.5">Test mode, no charge</span>
+            </p>
+          )}
 
           {step !== "done" && !closed && (
-            <ol className="mt-4 flex gap-1.5" aria-label="Checkout steps">
-              {progress.map((p, i) => (
-                <li key={p.key} className="flex-1" aria-current={i === progressIdx ? "step" : undefined}>
-                  <span className={`block h-[3px] rounded-full ${i <= progressIdx ? "bg-[#113D33]" : "bg-[#113D33]/15"}`} />
-                  <span className={`mt-1.5 block text-xs ${i === progressIdx ? "font-semibold" : "text-[#113D33]/75"}`}>
-                    <span className="sr-only">Step {i + 1} of {progress.length}: </span>
-                    {p.label}
-                  </span>
+            <ol className="mt-3 grid grid-cols-4 gap-2 md:mt-4 md:gap-3" aria-label="Checkout steps">
+              {progress.map((label, i) => (
+                <li
+                  key={label}
+                  aria-current={i === progressIdx ? "step" : undefined}
+                  className={`border-t-2 pt-2 text-xs md:text-[13px] ${i === progressIdx ? "border-[#113D33] font-semibold" : i < progressIdx ? "border-[#4A776D] text-[#113D33]/85" : "border-[#113D33]/15 text-[#113D33]/75"}`}
+                >
+                  <span className="sr-only">Step {i + 1} of {progress.length}{i < progressIdx ? ", done" : ""}: </span>
+                  <span aria-hidden="true" className="mr-1 tabular-nums">{i < progressIdx ? "✓" : `0${i + 1}`}</span>
+                  {label}
                 </li>
               ))}
             </ol>
           )}
 
-          {/* The member card rides along on phones, above the form */}
-          {step !== "done" && !closed && (
-            <div className="mt-6 md:hidden">
-              {MemberCard}
-              {plan && (
-                <p className="mt-3 text-sm text-[#113D33]/85">
-                  {plan.short}, every month
-                  {plan.visit !== undefined && price !== null ? `. $${plan.visit - price} less than a ${plan.visitNoun ?? "single visit"}.` : "."}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="mt-7 md:mt-9" aria-live="polite">
+          <div className="mt-6 md:mt-9" aria-live="polite">
             {closed ? (
               <section>
                 <h1 ref={headingRef} tabIndex={-1} className={h1Class}>
@@ -838,8 +900,8 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
 
                 {step === "email" && (
                   <section className="max-w-md">
-                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Start with your email.</h1>
-                    <p className="mt-3 text-base text-[#113D33]/85">We&apos;ll check if you already have a Sway account. If you do, we&apos;ll email you a quick code to confirm it&apos;s you.</p>
+                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>You&apos;re almost there!</h1>
+                    <p className="mt-3 text-base text-[#113D33]/85">Just a few quick details and {yourMembership} at {shortName} is yours.</p>
                     <label htmlFor="mc-email" className={`${labelClass} mt-6`}>Email</label>
                     <input
                       id="mc-email"
@@ -854,20 +916,21 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       autoFocus
                     />
                     <EmailSuggestion check={emailCheck} onUse={setEmail} />
-                    <button type="button" onClick={submitEmail} disabled={loading} data-track="checkout-email-continue" className={`${primaryBtn} mt-5`}>
-                      {loading ? "Checking…" : "Continue"}
-                    </button>
-                    {cfg.followUp && (
-                      <p className="mt-4 text-xs text-[#113D33]/75">
-                        If you don&apos;t finish, {shortName} may reach out to help you {cfg.offer === "founding" ? "lock in your founding rate" : "finish joining"}.
-                      </p>
-                    )}
+                    <p className="mt-3 text-sm leading-relaxed text-[#113D33]/80">
+                      We&apos;ll check if you already have a Sway account. If you do, we&apos;ll email you a quick code to confirm it&apos;s you.
+                      {cfg.followUp && <> If you don&apos;t finish, {shortName} may reach out to help you {cfg.offer === "founding" ? "lock in your founding rate" : "finish joining"}.</>}
+                    </p>
+                    <ActionBar error={error} className="md:mt-5">
+                      <button type="button" onClick={submitEmail} disabled={loading} data-track="checkout-email-continue" className={primaryBtn}>
+                        {loading ? "Checking…" : "Continue"}
+                      </button>
+                    </ActionBar>
                   </section>
                 )}
 
                 {step === "code" && (
                   <section className="max-w-md">
-                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Check your email.</h1>
+                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Quick check, it&apos;s really you.</h1>
                     <p className="mt-3 text-base text-[#113D33]/85">
                       Enter the code we sent to <span className="break-all font-semibold">{normalizeEmail(email)}</span>. It expires in 10 minutes.
                     </p>
@@ -889,14 +952,16 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       autoFocus
                     />
                     {notice && <p className="mt-2 text-sm text-[#2F5D50]">{notice}</p>}
-                    <button type="button" onClick={() => submitCode()} disabled={loading || code.length !== 6} data-track="checkout-code-continue" className={`${primaryBtn} mt-5`}>
-                      {loading ? "Checking…" : "Continue"}
-                    </button>
-                    <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-                      <button type="button" onClick={resend} disabled={resendIn > 0 || loading} data-track="checkout-code-resend" className={quietLink}>
+                    <ActionBar error={error} className="md:mt-5">
+                      <button type="button" onClick={() => submitCode()} disabled={loading || code.length !== 6} data-track="checkout-code-continue" className={primaryBtn}>
+                        {loading ? "Checking…" : "Continue"}
+                      </button>
+                    </ActionBar>
+                    <div className="mt-2 flex flex-wrap gap-x-6 md:mt-4 md:gap-y-2">
+                      <button type="button" onClick={resend} disabled={resendIn > 0 || loading} data-track="checkout-code-resend" className={`${quietLink} min-h-11 md:min-h-0`}>
                         {resendIn > 0 ? `Send a new code in ${resendIn}s` : "Send a new code"}
                       </button>
-                      <button type="button" onClick={() => { ev("email-change"); go("email"); }} disabled={loading} data-track="checkout-code-change-email" className={quietLink}>
+                      <button type="button" onClick={() => { ev("email-change"); go("email"); }} disabled={loading} data-track="checkout-code-change-email" className={`${quietLink} min-h-11 md:min-h-0`}>
                         Use a different email
                       </button>
                     </div>
@@ -944,7 +1009,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
 
                 {step === "details" && (
                   <section className="max-w-md">
-                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Tell us who you are.</h1>
+                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>{cardContext === "create" ? "Nice to meet you!" : "Tell us who you are."}</h1>
                     <p className="mt-3 text-base text-[#113D33]/85">This is the name on your membership.</p>
                     <div className="mt-6 grid grid-cols-2 gap-3">
                       <div>
@@ -964,15 +1029,17 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                         <span>Keep me updated on promotions and specials</span>
                       </label>
                     )}
-                    <button type="button" onClick={submitDetails} disabled={loading} data-track="checkout-details-continue" className={`${primaryBtn} mt-6`}>
-                      {loading ? "Saving…" : cardContext === "create" || !savedLastFour ? "Continue to card" : "Continue"}
-                    </button>
+                    <ActionBar error={error} className="md:mt-6">
+                      <button type="button" onClick={submitDetails} disabled={loading} data-track="checkout-details-continue" className={primaryBtn}>
+                        {loading ? "Saving…" : cardContext === "create" || !savedLastFour ? "Continue to card" : "Continue"}
+                      </button>
+                    </ActionBar>
                   </section>
                 )}
 
                 {step === "payment" && (
                   <section className="max-w-md">
-                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Add your card.</h1>
+                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Last step before you join.</h1>
                     <p className="mt-3 text-base text-[#113D33]/85">Nothing is charged on this screen. You&apos;ll review everything before you join.</p>
                     <div className="mt-6 rounded-[4px] border border-[#113D33]/20 bg-white p-4 md:p-5">
                       <p className="flex items-center gap-2 text-xs text-[#113D33]/75"><Lock className="h-3.5 w-3.5" aria-hidden="true" /> Sent securely to Mindbody, Sway&apos;s booking system. We never store your card number.</p>
@@ -1013,15 +1080,18 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                         </div>
                       </div>
                     </div>
-                    <button type="button" onClick={submitCard} disabled={loading} data-track="checkout-card-continue" className={`${primaryBtn} mt-6`}>
-                      {loading ? "Saving your card…" : "Review my membership"}
-                    </button>
+                    <ActionBar error={error} className="md:mt-6">
+                      <button type="button" onClick={submitCard} disabled={loading} data-track="checkout-card-continue" className={primaryBtn}>
+                        {loading ? "Saving your card…" : "Review my membership"}
+                      </button>
+                    </ActionBar>
                   </section>
                 )}
 
                 {step === "review" && plan && (
                   <section className="max-w-md">
-                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>Review and join.</h1>
+                    <h1 ref={headingRef} tabIndex={-1} className={h1Class}>One last look.</h1>
+                    <p className="mt-3 text-base text-[#113D33]/85">Check your membership and the {agreement ? "agreement" : "terms"} below, then you&apos;re in.</p>
                     <dl className="mt-6 divide-y divide-[#113D33]/15 border-y border-[#113D33]/15 text-[15px]">
                       <div className="flex justify-between gap-4 py-3">
                         <dt>Membership</dt>
@@ -1045,6 +1115,8 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                     </dl>
                     {billing && <p className="mt-4 text-sm text-[#113D33]/85">{billing}</p>}
                     <p className="mt-2 text-sm text-[#113D33]/85">{cfg.renewal}</p>
+                    {/* Phones: the price comparison belongs with the review (wider screens have it alongside) */}
+                    {PriceLadder && <div className="md:hidden">{PriceLadder}</div>}
 
                     {agreement && (
                       <div className="mt-5 rounded-[4px] border border-[#113D33]/20 bg-white">
@@ -1065,9 +1137,11 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       <input type="checkbox" checked={agree} onChange={(e) => { if (e.target.checked) ev("agree-checked"); setAgree(e.target.checked); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]" />
                       <span>I agree to the membership {agreement ? "agreement" : "terms"} and authorize {shortName} to charge my card ${price} today and ${price} each month as described above.</span>
                     </label>
-                    <button type="button" onClick={join} disabled={loading || blocked || !sellable} data-track="checkout-join-submit" className={`${primaryBtn} mt-6`}>
-                      {loading ? "Joining…" : test ? "Run test (no charge)" : `${cfg.joinVerb} · $${price} today`}
-                    </button>
+                    <ActionBar error={error} hint={test ? `${plan.name} · test mode, no charge` : `${plan.name} · $${price} due today`} className="md:mt-6">
+                      <button type="button" onClick={join} disabled={loading || blocked || !sellable} data-track="checkout-join-submit" className={primaryBtn}>
+                        {loading ? "Joining…" : test ? "Run test (no charge)" : `${cfg.joinVerb} · $${price} today`}
+                      </button>
+                    </ActionBar>
                     {cfg.launch && !livePlan && <p className="mt-3 text-sm text-[#113D33]/75">Loading your plan…</p>}
                     {cfg.finePrint && <p className="mt-4 text-xs text-[#113D33]/75">{cfg.finePrint}</p>}
                   </section>
@@ -1096,8 +1170,9 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                   </section>
                 )}
 
+                {/* On phones a step with a pinned button shows its error in that bar instead (ActionBar) */}
                 {error && (
-                  <p role="alert" className="mt-5 max-w-md rounded-[4px] border border-[#8A2B1D]/40 bg-[#FBEDEA] px-4 py-3 text-sm text-[#7A2418]">
+                  <p role="alert" className={`mt-5 max-w-md rounded-[4px] border border-[#8A2B1D]/40 bg-[#FBEDEA] px-4 py-3 text-sm text-[#7A2418] ${hasBar ? "hidden md:block" : ""}`}>
                     {error}
                   </p>
                 )}
@@ -1118,13 +1193,33 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
           </div>
         </div>
 
-        {/* Desktop: the member card and what this plan is, alongside the form */}
+        {/* What this membership is and what it costs. Wider screens: alongside the form, under the
+            member card. Phones: after the form, as a plain summary with no member card (the Spavia
+            checkout's order; the card on top pushed the email field off the first screen). */}
         {step !== "done" && !closed && (
-          <aside className="hidden md:block">
-            <div className="sticky top-28">
-              {MemberCard}
+          <aside aria-label="Membership summary" className={plan ? "" : "hidden md:block"}>
+            <div className="rounded-[6px] border border-t-2 border-[#113D33]/15 border-t-[#113D33] bg-white p-5 md:sticky md:top-28 md:rounded-none md:border-0 md:bg-transparent md:p-0">
+              <div className="hidden md:block">{MemberCard}</div>
+              {/* Not on the review step: the review itself says all of this, just above */}
               {plan && (
-                <div className="mt-6">
+                <div className={step === "review" ? "hidden" : "md:hidden"}>
+                  <p className="sway-eyebrow text-[#4A776D]">{shortName} · {cfg.label}</p>
+                  <p className="mt-3 text-lg leading-snug">{plan.name}</p>
+                  {price !== null && (
+                    <p className="mt-1 flex items-baseline gap-2">
+                      <span className="cf-num text-4xl">${price}</span>
+                      <span className="text-sm text-[#113D33]/80">a month</span>
+                    </p>
+                  )}
+                  <p className="mt-2 text-sm text-[#113D33]/85">
+                    {plan.short}, every month
+                    {plan.visit !== undefined && price !== null ? `. $${plan.visit - price} less than a ${plan.visitNoun ?? "single visit"}.` : "."}
+                  </p>
+                  {billing && <p className="mt-3 border-t border-[#113D33]/15 pt-3 text-sm text-[#113D33]/85">{billing}</p>}
+                </div>
+              )}
+              {plan && (
+                <div className={step === "review" ? "md:mt-6" : "mt-6"}>
                   <p className="sway-eyebrow text-[#4A776D]">{plan.name} · {plan.chooseLabel}</p>
                   <ul className="mt-3 space-y-1.5 text-[15px] leading-snug">
                     {plan.choose.map((c) => (
@@ -1134,7 +1229,8 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                       </li>
                     ))}
                   </ul>
-                  {PriceLadder}
+                  {/* On a phone's review step the comparison is in the review itself */}
+                  <div className={step === "review" ? "hidden md:block" : ""}>{PriceLadder}</div>
                 </div>
               )}
               {cfg.perks.length > 0 && (
@@ -1147,7 +1243,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                   </ul>
                 </>
               )}
-              {billing && <p className="mt-5 border-t border-[#113D33]/15 pt-4 text-sm text-[#113D33]/85">{billing}</p>}
+              {billing && <p className="mt-5 hidden border-t border-[#113D33]/15 pt-4 text-sm text-[#113D33]/85 md:block">{billing}</p>}
             </div>
           </aside>
         )}

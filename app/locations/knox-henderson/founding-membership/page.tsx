@@ -415,12 +415,17 @@ export default function DallasFoundingMembershipPage() {
       />
 
       {/* ====== ENTER TO WIN BANNER (sticky-feel above hero) ====== */}
-      <GiveawayBanner location="knox-henderson" />
+      {/* One slim line, as at Union Market (John 12/15/2026: "yes knox henderson"). Clicked = giveaway-strip. */}
+      <GiveawayBanner location="knox-henderson" compact />
 
       {/* ========================================================
           SECTION 1 — HERO
       ======================================================== */}
-      <section className="relative min-h-[100svh] flex items-center justify-center overflow-hidden">
+      {/* The strip above already clears the fixed header (72px) and is 44px itself, so the hero
+          fills what is left of the screen and centers in it. It used to be a full screen pushed
+          down by the band, which put "Reserve Your Founding Spot" at the very bottom of a phone's
+          first screen, or under it on a small one. */}
+      <section className="relative min-h-[calc(100svh-7.25rem)] flex items-center justify-center overflow-hidden">
         {/* Poster image for instant LCP */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -449,7 +454,7 @@ export default function DallasFoundingMembershipPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/60 to-black/80" />
 
         {/* Content */}
-        <div className="relative z-10 px-6 pt-28 md:pt-36 pb-20 text-center max-w-4xl mx-auto">
+        <div className="relative z-10 px-6 py-14 md:py-16 text-center max-w-4xl mx-auto">
           <motion.span
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
