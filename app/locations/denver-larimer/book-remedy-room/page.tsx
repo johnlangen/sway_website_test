@@ -2259,7 +2259,7 @@ export default function BookRemedyRoomPage() {
                     </div>
                     {isPrivate && (
                       <p className="mt-3 rounded-xl border border-[#113D33]/15 bg-[#F7F4E9] px-3 py-2 text-sm text-[#113D33]">
-                        <span className="font-semibold">Private Remedy Room.</span> The room is yours, for you and a friend. {privatePriceLabel}.
+                        <span className="font-semibold">Private Remedy Room.</span> No other guests join you. Bring a friend at no extra charge.
                       </p>
                     )}
                   </div>
