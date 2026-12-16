@@ -728,7 +728,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
       <dl className="mt-4 space-y-1 border-y border-[#113D33]/15 py-3 text-sm">
         <div className="flex justify-between gap-3">
           <dt className="text-[#113D33]/80">{plan.compare ? plan.compare.label : plan.visitNoun ? plan.visitNoun.charAt(0).toUpperCase() + plan.visitNoun.slice(1) : "Single visit"}</dt>
-          <dd className="text-[#113D33]/80 line-through decoration-[#113D33]/50">${plan.compare ? plan.compare.amount : plan.visit}</dd>
+          <dd className="shrink-0 whitespace-nowrap text-[#113D33]/80 line-through decoration-[#113D33]/50">${plan.compare ? plan.compare.amount : plan.visit}</dd>
         </div>
         {plan.regular !== undefined && (
           <div className="flex justify-between gap-3">

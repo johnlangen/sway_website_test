@@ -1,8 +1,7 @@
 "use client";
 
 import LaunchLocationPage, { type LaunchPageConfig } from "@/app/components/LaunchLocationPage";
-import { RemedyRoomBox } from "@/app/components/LaunchRemedyOffer";
-import { AescapeBox } from "@/app/components/LaunchAescapeOffer";
+import { launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
 import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
 import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 
@@ -57,13 +56,9 @@ const cfg: LaunchPageConfig = {
         }
       : {}),
   })),
-  heroExtra:
-    ON_SALE && (REMEDY || AESCAPE) ? (
-      <>
-        {REMEDY && <RemedyRoomBox base="/locations/union-market" offer={REMEDY} />}
-        {AESCAPE && <AescapeBox base="/locations/union-market" offer={AESCAPE} />}
-      </>
-    ) : undefined,
+  // Three cards at the top of the membership section, Larimer's way (John 12/15/2026: under the
+  // founding card "the remedy and aescape get buried"). Each opens the founding page on that membership.
+  picker: ON_SALE ? launchMembershipPicks(LAUNCH_SITES["union-market"], "/locations/union-market") : undefined,
   aescape: AESCAPE ? { sessionMinutes: AESCAPE.sessionMinutes } : undefined,
   remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/union-market/founding-membership",

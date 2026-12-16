@@ -35,6 +35,7 @@
  * reports `<track>-gift` when seen, and its button is data-track `<track>-gift`.
  */
 
+import LaunchMembershipPicker, { type MembershipPick } from "./LaunchMembershipPicker";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -92,7 +93,9 @@ export type LaunchPageConfig = {
   /** Dollars under a single visit, when known */
   saving: number | null;
   tiers: LaunchTierRow[];
-  /** Under the founding tiers card (Union Market: the Remedy Room membership box) */
+  /** "Choose your membership" cards at the top of the membership section (more than one membership on sale). Clicked = <track>-loc-pick-<key>. */
+  picker?: MembershipPick[];
+  /** Under the founding tiers card */
   heroExtra?: ReactNode;
   /** The Remedy Room membership sold before opening */
   remedy?: { price: number; visits: number; href: string };
@@ -498,6 +501,11 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
 
       {/* ====== FOUNDING: the tiers, and how it goes ====== */}
       <section ref={foundingRef} id="founding" className="scroll-mt-28 px-5 py-16 md:px-8 md:py-24">
+        {cfg.picker && cfg.picker.length > 1 && (
+          <div className="mx-auto mb-12 max-w-6xl md:mb-20">
+            <LaunchMembershipPicker items={cfg.picker} track={`${track}-loc-pick`} />
+          </div>
+        )}
         <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-2 md:gap-16">
           <motion.div {...fadeUp}>
             <Eyebrow>{onSale ? "Founding memberships are open" : "Membership tiers coming soon"}</Eyebrow>

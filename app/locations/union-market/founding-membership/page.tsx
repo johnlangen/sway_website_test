@@ -24,6 +24,7 @@ import GiveawayBanner from "@/app/components/GiveawayBanner";
 import FoundingLiveTiers, { type LiveFoundingPlan } from "@/app/components/FoundingLiveTiers";
 import { RemedyRoomSection, type RemedyRoomLive } from "@/app/components/LaunchRemedyOffer";
 import { AescapeSection, type AescapeLive } from "@/app/components/LaunchAescapeOffer";
+import LaunchMembershipPicker, { launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
 import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
 
 // Founding memberships are sold on the site once this is true (lib/launchSites.ts) AND the live
@@ -43,6 +44,8 @@ const FALLBACK_PLANS: LiveFoundingPlan[] = LAUNCH_TIER_KEYS.map((tier) => ({
 const REMEDY = LAUNCH.remedyRoom ?? null;
 // The Aescape membership sold before opening (since 12/15/2026): its own section under the Remedy Room one.
 const AESCAPE = LAUNCH.aescape ?? null;
+// The "Choose your membership" cards under the hero (buttons here: the chosen one shows below them).
+const PICKS = launchMembershipPicks(LAUNCH);
 const LEAD = LAUNCH.founding.tiers.essential;
 const LEAD_SAVING = LEAD.visit !== undefined ? LEAD.visit - LEAD.price : null;
 
@@ -383,6 +386,21 @@ export default function GeorgetownFoundingMembershipPage() {
   const [liveClosed, setLiveClosed] = useState(false);
   const [liveRemedy, setLiveRemedy] = useState<RemedyRoomLive | null>(null);
   const [liveAescape, setLiveAescape] = useState<AescapeLive | null>(null);
+  // "Choose your membership": which one is shown under the cards. A link to #aescape or
+  // #remedy-room (the location page's cards, the checkout's back link, /aescape/) opens on it.
+  const [family, setFamily] = useState<"spa" | "aescape" | "remedy">("spa");
+  useEffect(() => {
+    const apply = () => {
+      const h = window.location.hash;
+      const k = h === "#aescape" && AESCAPE ? "aescape" : h === "#remedy-room" && REMEDY ? "remedy" : h === "#founding-rates" ? "spa" : null;
+      if (!k) return;
+      setFamily(k);
+      requestAnimationFrame(() => document.getElementById("memberships")?.scrollIntoView());
+    };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, []);
   useEffect(() => {
     if (!SALES_OPEN) return;
     fetch("/api/membership/founding/?location=union-market")
@@ -509,7 +527,8 @@ export default function GeorgetownFoundingMembershipPage() {
   // On sale: the page's main buttons go to the founding rates (the interest form if they
   // haven't loaded).
   const scrollToRates = () => {
-    (document.getElementById("founding-rates") ?? document.getElementById("reserve"))
+    setFamily("spa");
+    (document.getElementById("memberships") ?? document.getElementById("founding-rates") ?? document.getElementById("reserve"))
       ?.scrollIntoView({ behavior: "smooth" });
   };
 
@@ -636,7 +655,12 @@ export default function GeorgetownFoundingMembershipPage() {
       {/* ========================================================
           FOUNDING RATES — straight under the hero while memberships are on sale
       ======================================================== */}
-      {selling && (
+      {selling && PICKS.length > 1 && (
+        <section id="memberships" className="scroll-mt-20 bg-[#113D33] px-4 pb-2 pt-10 sm:px-6 md:pt-14">
+          <LaunchMembershipPicker items={PICKS} track="um-pick" active={family} onSelect={(k) => setFamily(k as "spa" | "aescape" | "remedy")} dark />
+        </section>
+      )}
+      {selling && (family === "spa" || PICKS.length < 2) && (
         <FoundingLiveTiers
           base="/locations/union-market"
           shortName={LAUNCH.shortName}
@@ -645,6 +669,16 @@ export default function GeorgetownFoundingMembershipPage() {
           anchors={LAUNCH.founding.tiers}
           onReserve={scrollToReserve}
         />
+      )}
+      {selling && family === "aescape" && AESCAPE && (
+        <div className="bg-[#F7F4E9] pt-8 md:pt-12">
+          <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
+        </div>
+      )}
+      {selling && family === "remedy" && REMEDY && (
+        <div className="bg-[#F7F4E9] pt-8 md:pt-12">
+          <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} />
+        </div>
       )}
 
       {/* ========================================================
@@ -740,17 +774,7 @@ export default function GeorgetownFoundingMembershipPage() {
           While memberships are on sale this is the Remedy Room membership's own section (a regular
           membership, not founding). Otherwise the old "choose your membership" interest cards.
       ======================================================== */}
-      {selling && AESCAPE && !REMEDY && (
-        <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
-      )}
-      {selling && REMEDY ? (
-        <>
-          <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} />
-          {AESCAPE && (
-            <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
-          )}
-        </>
-      ) : (
+      {selling ? null : (
       <section className="bg-[#F7F4E9] px-4 sm:px-6 pb-24">
         <div className="max-w-5xl mx-auto text-center mb-14">
           <motion.h2
