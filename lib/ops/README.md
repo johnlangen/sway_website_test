@@ -332,3 +332,24 @@ What changed, and what to read:
 
 Read: `node scripts/ops.mjs --clicks /locations/union-market/` (every page under it), and
 `node scripts/ops.mjs --funnel membership --loc union-market` for what the clicks turned into.
+
+## Knox/Henderson first screen (12/15/2026)
+
+John, after the Union Market pass above: "yes knox henderson". Layout only, no new step names
+(nothing added to `FLOW_STEPS`).
+
+- Knox/Henderson location page and founding page: the giveaway is the same one-line strip,
+  clicked = `giveaway-strip`. Clicks are stored per page, so the Knox/Henderson rows are apart
+  from Union Market's. The band it replaced had no data-track: its clicks are under its own words
+  ("✦ Giveaway Win a year of wellness at Sway Knox/Henderson Enter free →"). Compare that row
+  before 12/15 with `giveaway-strip` after, and the giveaway entries (flow `lead`).
+- Location page on phones: the waitlist form is now straight under the name (it was last, under
+  the sentence, two buttons and the reviews line). Its button has no data-track and is listed
+  under its words, "Join the Waitlist", as before; the measure is waitlist sign-ups for
+  `knox-henderson` with source `location-page` before and after 12/15 against page views.
+  `kh-hero-memberships` and `kh-hero-treatments` keep their names and now sit under the form on
+  phones, so expect their counts to drop.
+- Founding page: "Reserve Your Founding Spot" (no data-track, listed under its words) moved up
+  into the first screen on phones.
+
+Read: `node scripts/ops.mjs --clicks /locations/knox-henderson/`.

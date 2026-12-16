@@ -10,6 +10,8 @@ type GiveawayBannerProps = {
    * something else: John 12/15/2026, of Union Market's location page on his phone, "the enter to
    * win takes up half ... there is literally no CTA or anything in the first view ... enter to win
    * on top way smaller". The whole strip is the link. Clicked = data-track `giveaway-strip`.
+   * Knox/Henderson's two pages use it too (John 12/15/2026); clicks are stored per page, so the
+   * one name still tells the spas and pages apart.
    */
   compact?: boolean;
 };

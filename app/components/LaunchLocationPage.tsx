@@ -13,9 +13,11 @@
  *
  * So, top to bottom:
  * - Hero: the name, one line, and (on sale) the founding spots card: the real number left, read from
- *   Mindbody (/api/founding/count/), one dot per spot, taken ones hollow. On sale, the giveaway is a
+ *   Mindbody (/api/founding/count/), one dot per spot, taken ones hollow. The giveaway is a
  *   one-line strip above it and the "Choose your membership" cards sit straight under it, so a
- *   phone's first screen is the name, the spots card and its button (John 12/15/2026).
+ *   phone's first screen is the name, the spots card and its button (John 12/15/2026). Not on sale
+ *   yet (Knox/Henderson), the same first screen holds the waitlist form and its button instead
+ *   (John 12/15/2026: "yes knox henderson").
  * - The tiers: bars on one 90-minute ruler, since a tier IS time on the table (50, up to 70, up to
  *   90 minutes), with prices when founding is on sale, beside how joining goes.
  * - What's coming: photos, not paragraphs. Taken at Sway Larimer and labeled so: neither spa has
@@ -351,6 +353,10 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
   const lead = cfg.tiers[0];
   const spots = useLaunchSpots(onSale && cfg.cap ? cfg.slug : null);
   const claimed = spots ? spots.claimed : null;
+  // The name stays on one line on the narrowest phones: at 40px "Sway Knox/Henderson" needs about
+  // 334px and a 360px phone has 320, so a long name scales down a little under 385px wide. Same
+  // size as before from 385px up, and a shorter name (Union Market) is untouched at every width.
+  const titleSize = shortName.length > 17 ? "clamp(34px, min(10.4vw, max(40px, 6.4vw)), 88px)" : "clamp(40px, 6.4vw, 88px)";
   // Once per visit, when the real count is on screen (so "shown with a live number" can be told from "shown")
   useEffect(() => {
     if (claimed !== null) trackStep("lead", "launch-seen", `${track}-spots-live`);
@@ -418,23 +424,26 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
 
   return (
     <div className="min-h-screen bg-[#F7F4E9] font-vance text-[#113D33]">
-      {/* On sale, the first screen belongs to joining: the giveaway is one slim line (John 12/15/2026). */}
-      <GiveawayBanner location={cfg.slug} compact={onSale} />
+      {/* The first screen belongs to joining (or, before sales open, the waitlist form): the giveaway
+          is one slim line at both launch spas (John 12/15/2026). Clicked = giveaway-strip, per page. */}
+      <GiveawayBanner location={cfg.slug} compact />
 
       {/* ====== HERO: the name and, when founding is on sale, the spots left ======
           On sale, a phone's first screen is the name, one line and the whole spots card with its
           button (John 12/15/2026: "there is literally no CTA or anything in the first view. it
           should probably have that box with the animation"). The sentence, the two quiet links and
-          the reviews line follow the card on phones; beside it on wider screens, as before. */}
-      <section className={`bg-[#E9EDDF] px-5 md:px-8 md:pb-20 md:pt-16 ${onSale ? "pb-12 pt-6" : "pb-14 pt-10"}`}>
-        <div className={`mx-auto grid max-w-6xl md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:gap-x-16 md:gap-y-0 ${onSale ? "gap-y-5" : "gap-y-6"}`}>
+          the reviews line follow the card on phones; beside it on wider screens, as before.
+          Before sales open the card is the waitlist form, in the same place and the same order
+          (it used to come last on phones, under the sentence, two buttons and the reviews line). */}
+      <section className="bg-[#E9EDDF] px-5 pb-12 pt-6 md:px-8 md:pb-20 md:pt-16">
+        <div className="mx-auto grid max-w-6xl gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:gap-x-16 md:gap-y-0">
           <motion.div {...fadeUp} className="md:col-start-1 md:row-start-1 md:self-end">
             <Eyebrow>Coming soon &middot; {cfg.eyebrowPlace}</Eyebrow>
-            <SwayCurve width={120} strokeWidth={2} animate className={`my-4 text-[#4A776D]/85 ${onSale ? "hidden md:block" : "block"}`} />
-            <h1 className={`tracking-tight ${onSale ? "mt-2 md:mt-0" : ""}`} style={{ fontSize: "clamp(40px, 6.4vw, 88px)", lineHeight: 1 }}>
+            <SwayCurve width={120} strokeWidth={2} animate className="my-4 hidden text-[#4A776D]/85 md:block" />
+            <h1 className="mt-2 tracking-tight md:mt-0" style={{ fontSize: titleSize, lineHeight: 1 }}>
               {shortName}
             </h1>
-            <p className={`text-base md:mt-3 md:text-lg ${onSale ? "mt-2" : "mt-3"}`}>{cfg.whereLine}</p>
+            <p className="mt-2 text-base md:mt-3 md:text-lg">{cfg.whereLine}</p>
           </motion.div>
 
           <motion.div
@@ -442,7 +451,7 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className={`md:col-start-2 md:row-span-2 md:row-start-1 md:self-center ${onSale ? "" : "order-3 pt-4 md:order-none md:pt-0"}`}
+            className="md:col-start-2 md:row-span-2 md:row-start-1 md:self-center"
           >
             {onSale && cfg.cap ? (
               <SpotsCard cap={cfg.cap} claimed={claimed} fromPrice={lead?.price} saving={cfg.saving} href={cfg.foundingHref} track={track} />
@@ -451,8 +460,9 @@ export default function LaunchLocationPage({ cfg }: { cfg: LaunchPageConfig }) {
             )}
           </motion.div>
 
-          <motion.div {...fadeUp} className={`md:col-start-1 md:row-start-2 md:self-start ${onSale ? "order-4 md:order-none" : "order-2 md:order-none"}`}>
-            <p className={`max-w-md text-lg md:mt-6 md:text-xl ${onSale ? "mt-3" : ""}`} style={{ lineHeight: 1.5 }}>
+          {/* order-4 only where the membership cards (order-3) come between the card and this on phones */}
+          <motion.div {...fadeUp} className={`md:col-start-1 md:row-start-2 md:self-start ${onSale ? "order-4 md:order-none" : ""}`}>
+            <p className="mt-3 max-w-md text-lg md:mt-6 md:text-xl" style={{ lineHeight: 1.5 }}>
               {cfg.heroLine}
             </p>
 
