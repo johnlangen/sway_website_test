@@ -296,16 +296,16 @@ export default function GeorgetownMembershipPage() {
           </p>
         )}
         {ON_SALE && AESCAPE && (
-          <p className="text-center text-sm text-[#113D33] -mt-8 mb-12">
+          <div className="text-center text-sm text-[#113D33] -mt-8 mb-12">
             Aescape robot massage is coming too: {AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} {AESCAPE.sessionMinutes}-minute sessions a month for ${AESCAPE.price}, the founding price.{" "}
             <Link
               href="/locations/union-market/founding-membership/join/?tier=aescape&from=membership"
               data-track="um-membership-page-aescape"
-              className="font-semibold underline underline-offset-4"
+              className="mt-3 flex min-h-11 w-fit mx-auto items-center rounded-full border border-[#113D33]/40 px-5 font-semibold no-underline transition-colors hover:bg-[#113D33] hover:text-[#F7F4E9]"
             >
               Start an Aescape membership
             </Link>
-          </p>
+          </div>
         )}
 
         {/* FAQ */}

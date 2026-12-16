@@ -1181,9 +1181,9 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
                   <p className="mt-6 max-w-md text-xs text-[#113D33]/75">
                     Questions?{" "}
                     {help.phone ? (
-                      <>Call <a href={`tel:+1${help.phone.replace(/\D/g, "")}`} data-track="checkout-help-call" className="underline underline-offset-2">{help.phone}</a></>
+                      <>Call <a href={`tel:+1${help.phone.replace(/\D/g, "")}`} data-track="checkout-help-call" className="-my-3 inline-block py-3 underline underline-offset-2">{help.phone}</a></>
                     ) : (
-                      <>Email <a href={`mailto:${help.email}`} data-track="checkout-help-email" className="underline underline-offset-2">{help.email}</a></>
+                      <>Email <a href={`mailto:${help.email}`} data-track="checkout-help-email" className="-my-3 inline-block py-3 underline underline-offset-2">{help.email}</a></>
                     )}{" "}
                     and we&apos;ll help you sign up.
                   </p>
