@@ -116,7 +116,14 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "resend-shown", "resend-tap", "resend-sent", "resend-failed",
     // The holiday bonus code shown on the gift page under the card, only when the bonus is the
     // recipient's (12/15/2026, the Spavia site's 75872ce). Variant = location; never the code.
-    "bonus-page-shown"],
+    "bonus-page-shown",
+    // Step-by-step checkout detail (12/16/2026, matching the Spavia site's checkout): stopped = a
+    // Continue/Purchase tap stopped by a box (variant = <step>-<box name>-<empty|format|invalid>,
+    // never what was typed), server-field = the server refused a Personalize box at review and sent
+    // the guest back to it (variant = box), code-resend = "Send a new code", code-new-email = "Use a
+    // different email" on the code screen, check-submitted = "Already tapped purchase? Check for it"
+    // on the review, design-show-selected = "Show my design" when the pick was filtered out.
+    "stopped", "server-field", "code-resend", "code-new-email", "check-submitted", "design-show-selected"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first

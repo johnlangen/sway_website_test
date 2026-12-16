@@ -74,7 +74,18 @@ const CARD_FIELDS = [
   ["state", "State (2 letters)", "billing address-level1", ""],
 ] as const;
 
+/** What a card box wants, when what's typed doesn't fit (messages only; the card is read and sent as before) */
+const CARD_FORMAT: Partial<Record<(typeof CARD_FIELDS)[number][0], string>> = {
+  month: "Enter the month as MM, like 04.",
+  year: "Enter the year as YYYY, like 2029.",
+  cvv: "Enter the 3 or 4 digit security code.",
+  postalCode: "Enter a 5-digit ZIP code.",
+  state: "Enter the state as 2 letters, like CO.",
+};
+
 const money = (n: number) => `$${n.toFixed(2)}`;
+/** "December 17" for a YYYY-MM-DD day */
+const dayLabel = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 export default function GiftCheckoutFlow({ site, paused = false }: { site: PublicGiftSite; paused?: boolean }) {
   const [step, setStep] = useState<Step>("loading");
@@ -83,6 +94,8 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [invalid, setInvalid] = useState<Record<string, string>>({});
+  /** The server marked a box on the step it sent the guest back to: keep that message through the step change */
+  const flagged = useRef(false);
   const [products, setProducts] = useState<GiftProduct[]>([]);
   const [customEntry, setCustomEntry] = useState(false);
   // The typed amount as text, so the box can be cleared and retyped on a phone (12/10/2026: a number box fought it)
@@ -90,6 +103,8 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   const [scheduled, setScheduled] = useState(false);
   const [self, setSelf] = useState(false);
   const [email, setEmail] = useState("");
+  // The typed sign-in code (digits only)
+  const [code, setCode] = useState("");
   const [profiles, setProfiles] = useState<Buyer[]>([]);
   const [buyer, setBuyer] = useState<Buyer | null>(null);
   const [quote, setQuote] = useState<GiftReview | null>(null);
@@ -205,10 +220,27 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
         setBuyer(null);
         setQuote(null);
         setStep("email");
-      } else if ((code === "details" || code === "date") && step !== "delivery") {
-        // A detail refused at payment lives on the delivery screen: go back there and say which
-        setQuote(null);
-        setStep("delivery");
+      } else if (code === "details" || code === "date") {
+        // A detail refused at payment lives on the delivery screen: go back there with that box
+        // marked and focused (the Spavia site's: a Boca Raton buyer, five tries at a message naming a
+        // box she couldn't see)
+        const name = code === "date" ? "deliveryDate" : DETAIL_FIELDS.find(([, words]) => message.includes(words))?.[0];
+        if (step !== "delivery") {
+          setQuote(null);
+          setStep("delivery");
+        }
+        // A box that isn't on screen (Send it now, or sent to their own email) gets the message up top
+        if (name && !(name === "deliveryDate" && !scheduled) && !(name === "recipientEmail" && self)) {
+          trackStep("gift", "server-field", name);
+          flagged.current = step !== "delivery";
+          setInvalid({ [name]: message });
+          setTimeout(() => {
+            const el = document.getElementById(`gift-${name}`);
+            el?.focus({ preventScroll: true });
+            el?.scrollIntoView({ block: "center" });
+          }, 80);
+          return;
+        }
       } else if ((code === "amount" || code === "design" || code === "product") && step !== "gift") {
         setQuote(null);
         setStep("gift");
@@ -219,18 +251,57 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     }
   }
 
-  /** Native checks with our own messages; returns false and marks the first bad field */
+  /**
+   * Native checks with our own messages; returns false and marks the first bad field. The messages
+   * say what to do, as on the Spavia site's checkout (useFormValidation): an empty box "Please enter
+   * …" (or its data-missing-message), an email without a domain the example, anything else its
+   * data-error-message (or the range set with setCustomValidity), else "Please check …".
+   * Each stopped tap is counted with the box and why (never what was typed).
+   */
   function validate(form: HTMLFormElement) {
     const bad: Record<string, string> = {};
+    let why = "";
     for (const el of Array.from(form.elements)) {
-      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || !el.name) continue;
-      if (!el.checkValidity()) bad[el.name] = el.dataset.label ? `Please check ${el.dataset.label.toLowerCase()}.` : "Please check this field.";
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || !el.name || el.disabled) continue;
+      if (el.checkValidity()) continue;
+      const name = (el.dataset.label || "this field").toLowerCase();
+      const v = el.validity;
+      const empty = v.valueMissing || (el.required && !el.value.trim());
+      bad[el.name] = empty
+        ? el.dataset.missingMessage || `Please enter ${name}.`
+        : v.typeMismatch
+          ? "Enter a complete email address, such as name@example.com."
+          : el.dataset.errorMessage || (v.customError && el.validationMessage) || `Please check ${name}.`;
+      if (!why) why = `${el.name}-${empty ? "empty" : v.typeMismatch ? "format" : "invalid"}`;
     }
     setInvalid(bad);
     const first = Object.keys(bad)[0];
-    if (first) (form.elements.namedItem(first) as HTMLElement | null)?.focus();
+    if (first) {
+      trackStep("gift", "stopped", `${step}-${why}`);
+      // Once the messages have rendered (aria-describedby points at them), focus the first box and
+      // bring it to the middle of the screen, clear of the header and the bottom button bar
+      requestAnimationFrame(() => {
+        const el = form.elements.namedItem(first) as HTMLElement | null;
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "center" });
+      });
+    }
     return !first;
   }
+  /** "Please check the highlighted details below" over a form that stopped (the Spavia site's summary) */
+  const invalidSummary = (
+    <div role="alert" className={Object.keys(invalid).length ? "rounded-xl border-l-4 border-[#B4541B] bg-white p-4 text-sm" : undefined}>
+      {Object.keys(invalid).length > 0 && "Please check the highlighted details below before continuing."}
+    </div>
+  );
+  /** Which Personalize box a server "details" message is about (lib/giftCards/catalog.ts giftSelection) */
+  const DETAIL_FIELDS = [
+    ["recipientEmail", "recipient email"],
+    ["recipient", "recipient name"],
+    ["sender", "sender name"],
+    ["title", "gift title"],
+    ["message", "the message"],
+  ] as const;
   const fieldProps = (name: string, text: string) => ({
     name,
     id: `gift-${name}`,
@@ -344,8 +415,11 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [site.slug]);
 
-  // Focus each step's heading (screen readers and keyboards land on the new step)
+  // Focus each step's heading (screen readers and keyboards land on the new step). A new step starts
+  // without the last one's box messages, unless the server just marked one there.
   useEffect(() => {
+    if (flagged.current) flagged.current = false;
+    else setInvalid({});
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
   }, [step]);
@@ -526,6 +600,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   setStep("delivery");
                 }}
               >
+                {invalidSummary}
                 <fieldset>
                   <legend className="text-xl font-semibold tracking-tight">Choose an amount</legend>
                   <p className="mt-1 text-sm text-[#113D33]/75">Good for massages, facials, Aescape and recovery, at any Sway.</p>
@@ -563,6 +638,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         inputMode="decimal"
                         autoComplete="off"
                         pattern="\$?[0-9]{1,4}(\.[0-9]{1,2})?"
+                        data-error-message={`Enter an amount from $1 to $${MAX_GIFT.toLocaleString("en-US")}.`}
                         required
                         value={amountText}
                         onChange={(e) => {
@@ -668,6 +744,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   });
                 }}
               >
+                {invalidSummary}
                 <label className="flex items-center gap-3 rounded-xl bg-white p-4">
                   <input type="checkbox" className="h-5 w-5 accent-[#113D33]" checked={self} onChange={(e) => setSelf(e.target.checked)} />
                   Send it to my own email so I can give it in person
@@ -679,6 +756,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     </label>
                     <input
                       {...fieldProps("recipientEmail", "Recipient email")}
+                      data-missing-message="Enter their email, or send it to yourself instead."
                       type="email"
                       required
                       maxLength={100}
@@ -798,6 +876,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                       </label>
                       <input
                         {...fieldProps("deliveryDate", "Delivery date")}
+                        data-error-message={`Choose a delivery date from ${dayLabel(nextDay(today))} to ${dayLabel(lastGiftDate(site.timezone))}. To send it today, choose “Send it now”.`}
                         type="date"
                         required
                         min={nextDay(today)}
@@ -830,6 +909,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   if (emailCheck.holdSubmit()) return;
                   void run(async () => {
                     await api("begin", { email });
+                    setCode("");
                     setStep("code");
                   });
                 }}
@@ -837,6 +917,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <p className="leading-relaxed text-[#113D33]/80">
                   No password needed. We’ll send a 6-digit code to confirm it’s you, then use your {site.name} account (or set one up) for the purchase.
                 </p>
+                {invalidSummary}
                 <div>
                   <label htmlFor="gift-email" className={label}>
                     Your email
@@ -868,7 +949,6 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!validate(e.currentTarget)) return;
-                  const code = String(new FormData(e.currentTarget).get("code") || "");
                   void run(async () => {
                     await api("verify", { code });
                     await account();
@@ -876,22 +956,28 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 }}
               >
                 <p>
-                  Enter the 6-digit code we sent to <strong>{email}</strong>. It can take a minute to arrive.
+                  Enter the 6-digit code we sent to <strong className="break-words">{email}</strong>. It can take a minute to arrive.
                 </p>
+                {invalidSummary}
                 <div className="max-w-xs">
                   <label htmlFor="gift-code" className={label}>
                     Verification code
                   </label>
                   <input
                     {...fieldProps("code", "Verification code")}
+                    data-error-message="Enter the 6-digit code from the email."
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     pattern="[0-9]{6}"
-                    maxLength={6}
                     required
+                    value={code}
+                    // Digits only, so a pasted "123 456" or "Your code is 123456" fits (no maxLength:
+                    // it would cut a pasted code before the spaces come out)
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     className={`${field} text-center text-2xl tracking-[0.4em]`}
                   />
                   {fieldError("code")}
+                  <p className="mt-2 text-sm text-[#113D33]/75">Not in your inbox? Check spam or promotions for “Sway verification code”.</p>
                 </div>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-code" disabled={busy} className={button}>
@@ -903,16 +989,29 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     type="button"
                     disabled={busy}
                     className={link}
+                    data-track="gift-code-resend"
                     onClick={() =>
                       void run(async () => {
+                        trackStep("gift", "code-resend");
                         await api("begin", { email });
-                        setNotice("A new code is on its way.");
+                        setCode("");
+                        setNotice(`A new code is on its way to ${email}. Only the newest code works.`);
                       })
                     }
                   >
                     Send a new code
                   </button>
-                  <button type="button" disabled={busy} className={link} onClick={() => setStep("email")}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={link}
+                    data-track="gift-code-new-email"
+                    onClick={() => {
+                      trackStep("gift", "code-new-email");
+                      setNotice("");
+                      setStep("email");
+                    }}
+                  >
                     Use a different email
                   </button>
                 </div>
@@ -971,7 +1070,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <p className="leading-relaxed text-[#113D33]/80">
                   We’ll set up your {site.name} guest account with {email} to record the purchase. No password needed.
                 </p>
-                <div className="grid gap-5 sm:grid-cols-2">
+                {invalidSummary}
+                <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2">
+                  <legend className="sr-only">Your details</legend>
                   {(
                     [
                       ["firstName", "First name", "given-name", "text"],
@@ -990,12 +1091,13 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         required
                         maxLength={key === "mobilePhone" ? 20 : 40}
                         minLength={key === "mobilePhone" ? 10 : 1}
+                        data-error-message={key === "mobilePhone" ? "Enter a 10-digit mobile number." : undefined}
                         className={field}
                       />
                       {fieldError(key)}
                     </div>
                   ))}
-                </div>
+                </fieldset>
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-profile" disabled={busy} className={button}>
                     {busy ? <Working label="Saving your details…" /> : "Continue to payment →"}
@@ -1156,6 +1258,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   )}
                 </div>
 
+                {/* Said before payment, where it can't be missed (the Spavia site's review) */}
+                <p className="rounded-xl border-l-4 border-[#113D33] bg-[#D7E5DD]/60 p-4 text-sm leading-relaxed">{GIFT_ACTIVATION_NOTICE}</p>
+
                 {quote.payment === "new" && (
                   <fieldset disabled={busy} className="grid gap-4 rounded-2xl bg-white p-6 shadow-sm sm:grid-cols-2">
                     <legend className="px-1 text-lg font-semibold">Card details</legend>
@@ -1169,6 +1274,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         </label>
                         <input
                           {...fieldProps(`card-${key}`, text)}
+                          data-error-message={CARD_FORMAT[key]}
                           type={key === "cvv" ? "password" : "text"}
                           autoComplete={complete}
                           required
@@ -1196,6 +1302,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   </p>
                 </details>
 
+                {invalidSummary}
                 <div>
                   <label className="flex items-start gap-3 text-sm leading-relaxed">
                     <input {...fieldProps("accepted", "the terms checkbox")} type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]" />
@@ -1214,6 +1321,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     type="button"
                     disabled={busy}
                     className={link}
+                    data-track="gift-review-edit"
                     onClick={() => {
                       setQuote(null);
                       setStep("gift");
@@ -1225,6 +1333,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     type="button"
                     disabled={busy}
                     className={link}
+                    data-track="gift-review-payment"
                     onClick={() => {
                       setQuote(null);
                       setStep("payment");
@@ -1233,6 +1342,27 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     Change payment
                   </button>
                 </div>
+                {/* Purchase tapped and the page lost its answer (a dropped connection, a reload): look
+                    for that purchase instead of buying again (the Spavia site's review) */}
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={`${link} block`}
+                  data-track="gift-check-submitted"
+                  onClick={() =>
+                    void run(async () => {
+                      trackStep("gift", "check-submitted");
+                      const s = await api<{ result: GiftResult | null }>("status");
+                      if (!s.result) throw Error("No purchase has been submitted on this checkout yet.");
+                      // This checkout's own purchase, so it shows (and counts) as the one just made
+                      setRecovered(false);
+                      setResult(s.result);
+                      setStep("done");
+                    })
+                  }
+                >
+                  Already tapped purchase? Check for it
+                </button>
               </form>
             )}
 
@@ -1272,6 +1402,13 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 {result.bonus && <p className="mt-2">{result.bonus}</p>}
                 {result.buyerReceipt && <p className="mt-2 text-sm">{result.buyerReceipt}</p>}
                 {result.saleId && <p className="mt-2 text-sm">Order number: {result.saleId}</p>}
+                {result.state === "purchased" && !recovered && (
+                  <p className="mt-2 text-sm">
+                    {result.balance !== undefined && result.balance === result.value
+                      ? `${money(result.balance)} gift card balance confirmed.`
+                      : "The gift card can be used once the 24-hour activation hold ends."}
+                  </p>
+                )}
                 {waiting && waitedLong && (
                   <p className="mt-4 text-sm" role="status">
                     Still checking after 10 minutes. Please don’t buy again. Email{" "}
@@ -1296,11 +1433,17 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         const r = await api<{ result: GiftResult | null }>("status");
                         const next = r.result ?? (result.state !== "purchased" ? { state: "released" as const, reference: result.reference } : result);
                         setResult(next);
-                        setCheckFeedback(`${next.state}:${next.deliveryCheckNeeded ? 1 : 0}` === before ? "Checked just now. Nothing has changed yet." : "Updated.");
+                        setCheckFeedback(
+                          `${next.state}:${next.deliveryCheckNeeded ? 1 : 0}` === before
+                            ? "Checked just now. Nothing has changed yet."
+                            : next.state === "purchased" && result.state !== "purchased"
+                              ? "Your gift is purchased."
+                              : "Updated.",
+                        );
                       })
                     }
                   >
-                    {result.state === "purchased" ? "Check email delivery" : "Check purchase status"}
+                    {busy ? <Working label="Checking…" /> : result.state === "purchased" ? "Check email delivery" : "Check purchase status"}
                   </button>
                 )}
                 {checkFeedback && (

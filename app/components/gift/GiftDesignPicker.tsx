@@ -171,6 +171,21 @@ export default function GiftDesignPicker({
         {filter === "All" ? "" : ` for ${filter}`}
         {chosen && !shown.includes(chosen) ? `. Your pick: ${chosen.name}` : ""}
       </p>
+      {chosen && !shown.includes(chosen) && (
+        // The chosen design is under another occasion: one tap brings it back (the Spavia site's)
+        <button
+          type="button"
+          data-track="gift-design-show-selected"
+          className="mt-1 min-h-11 text-sm font-semibold underline underline-offset-4"
+          onClick={() => {
+            trackStep("gift", "design-show-selected");
+            setFilter("All");
+            setExpanded(true);
+          }}
+        >
+          Show my design
+        </button>
+      )}
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {shown.map((d, i) => {
           // Past the first four only the chosen design stays in view until "View all"
