@@ -258,9 +258,22 @@ export default function MavenHotelPage() {
       <style>{`.maven-page .maven-price{font-family:"Vance Light","Vance Regular",sans-serif;font-weight:300;letter-spacing:-0.03em;font-variant-numeric:tabular-nums}`}</style>
 
       {/* ================================ HERO ================================ */}
-      <section className="sway-page-hero bg-[#E9EDDF] pb-6 pt-[92px] md:pb-14 md:pt-36">
-        <div className="mx-auto grid max-w-6xl gap-x-16 px-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-end">
-          <div>
+      {/* The Maven itself (John 12/15: "i did like the maven picture though in the header before"):
+          a short band on a phone so the first offer still starts on the first screen, and the
+          right-hand column on desktop, with the jump list as one row underneath. */}
+      <section className="sway-page-hero bg-[#E9EDDF] pb-5 pt-[72px] md:pb-12 md:pt-32">
+        <div className="mx-auto grid max-w-6xl gap-x-16 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:px-6">
+          <div className="relative h-[clamp(160px,27svh,260px)] overflow-hidden md:order-2 md:aspect-[3/2] md:h-auto md:rounded-[2px]">
+            <Image
+              src="/assets/maven-hotel.jpg"
+              alt="The Maven Hotel at Dairy Block, Denver"
+              fill
+              priority
+              sizes="(min-width: 1152px) 440px, (min-width: 768px) 38vw, 100vw"
+              className="object-cover object-[50%_42%]"
+            />
+          </div>
+          <div className="px-6 pt-4 md:order-1 md:px-0 md:pt-0">
             <p className="sway-eyebrow text-[#2F5D50]">The Maven Hotel × Sway Larimer</p>
             <h1 className="mt-2 !text-[34px] !leading-[1.08] md:mt-4 md:!text-[60px] md:!leading-[1.04]">{MAVEN_HEADLINE}</h1>
             <p className="mt-3 max-w-xl text-[15px] !leading-normal text-[#113D33]/85 md:mt-5 md:text-lg md:!leading-relaxed">{MAVEN_INTRO}</p>
@@ -268,16 +281,16 @@ export default function MavenHotelPage() {
           </div>
 
           {/* The three, as a menu (desktop: the cards are the next thing on a phone) */}
-          <nav aria-label="On this page" className="hidden md:block">
-            <ul className="border-t border-[#113D33]/25">
+          <nav aria-label="On this page" className="hidden md:order-3 md:col-span-2 md:mt-10 md:block">
+            <ul className="grid grid-cols-3 gap-x-10 border-y border-[#113D33]/25">
               {MAVEN_OFFERS.map((offer) => (
-                <li key={offer.key} className="border-b border-[#113D33]/25">
+                <li key={offer.key}>
                   <a href={`#${offer.key}`} data-track={`maven-jump-${offer.key}`} className="group flex min-h-14 items-center justify-between gap-4 py-3">
-                    <span className="text-lg">{offer.title}</span>
-                    <span className="flex items-center gap-3 text-sm text-[#113D33]/80">
-                      {offer.options.map((o) => `${o.minutes} min ${money(o.price)}`).join(" · ")}
-                      <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-y-0.5"><ArrowMark direction="down" /></span>
+                    <span>
+                      <span className="block text-lg">{offer.title}</span>
+                      <span className="block text-sm text-[#113D33]/80">{offer.options.map((o) => `${o.minutes} min ${money(o.price)}`).join(" · ")}</span>
                     </span>
+                    <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-y-0.5"><ArrowMark direction="down" /></span>
                   </a>
                 </li>
               ))}
