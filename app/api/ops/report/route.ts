@@ -4,6 +4,7 @@ import { OPS_COOKIE, opsKeyMatches, opsReport } from "@/lib/ops/report";
 
 /**
  * GET /api/ops/report/?key=…&days=7&loc=denver-rino&to=2026-10-22&page=/aescape/
+ * &partner=maven narrows the ledger to bookings that started on that partner's page.
  * The same data as the /ops/ dashboard, as JSON (for Claude, Atlas, scripts). Counts and
  * non-personal ledger rows only. Key via ?key= or the dashboard cookie; wrong key → 404.
  */
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
     days: Number(url.searchParams.get("days")) || 1,
     loc: url.searchParams.get("loc") || undefined,
     page: url.searchParams.get("page") || undefined,
+    partner: url.searchParams.get("partner") || undefined,
   });
   return NextResponse.json(report, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }

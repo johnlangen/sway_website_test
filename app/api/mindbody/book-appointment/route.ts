@@ -4,6 +4,7 @@ import { NextResponse, after } from "next/server";
 import { recordCompletion } from "@/lib/ops/record";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { recordBookingAttribution } from "@/lib/adAttribution";
+import { partnerFromBody, withPartnerNote, partnerExtra } from "@/lib/partner";
 
 /**
  * Maps SessionTypeId -> StaffId
@@ -34,11 +35,17 @@ export async function POST(req: Request) {
     sessionTypeId,
     startDateTime,
     locationId = 1,
-    notes,
+    notes: notesFromFlow,
     // Google Ads click id captured at landing (lib/gclid.ts). Optional and
     // purely for attribution, never affects booking behaviour.
     gclid,
   } = body;
+
+  // Partner tag from a partner page (lib/partner.ts; e.g. the Maven Hotel page). Allow-listed.
+  // It only adds a front-desk line to the notes and a field to the ledger row. With no tag,
+  // `notes` is exactly what the flow sent.
+  const partnerTag = partnerFromBody(body);
+  const notes = withPartnerNote(notesFromFlow, partnerTag, sessionTypeId);
 
   if (!clientId || !sessionTypeId || !startDateTime) {
     return NextResponse.json(
@@ -121,7 +128,7 @@ export async function POST(req: Request) {
           location: "denver-larimer",
           item: st,
           ref: apptId,
-          extra: { gclid: typeof gclid === "string" && !!gclid, brady: st === 2951 },
+          extra: { gclid: typeof gclid === "string" && !!gclid, brady: st === 2951, ...partnerExtra(partnerTag) },
         })
       );
     }

@@ -15,7 +15,7 @@ export default function SiteCanvas({
   const isClubFounding = /\/denver-(rino|central-park)\/founding-membership(\/|$)/.test(pathname);
   const isFlow =
     !isClubFounding &&
-    /\/(book[^/]*|founding-membership|membership-join-preview|themavenhotel|checkout)(\/|$)/.test(
+    /\/(book[^/]*|founding-membership|membership-join-preview|checkout)(\/|$)/.test(
       pathname,
     );
   const isArticle = pathname.startsWith("/blog/") && pathname !== "/blog/";

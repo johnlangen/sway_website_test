@@ -68,7 +68,7 @@ export default function Page() {
       },
     },
     datePublished: "2026-03-11",
-    dateModified: "2026-03-11",
+    dateModified: "2026-12-15",
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": "https://swaywellnessspa.com/blog/maven-hotel-denver-spa/",

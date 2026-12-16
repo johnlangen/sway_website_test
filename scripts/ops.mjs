@@ -11,6 +11,7 @@
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
 //   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
+//   node scripts/ops.mjs --partner maven --days 28    # the Maven Hotel guest page: offers seen, Book taps per offer, bookings that started there and their menu value
 //   node scripts/ops.mjs --gift "name, email, GIFT-1A2B3C4D or sale number" [--loc denver-larimer] [--day 2026-12-08]
 //                                              # website gift card orders: what was emailed, to whom, how it stands (prints names, addresses, the gift link: keep private)
 //   node scripts/ops.mjs --gift-copy GIFT-1A2B3C4D [--email new@address --confirmed-buyer] [--typo-ok] [--preview you@swaywellnessspa.com]
@@ -177,6 +178,19 @@ const qs = new URLSearchParams({ key, days: String(arg("days", 7)) });
 if (arg("loc")) qs.set("loc", arg("loc"));
 if (arg("to")) qs.set("to", arg("to"));
 if (arg("clicks") && arg("clicks") !== true) qs.set("page", arg("clicks"));
+// ---- partner pages (lib/partner.ts): the page's own clicks, and only that partner's ledger rows ----
+const PARTNER_PAGES = { maven: { page: "/themavenhotel/", flow: "maven", name: "The Maven Hotel guest page" } };
+// Menu (drop-in) price of what a partner page links to, to value its bookings. Same numbers as app/themavenhotel/content.ts.
+const PARTNER_PRICES = { 2951: 69, 2822: 169, 2832: 199, 96: 49 };
+const partner = typeof arg("partner") === "string" && PARTNER_PAGES[arg("partner")] ? arg("partner") : null;
+if (args.includes("--partner") && !partner) {
+  console.error(`--partner needs one of: ${Object.keys(PARTNER_PAGES).join(", ")}`);
+  process.exit(1);
+}
+if (partner) {
+  qs.set("partner", partner);
+  qs.set("page", PARTNER_PAGES[partner].page);
+}
 const res = await fetch(`${base}/api/ops/report/?${qs}`);
 if (!res.ok) {
   console.error(`report ${res.status}`);
@@ -185,6 +199,31 @@ if (!res.ok) {
 const r = await res.json();
 if (args.includes("--json")) {
   console.log(JSON.stringify(r, null, 2));
+  process.exit(0);
+}
+
+if (partner) {
+  // Unique guests per step come from the page's own flow; clicks are taps (one guest can tap twice);
+  // bookings are the server ledger, written after Mindbody confirmed, with extra.partner.
+  const cfg = PARTNER_PAGES[partner];
+  const pg = (r.pages ?? []).filter((x) => x.page === cfg.page).reduce((a, x) => ({ views: a.views + x.views, visitors: a.visitors + x.visitors }), { views: 0, visitors: 0 });
+  console.log(`${cfg.name} (${cfg.page}) · ${r.range.from} → ${r.range.to}`);
+  console.log(`page views ${pg.views} · visitors ${pg.visitors}`);
+  const steps = (r.funnels.find((f) => f.flow === cfg.flow)?.steps ?? []).filter((s) => /^(page|shown-|click-|code-)/.test(s.step));
+  console.log("\noffers seen and Book taps (unique guests)");
+  for (const s of steps) console.log(`  ${String(s.visitors).padStart(5)}  ${s.step}`);
+  if (!steps.length) console.log("  none yet");
+  console.log("\nclicks on the page (taps)");
+  for (const c of r.clicks.slice(0, 40)) console.log(`  ${String(c.n).padStart(5)}  ${c.label ? `"${c.label}"` : "(no label)"}  [${c.type}] ${c.target}`);
+  if (!r.clicks.length) console.log("  none yet");
+  const rows = r.ledger;
+  const priced = (row) => PARTNER_PRICES[row.item] ?? 0;
+  const value = rows.reduce((n, row) => n + priced(row), 0);
+  console.log(`\nconfirmed bookings tagged ${partner}: ${rows.length} · menu value $${value}${rows.some((row) => !priced(row)) ? " (plus rows with no menu price listed here)" : ""} · with the guest code: ${rows.filter((row) => row.extra?.partner_code).length}`);
+  const byItem = Object.entries(rows.reduce((m, row) => ((m[row.item ?? "?"] = (m[row.item ?? "?"] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+  for (const [item, n] of byItem) console.log(`  ${String(n).padStart(5)}  session type ${item}${PARTNER_PRICES[item] ? `  $${PARTNER_PRICES[item]} each` : ""}`);
+  for (const row of rows) console.log(`  ${row.at.slice(0, 16)}  ${row.flow.padEnd(11)} ${String(row.item ?? "").padEnd(5)} appointment ${row.ref ?? "?"}  ${row.extra?.partner_code ? "code" : "no code"}  ${row.last ? `${row.last.source}/${row.last.medium}` : "direct"}`);
+  console.log("\nValue is the menu price of what was booked, not money collected: the spa charges at the visit.");
   process.exit(0);
 }
 

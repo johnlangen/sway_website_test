@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { recordCompletion } from "@/lib/ops/record";
+import { partnerFromBody, withPartnerNote, partnerExtra } from "@/lib/partner";
 import { getClubBySiteId } from "@/lib/clubLocations";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { recordBookingAttribution } from "@/lib/adAttribution";
@@ -109,6 +110,7 @@ const BOOST_RESOURCE_MAP: Record<number, number> = {
 
 export async function POST(req: Request) {
   try {
+    const body = await req.json();
     const {
       clientId,
       sessionTypeId,
@@ -117,12 +119,18 @@ export async function POST(req: Request) {
       staffRequested = true,
       locationId = 1,
       addOnIds = [],
-      notes,
+      notes: notesFromFlow,
       siteId: siteIdRaw,
       // Google Ads click id captured at landing (lib/gclid.ts). Optional and
       // purely for attribution — never affects booking behaviour.
       gclid,
-    } = await req.json();
+    } = body;
+
+    // Partner tag from a partner page (lib/partner.ts; e.g. the Maven Hotel page). Allow-listed.
+    // It only adds a front-desk line to the notes and a field to the ledger row. With no tag,
+    // `notes` is exactly what the flow sent.
+    const partnerTag = partnerFromBody(body);
+    const notes = withPartnerNote(notesFromFlow, partnerTag, sessionTypeId);
 
     // Optional siteId override for the Sway Wellness Club locations. Defaults to Larimer.
     const siteId =
@@ -315,7 +323,7 @@ export async function POST(req: Request) {
           location: opsLocation,
           item: sessionTypeId,
           ref: mainApptId,
-          extra: { boosts: Array.isArray(addOnIds) ? addOnIds.length : 0, gclid: typeof gclid === "string" && !!gclid },
+          extra: { boosts: Array.isArray(addOnIds) ? addOnIds.length : 0, gclid: typeof gclid === "string" && !!gclid, ...partnerExtra(partnerTag) },
         })
       );
     }
