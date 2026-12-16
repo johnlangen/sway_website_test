@@ -391,6 +391,34 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     setStep("gift");
   }
 
+  // The email booking saved on this device (this location's booking first, else Larimer's) fills in
+  // the email box, as a convenience only: the 6-digit code is still asked for, and no account or card
+  // shows before it (John 12/16/2026; booking's sign-in is not trusted here because it never asks
+  // for a code). Tracked: email-prefill-shown, then email-prefill-used kept | changed.
+  const prefilled = useRef("");
+  const prefilledSent = useRef(false);
+  useEffect(() => {
+    if (step !== "email" || prefilled.current || email) return;
+    let saved = "";
+    try {
+      const keys = [`sway_club_booking_email_${site.slug}`, "sway_booking_email"];
+      for (const k of keys) {
+        const v = (localStorage.getItem(k) ?? "").trim().toLowerCase();
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 254) {
+          saved = v;
+          break;
+        }
+      }
+    } catch {
+      /* Storage blocked: nothing to fill in */
+    }
+    if (!saved) return;
+    prefilled.current = saved;
+    setEmail(saved);
+    trackStep("gift", "email-prefill-shown", site.slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   // First load: a gift link, else the catalog (and any purchase already on this order)
   useEffect(() => {
     let active = true;
@@ -972,6 +1000,10 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   e.preventDefault();
                   if (!validate(e.currentTarget)) return;
                   if (emailCheck.holdSubmit()) return;
+                  if (prefilled.current && !prefilledSent.current) {
+                    prefilledSent.current = true;
+                    trackStep("gift", "email-prefill-used", email.trim().toLowerCase() === prefilled.current ? "kept" : "changed");
+                  }
                   void run(async () => {
                     await api("begin", { email });
                     setCode("");

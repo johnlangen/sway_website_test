@@ -131,7 +131,11 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // variant steps (the account-name screen, after the email code) / one (the one-page checkout, which
     // always asks the name: the existing profile it found had none, and the typed one was written).
     // A failed write is a server error "account-name" on /ops/ (the one-page purchase goes on anyway).
-    "account-name-saved"],
+    "account-name-saved",
+    // The email booking saved on this device filled in the step-by-step checkout's email box
+    // (12/16/2026): email-prefill-shown (variant = location), then email-prefill-used kept | changed
+    // when they sent the code. The code is still asked for: nothing is remembered past the email.
+    "email-prefill-shown", "email-prefill-used"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first
