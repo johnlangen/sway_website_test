@@ -6,10 +6,12 @@
  *    /api/gift-cards/reconcile/ (Vercel cron, every 5 minutes);
  *  - alert emails for anything a person has to act on (a paid gift whose email didn't go out, a
  *    purchase Mindbody can't confirm after 2 hours, Mindbody refusing every sale). Same alert at
- *    most every 30 minutes. To: OPS_ALERT_EMAIL, else contact@swaywellnessspa.com.
+ *    most every 30 minutes. To: OPS_ALERT_EMAIL (comma-separated), else website support
+ *    (lib/ops/alertEmail.ts). Never a spa's inbox.
  */
 import type { GiftStore } from "./store";
 import { recordAlert } from "@/lib/ops/record";
+import { sendOpsAlertEmail } from "@/lib/ops/alertEmail";
 
 export type UncertainGift = { id: string; slug: string; at: number };
 
@@ -46,18 +48,8 @@ export async function alert(store: GiftStore, kind: string, subject: string, lin
   }
   // On /ops/ too (Alerts panel, health strip)
   await recordAlert(kind, subject, lines).catch(() => {});
-  if (!process.env.RESEND_API_KEY || !process.env.VERCEL) return;
-  try {
-    const { resend } = await import("@/lib/resend");
-    await resend.emails.send({
-      from: "Sway Website <contact@swaywellnessspa.com>",
-      to: process.env.OPS_ALERT_EMAIL || "contact@swaywellnessspa.com",
-      subject: `[Sway site] ${subject}`,
-      text: [...lines, "", "Sent by the website's gift card checkout (lib/giftCards)."].join("\n\n"),
-    });
-  } catch {
-    /* logged above */
-  }
+  // To website support, never a spa's inbox (lib/ops/alertEmail.ts: the one place that decides)
+  await sendOpsAlertEmail(subject, lines, "the Sway website's gift card checkout (lib/giftCards)");
 }
 
 /** A released order (no sale found after 3 minutes), kept 24 h so a sale Mindbody lists late still surfaces */
