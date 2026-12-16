@@ -59,6 +59,9 @@ const PART_NAMES: Record<Part, string> = { 1: "gift", 2: "recipient", 3: "paymen
 
 /** The server's "details" messages (lib/giftCards/catalog.ts giftSelection) → the box they're about */
 const DETAIL_FIELDS = [
+  // Before the recipient's: "the bonus recipient email" also reads "recipient email"
+  ["bonus recipient email", "bonusEmail"],
+  ["bonus recipient name", "bonusName"],
   ["recipient email", "recipientEmail"],
   ["recipient name", "recipient"],
   ["sender name", "sender"],
@@ -158,6 +161,9 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
   // Holiday bonus (lib/holidayBonus.ts): on by date; ?bonuspreview=1 shows it early (look only: the
   // server decides at the quote whether a purchase carries one)
   const [bonusWho, setBonusWho] = useState<GiftBonusChoice>("recipient");
+  // "Send it to someone else": who that is (12/16/2026, the Spavia site's)
+  const [bonusName, setBonusName] = useState("");
+  const [bonusEmail, setBonusEmail] = useState("");
   const [bonusPreview, setBonusPreview] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("bonuspreview")) setBonusPreview(true);
@@ -176,6 +182,7 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
   // "Did you mean ...@gmail.com?" on the two typed addresses
   const emailCheck = useEmailSuggestion(email, "gift", "one-buyer");
   const recipientCheck = useEmailSuggestion(toThem ? details.recipientEmail : "", "gift", "one-recipient");
+  const bonusEmailCheck = useEmailSuggestion(bonusEligible && bonusWho === "other" ? bonusEmail : "", "gift", "one-bonus");
 
   // Each error shown to the buyer, with the part it was shown on
   const lastError = useRef("");
@@ -348,8 +355,10 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
       if (sessionFor.current !== who) {
         setBusy("guest");
         try {
-          const g = await api<{ active: boolean; existing: boolean }>("guest", { email: email.trim(), profile: buyer });
+          const g = await api<{ active: boolean; existing: boolean; named?: boolean }>("guest", { email: email.trim(), profile: buyer });
           trackStep("gift", "one-guest-ok", g.existing ? "existing" : "new");
+          // Their existing profile had no name on it, and now has the one typed here
+          if (g.named) trackStep("gift", "account-name-saved", "one");
         } catch (e) {
           trackStep("gift", "one-guest-fail", codeOf(e) || "error");
           throw e;
@@ -361,7 +370,8 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
         details: {
           ...details,
           payment: "new",
-          bonus: bonusWho,
+          // "Someone else" is sent only while its boxes are on screen (the amount can drop below the bonus after)
+          ...(bonusWho !== "other" ? { bonus: bonusWho } : bonusEligible ? { bonus: bonusWho, bonusName, bonusEmail } : {}),
           recipientEmail: toThem ? details.recipientEmail : email.trim(),
           deliveryDate: scheduled ? details.deliveryDate : today,
         },
@@ -490,6 +500,7 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
       const within = form.querySelector<HTMLElement>(`[data-part="${part}"]`) ?? undefined;
       if (!validation.validate(form, { firstOnly: true, within, onInvalid: stopped })) return;
       if (part === 2 && toThem && recipientCheck.holdSubmit()) return;
+      if (part === 2 && bonusEligible && bonusWho === "other" && bonusEmailCheck.holdSubmit()) return;
       if (part === 1 && !counted.current.has("one-gift-done")) {
         // What they went on with (shared detail steps with the step-by-step checkout)
         trackStep("gift", "amount", customEntry ? `typed-${Math.min(MAX_GIFT, Math.max(25, Math.round(value / 25) * 25))}` : String(Math.round(value)));
@@ -1064,18 +1075,27 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                           <strong className="font-semibold text-[#113D33]">can be used only at {site.name}</strong>. If they live somewhere else, you might keep it for
                           yourself.
                         </p>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        <div className="mt-3 grid gap-2">
                           {(
                             [
                               ["recipient", "Send it with the gift", `To ${toThem ? details.recipient.trim() || "your recipient" : "you, with the gift"}`],
                               ["self", "Keep it for myself", "To your email"],
+                              ["other", "Send it to someone else", "Add their name and email"],
                             ] as const
                           ).map(([who, text, note]) => (
                             <label
                               key={who}
                               className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border p-4 ${bonusWho === who ? "border-[#113D33] bg-[#E9EDDF]" : "border-[#113D33]/20 bg-white"}`}
                             >
-                              <input type="radio" name="bonus-who" className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]" checked={bonusWho === who} onChange={() => setBonusWho(who)} />
+                              <input
+                                type="radio"
+                                name="bonus-who"
+                                value={who}
+                                data-track={`gift-one-bonus-${who}`}
+                                className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]"
+                                checked={bonusWho === who}
+                                onChange={() => setBonusWho(who)}
+                              />
                               <span className="min-w-0">
                                 <span className="block font-semibold">{text}</span>
                                 <span className="mt-0.5 block break-words text-sm text-[#113D33]/75">{note}</span>
@@ -1083,6 +1103,54 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
                             </label>
                           ))}
                         </div>
+                        {bonusWho === "other" && (
+                          <div className="mt-4 space-y-4">
+                            <div>
+                              <label className={label}>
+                                Their name
+                                <input
+                                  {...validation.field("bonusName", "their name")}
+                                  data-missing-message="Enter the name of the person getting the bonus."
+                                  className={field}
+                                  maxLength={50}
+                                  required
+                                  value={bonusName}
+                                  onChange={(e) => {
+                                    validation.fixed(e.currentTarget);
+                                    setBonusName(e.target.value);
+                                  }}
+                                />
+                              </label>
+                              {validation.errorFor("bonusName")}
+                            </div>
+                            <div>
+                              <label className={label}>
+                                Their email
+                                <input
+                                  {...validation.field("bonusEmail", "their email")}
+                                  data-missing-message="Enter the email the bonus code should go to."
+                                  type="email"
+                                  required
+                                  maxLength={100}
+                                  inputMode="email"
+                                  autoComplete="off"
+                                  autoCapitalize="none"
+                                  spellCheck={false}
+                                  className={field}
+                                  value={bonusEmail}
+                                  onChange={(e) => {
+                                    validation.fixed(e.currentTarget);
+                                    setBonusEmail(e.target.value);
+                                  }}
+                                  onBlur={(e) => validation.leave(e.currentTarget)}
+                                />
+                              </label>
+                              {validation.errorFor("bonusEmail")}
+                              <EmailSuggestion check={bonusEmailCheck} onUse={setBonusEmail} />
+                            </div>
+                            <p className="text-sm text-[#113D33]/75">The bonus code goes out the same day as the gift, in its own email from you.</p>
+                          </div>
+                        )}
                       </fieldset>
                     )}
                   </div>

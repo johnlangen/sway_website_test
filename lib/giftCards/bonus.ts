@@ -30,7 +30,9 @@ const TTL = 10 * 365 * 86400;
 
 /**
  * The bonus on this purchase, or undefined when it doesn't carry one. An eligible purchase always
- * carries one: the buyer keeps it ("self") or, by default, it goes with the gift to its recipient.
+ * carries one: the buyer keeps it ("self"), someone else the buyer names gets it ("other", on the
+ * gift's own delivery day: never ahead of the gift), or, by default, it goes with the gift to its
+ * recipient.
  */
 export function giftBonusFor(
   site: Pick<GiftSite, "slug" | "timezone">,
@@ -43,6 +45,9 @@ export function giftBonusFor(
   if (!holidayBonusOpen(site.slug, site.timezone, now) || !qualifiesForBonus(Math.min(value, gift.amount))) return undefined;
   if (gift.bonus === "self") return { who: "self", name: gift.sender, email: buyerEmail.trim().toLowerCase(), date: giftDate(site.timezone, now) };
   const scheduledAt = giftScheduledAt(gift.deliveryDate, site.timezone, now);
+  // giftSelection checked the name and address; a choice without them falls back to the recipient
+  if (gift.bonus === "other" && gift.bonusName && gift.bonusEmail)
+    return { who: "other", name: gift.bonusName, email: gift.bonusEmail.trim().toLowerCase(), date: gift.deliveryDate, ...(scheduledAt ? { scheduledAt } : {}) };
   return { who: "recipient", name: gift.recipient, email: gift.recipientEmail, date: gift.deliveryDate, ...(scheduledAt ? { scheduledAt } : {}) };
 }
 

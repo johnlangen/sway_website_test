@@ -7,7 +7,7 @@ import { recordServerError } from "@/lib/ops/record";
 import { GiftError, giftStore } from "@/lib/giftCards/store";
 import { giftCheckoutOn, giftSite, WEBSITE_SUPPORT } from "@/lib/giftCards/sites";
 import { beginVerification, readSession, saveSession, verifyCode, type GiftSession } from "@/lib/giftCards/auth";
-import { addBuyer } from "@/lib/giftCards/mindbody";
+import { addBuyer, fillBuyerName } from "@/lib/giftCards/mindbody";
 import { commitGift, expressCheckoutOpen, giftCatalog, giftReview, giftStatus, quoteGift, type GiftResult, type PurchaseRecord } from "@/lib/giftCards/checkout";
 import { isValidEmail, normalizeEmail } from "@/lib/giftCards/catalog";
 import { fulfillGift, giftAccess, giftPageBonus, giftPdf, giftResendFor, resendBouncedGift } from "@/lib/giftCards/delivery";
@@ -25,7 +25,8 @@ export const maxDuration = 60;
  * The native gift card checkout (lib/giftCards, ported from the Spavia site 10/28). One route,
  * like Spavia's /api/booking/gift-checkout/: catalog → (gift + delivery on the page) → begin /
  * verify (email code) → account → choose | profile → quote (no-charge test sale) → commit (the
- * charge) → status; gift / pdf open an issued gift by its private token.
+ * charge) → status; gift / pdf open an issued gift by its private token. "profile" on a chosen
+ * account with no name on it adds the name (only where it's blank; 12/16/2026).
  *
  * The one-page checkout (12/10/2026) skips begin / verify / account: "guest" takes the buyer's email,
  * name and mobile number and opens a no-code session (identity "guest") on their profile at this
@@ -152,11 +153,22 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     if (sent && !sent.receipt && sent.result.state !== "purchased" && sent.result.state !== "released")
       throw new GiftError("purchase", "Your last purchase is still being confirmed. Please wait for it before starting another.", 409);
     // Their profile at this location with this email (the one with the same name if there are
-    // several), else a new one. Nothing on an existing profile is shown, changed or used.
+    // several), else a new one. Nothing on an existing profile is shown or used, and nothing is
+    // changed except a blank first or last name (below).
     const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
     const matches = await findClientsByEmail(site.siteId, email, true);
     const match = matches.find((c) => same(c.firstName, firstName) && same(c.lastName, lastName)) ?? matches[0];
     let clientId = match?.id;
+    // A profile with no name on it gets the name typed here (only the blank parts: fillBuyerName).
+    // Never holds up the purchase: the sale goes on that profile either way.
+    let named = false;
+    if (match && (!match.firstName || !match.lastName)) {
+      try {
+        named = (await fillBuyerName(site, match.id, email, { firstName, lastName })).written;
+      } catch (e) {
+        await recordServerError("gift", site.slug, "account-name", e instanceof Error ? e.message : "not saved").catch(() => undefined);
+      }
+    }
     if (!clientId) {
       if ((await store.incr(`rate:profile:${site.slug}:${email}`, 3600)) > 3)
         throw new GiftError("rate_limit", `Too many tries. Please wait an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
@@ -166,7 +178,7 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     await saveSession(store, session);
     const order = randomUUID();
     await store.put(`order-owner:${order}`, { email, slug: site.slug }, 30 * 86400);
-    const out = reply({ active: true, existing: Boolean(match) });
+    const out = reply({ active: true, existing: Boolean(match), ...(named ? { named: true } : {}) });
     out.cookies.set(cookieName("order", site.slug), order, cookieOptions(30 * 86400));
     out.cookies.set(cookieName("session", site.slug), session.id, cookieOptions(3600));
     return out;
@@ -239,11 +251,22 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
   }
 
   if (action === "profile") {
-    if (s.clientId) throw new GiftError("profile", "Your account is already selected.", 409);
     const p = (b.profile ?? {}) as Record<string, unknown>;
     const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim() : "").slice(0, max);
     const firstName = text(p.firstName, 40);
     const lastName = text(p.lastName, 40);
+    if (s.clientId) {
+      // The chosen account has no name on it (12/16/2026, the Spavia site's 59623b8): the buyer adds
+      // it, written only where it's blank (fillBuyerName). An account with a name stays as it is.
+      const chosen = (await findClientsByEmail(site.siteId, s.email)).find((c) => c.id === s.clientId);
+      if (!chosen) throw new GiftError("session", "Please choose one of your accounts.", 403);
+      if (chosen.firstName && chosen.lastName) throw new GiftError("profile", "Your account is already selected.", 409);
+      if (!firstName || !lastName) throw new GiftError("details", "Please enter your first name and last name.");
+      if ((await store.incr(`rate:profile:${site.slug}:${s.email}`, 3600)) > 3)
+        throw new GiftError("rate_limit", `Too many tries. Please wait an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
+      const named = await fillBuyerName(site, chosen.id, s.email, { firstName, lastName });
+      return reply({ profile: { ...publicProfile(chosen), firstName: named.firstName, lastName: named.lastName } });
+    }
     const mobilePhone = text(p.mobilePhone, 20).replace(/[^\d+()\-. ]/g, "");
     if (!firstName || !lastName || mobilePhone.replace(/\D/g, "").length < 10)
       throw new GiftError("details", "Please enter your first name, last name and mobile number.");

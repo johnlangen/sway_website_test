@@ -15,6 +15,7 @@
  */
 import { giftScan, type GiftStore } from "./store";
 import type { PurchaseRecord } from "./checkout";
+import type { GiftBonusChoice } from "./catalog";
 import { giftCheckoutPath, giftSite, giftSites, publicOrigin } from "./sites";
 import { bonusCodeForCard } from "./bonus";
 import { COPY_LIMIT, opsLogFor, type OpsLogEntry } from "./corrections";
@@ -61,7 +62,7 @@ export type GiftOrderView = {
   delivery: { mode: "now" | "scheduled"; date: string; scheduledAt?: string };
   giftEmail: MailView;
   receiptEmail: MailView;
-  bonus?: { who: "recipient" | "self"; name: string; email: string; date: string; code?: string; mail: MailView };
+  bonus?: { who: GiftBonusChoice; name: string; email: string; date: string; code?: string; mail: MailView };
   /** The buyer's own "send it to a different email" uses, and staff copies, with their limits */
   counts: { buyerResends: number; giftCopies: number; bonusCopies: number; copyLimit: number };
   /** Everything staff sent or corrected from here, oldest first */

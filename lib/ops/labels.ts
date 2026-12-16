@@ -64,7 +64,9 @@ export const FLOW_STEPS: Record<string, string[]> = {
   // launch-seen = a section of a coming-soon location page scrolled into view, once per page view
   // (variant = um|kh + -circuit | -founding | -map | -ticket; app/components/LaunchLocationPage.tsx)
   lead: ["popup-hidden", "launch-seen"],
-  gift: ["loading", "gift", "delivery", "email", "code", "profiles", "profile", "payment", "review", "done",
+  // account-name = the account chosen on the email has no name on it, and the screen asking for it
+  // showed (12/16/2026, the Spavia site's 59623b8). Not every checkout passes it.
+  gift: ["loading", "gift", "delivery", "email", "code", "profiles", "profile", "account-name", "payment", "review", "done",
     "result-purchased", "result-pending", "result-unconfirmed", "result-released",
     // Detail, not funnel stages (11/24/2026): amount / design = what they went on with from the first
     // screen (variant = dollars, or typed-<nearest 25>; the design id), once a checkout.
@@ -74,7 +76,8 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "holiday-amount",
     // Holiday bonus (lib/holidayBonus.ts, Nov 26 to Dec 25): bonus-shown = saw the offer (variant
     // offer / unlocked), bonus-nudge = tapped "Make it $200" (variant = the amount they were on),
-    // bonus-continue = left the first screen with / without it, bonus-who = recipient / self.
+    // bonus-continue = left the first screen with / without it, bonus-who = recipient / self / other
+    // (other = "Send it to someone else", 12/16/2026: a name and email typed for the bonus).
     // bonus-notice = saw the offer on a gift card page before the checkout (variant = which page)
     // strip-shown = saw the dated holiday band (variant = <page>-<bonus|late>)
     "bonus-shown", "bonus-nudge", "bonus-continue", "bonus-who", "bonus-notice", "strip-shown",
@@ -123,12 +126,18 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // the guest back to it (variant = box), code-resend = "Send a new code", code-new-email = "Use a
     // different email" on the code screen, check-submitted = "Already tapped purchase? Check for it"
     // on the review, design-show-selected = "Show my design" when the pick was filtered out.
-    "stopped", "server-field", "code-resend", "code-new-email", "check-submitted", "design-show-selected"],
+    "stopped", "server-field", "code-resend", "code-new-email", "check-submitted", "design-show-selected",
+    // A blank name added to the buyer's existing Mindbody account (12/16/2026): account-name-saved,
+    // variant steps (the account-name screen, after the email code) / one (the one-page checkout, which
+    // always asks the name: the existing profile it found had none, and the typed one was written).
+    // A failed write is a server error "account-name" on /ops/ (the one-page purchase goes on anyway).
+    "account-name-saved"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first
 // Continue once, typo-used = the guest took the suggestion. Variant = which field (booking,
-// signin, recipient, checkout, popup). No address is ever recorded.
+// signin, recipient, checkout, popup; on the gift checkout also bonus / one-bonus, the holiday bonus's
+// "Send it to someone else" email). No address is ever recorded.
 for (const flow of ["service", "aescape", "remedy_room", "remedy_lounge", "membership", "gift"]) {
   FLOW_STEPS[flow].push("typo-shown", "typo-held", "typo-used");
 }

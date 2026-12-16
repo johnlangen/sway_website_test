@@ -149,6 +149,38 @@ export async function addBuyer(
   return String(c.Id);
 }
 
+/**
+ * An existing profile with no name on it (an account made at the desk or by an import with an email
+ * only) gets the buyer's name, so the sale isn't recorded on a blank profile (the Spavia site's
+ * 59623b8, Cinco Ranch 11/1/2026). Only a BLANK first or last name is written: a name already on
+ * the profile is never changed, and nothing else on it is touched. The profile must still carry
+ * `email`. Mindbody's updateclient can answer 500 after it wrote (Sway, update-client-notifications):
+ * the write is never retried, the profile is read back once and the names it holds decide.
+ * Returns the profile's names after the write.
+ */
+export async function fillBuyerName(
+  site: GiftSite,
+  clientId: string,
+  email: string,
+  name: { firstName: string; lastName: string },
+): Promise<{ firstName: string; lastName: string; written: boolean }> {
+  const before = await buyerProfile(site, clientId);
+  if (before.email !== email.trim().toLowerCase()) throw new GiftError("session", "Please choose your account again.", 403);
+  const set: Row = {};
+  if (!before.firstName) set.FirstName = name.firstName.trim();
+  if (!before.lastName) set.LastName = name.lastName.trim();
+  if (!Object.keys(set).length) return { firstName: before.firstName, lastName: before.lastName, written: false };
+  try {
+    await mb(site, "/client/updateclient", { body: { Client: { Id: clientId, ...set }, CrossRegionalUpdate: false, Test: false } });
+  } catch {
+    // Read once below; never write again
+  }
+  const after = await buyerProfile(site, clientId).catch(() => null);
+  if (!after || after.email !== before.email || (set.FirstName && after.firstName !== set.FirstName) || (set.LastName && after.lastName !== set.LastName))
+    throw new GiftError("profile", `We couldn't save your name just now. Please try again, or email ${WEBSITE_SUPPORT} if it keeps happening.`, 409);
+  return { firstName: after.firstName, lastName: after.lastName, written: true };
+}
+
 type Purchase = {
   Sale?: {
     Id?: unknown;

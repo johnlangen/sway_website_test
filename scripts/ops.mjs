@@ -176,7 +176,7 @@ if (giftAction) {
       console.error(`gift why ${status}${data.message ? `: ${data.message}` : ""}`);
       process.exit(1);
     }
-    console.log(`${data.ref}: the gift page ${data.shown ? "SHOWS" : "does NOT show"} the holiday bonus code · ${data.reason}${data.bonusFor ? ` · bonus chosen at checkout for: ${data.bonusFor === "self" ? "the buyer (kept it)" : "the recipient"}` : " · no bonus on this order"}`);
+    console.log(`${data.ref}: the gift page ${data.shown ? "SHOWS" : "does NOT show"} the holiday bonus code · ${data.reason}${data.bonusFor ? ` · bonus chosen at checkout for: ${data.bonusFor === "self" ? "the buyer (kept it)" : data.bonusFor === "other" ? "someone else the buyer named" : "the recipient"}` : " · no bonus on this order"}`);
     process.exit(0);
   }
   const order = text(giftAction);

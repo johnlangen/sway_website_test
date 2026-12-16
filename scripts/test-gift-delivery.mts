@@ -1157,6 +1157,80 @@ await ok("the staff why report says whether the gift page shows the bonus, and w
   assert.equal(sent.length, before, "the report sends nothing");
 });
 
+await ok("\"Send it to someone else\" (12/16/2026): the code is recorded for them, its email goes to them from the buyer, the receipt says where, the gift page keeps it off", async () => {
+  const before = sent.length;
+  const other = { who: "other", name: "Pat", email: "pat@example.com", date: today() };
+  await purchase("ae710000", { giftBonus: other }, 9300);
+  await store.put(`sale-claim:${larimer.siteId}:9300`, "ae710000", 3600);
+  const result = await fulfillGift(store, "ae710000");
+  assert.equal(sent.length - before, 4, "gift, receipt, bonus, desk note");
+  const code = bonusCodeOf("ae710000");
+  const bonus = mail("ae710000", "bonusmail")!;
+  assert.deepEqual(bonus.to, ["pat@example.com"]);
+  assert.equal(bonus.subject, "Sam sent you a free 30-minute express facial or massage");
+  assert.ok(bonus.text.startsWith("Pat, Sam sent you a free"));
+  assert.equal(bonus.scheduled_at, undefined, "a gift sent now: the bonus goes now too");
+  // The desk's record names the person it went to
+  const rec = await store.get<any>(`bonus:code:${code}`);
+  assert.deepEqual([rec.recipient_name, rec.recipient_email, rec.buyer_name, rec.buyer_email, rec.delivery_date], ["Pat", "pat@example.com", "Sam", "sam@example.com", today()]);
+  // The receipt says where it went, never the code; the gift email doesn't mention a bonus that isn't Anna's
+  const receipt = mail("ae710000", "receipt")!;
+  assert.ok(receipt.text.includes("We'll email the bonus code to Pat (pat@example.com) right away."), receipt.text);
+  assert.ok(!receipt.text.includes(code) && !receipt.html.includes(code));
+  const gift = mail("ae710000", "delivery")!;
+  assert.ok(!gift.html.includes("Holiday bonus included") && !gift.text.includes(code) && !gift.html.includes(code));
+  assert.ok(mail("ae710000", "spa-notice")!.text.includes(`to Pat (pat@example.com), right away. Code ${code}`));
+  assert.ok(result.bonus!.includes("on its way to Pat (pat@example.com)"), result.bonus);
+  // The gift page (the recipient's, and the buyer's to forward) doesn't show Pat's code
+  let why = "";
+  assert.equal(await giftPageBonus(store, await issuedOf("ae710000"), (r) => (why = r), null), null);
+  assert.equal(why, 'the buyer sent the bonus to someone else ("Pat")');
+  // Staff see who it's for
+  const o = (await findGiftOrders(store, { order: "GIFT-AE710000" })).orders[0];
+  assert.deepEqual([o.bonus!.who, o.bonus!.name, o.bonus!.email, o.bonus!.code], ["other", "Pat", "pat@example.com", code]);
+
+  // A gift for a later day: the bonus is held for the same day
+  const when = days(4);
+  when.setUTCHours(16, 0, 0, 0);
+  const at = when.toISOString();
+  await purchase("ae720000", { deliveryDate: at.slice(0, 10), scheduledAt: at, giftBonus: { ...other, date: at.slice(0, 10), scheduledAt: at } }, 9310);
+  await fulfillGift(store, "ae720000");
+  assert.deepEqual([mail("ae720000", "delivery")!.scheduled_at, mail("ae720000", "bonusmail")!.scheduled_at], [at, at]);
+  assert.ok(mail("ae720000", "receipt")!.text.includes("We'll email the bonus code to Pat (pat@example.com) on "));
+
+  // Someone else at the gift's own inbox: it is the recipient's after all, so the gift mentions it and the page shows it
+  await purchase("ae730000", { giftBonus: { ...other, name: "Anna B", email: "anna@example.com" } }, 9320);
+  await store.put(`sale-claim:${larimer.siteId}:9320`, "ae730000", 3600);
+  await fulfillGift(store, "ae730000");
+  assert.ok(mail("ae730000", "delivery")!.html.includes("Holiday bonus included"));
+  assert.equal((await giftPageBonus(store, await issuedOf("ae730000"), (r) => (why = r), null))?.code, bonusCodeOf("ae730000"));
+  assert.equal(why, "shown (the bonus was sent to the gift's own email)");
+
+  // The staff why report names the choice
+  const { NextRequest } = await import("next/server");
+  const route = await import("../app/api/ops/gifts/route");
+  const res = await route.POST(new NextRequest(`https://swaywellnessspa.com/api/ops/gifts/?key=${process.env.OPS_KEY}`, { method: "POST", body: JSON.stringify({ action: "bonus-why", order: "GIFT-AE710000" }) }));
+  const body = (await res.json()) as any;
+  assert.deepEqual([body.shown, body.bonusFor], [false, "other"]);
+});
+
+await ok("orders stored before \"other\" existed (\"recipient\" / \"self\", and none) read and send as they did", async () => {
+  // Purchase records written by the old checkout: the choice in the details, the bonus on the order
+  for (const [order, saleId, who] of [["ae810000", 9400, "recipient"], ["ae820000", 9410, "self"]] as const) {
+    const giftBonus = who === "self" ? { who, name: "Sam", email: "sam@example.com", date: today() } : { who, name: "Anna", email: "anna@example.com", date: today() };
+    await purchase(order, { bonus: who, giftBonus }, saleId);
+    await store.put(`sale-claim:${larimer.siteId}:${saleId}`, order, 3600);
+    await fulfillGift(store, order);
+    const o = (await findGiftOrders(store, { order: `GIFT-${order.slice(0, 8).toUpperCase()}` })).orders[0];
+    assert.equal(o.bonus!.who, who);
+    assert.deepEqual(mail(order, "bonusmail")!.to, [giftBonus.email]);
+  }
+  assert.ok(mail("ae810000", "receipt")!.text.includes("the bonus code to Anna (anna@example.com)"));
+  assert.ok(mail("ae820000", "receipt")!.text.includes("You kept the bonus"));
+  assert.ok(await giftPageBonus(store, await issuedOf("ae810000"), undefined, null));
+  assert.equal(await giftPageBonus(store, await issuedOf("ae820000"), undefined, null), null);
+});
+
 await ok("the day-before check: every gift and bonus email due that day, a stale queued read as scheduled, the mail service read one at a time", async () => {
   const day = "2027-02-14";
   const at = `${day}T16:00:00.000Z`;

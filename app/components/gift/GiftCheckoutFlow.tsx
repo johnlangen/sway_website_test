@@ -39,7 +39,8 @@ export type PublicGiftSite = {
   mindbodyUrl: string;
 };
 
-type Step = "loading" | "gift" | "delivery" | "email" | "code" | "profiles" | "profile" | "payment" | "review" | "done";
+// account-name: the chosen account has no name on it, and the buyer adds it (12/16/2026)
+type Step = "loading" | "gift" | "delivery" | "email" | "code" | "profiles" | "profile" | "account-name" | "payment" | "review" | "done";
 type Buyer = { id: string; firstName: string; lastName: string; hasCard: boolean; cardLastFour: string | null };
 
 const button =
@@ -134,6 +135,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   // Holiday bonus (lib/holidayBonus.ts): on by date. ?bonuspreview=1 shows the offer on this screen
   // before it starts (look only: the server still decides by date whether a purchase carries one).
   const [bonusWho, setBonusWho] = useState<GiftBonusChoice>("recipient");
+  // "Send it to someone else": who that is (12/16/2026, the Spavia site's)
+  const [bonusName, setBonusName] = useState("");
+  const [bonusEmail, setBonusEmail] = useState("");
   const [bonusPreview, setBonusPreview] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("bonuspreview")) setBonusPreview(true);
@@ -151,6 +155,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   // "Did you mean ...@gmail.com?" on the two addresses typed by hand (a typo here = no code, or a gift that bounces)
   const emailCheck = useEmailSuggestion(email, "gift", "signin");
   const recipientCheck = useEmailSuggestion(self ? "" : details.recipientEmail, "gift", "recipient");
+  const bonusEmailCheck = useEmailSuggestion(bonusEligible && bonusWho === "other" ? bonusEmail : "", "gift", "bonus");
   useFlowTrack("gift", step, product ? String(product.custom ? "custom" : product.id) : null, error, step === "done" && result?.state === "purchased" ? result.amount : undefined);
   // How the purchase ended: purchased, pending, unconfirmed or released. Counted again if a pending
   // purchase settles while the guest is still on the page. Tracking only.
@@ -230,7 +235,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
           setStep("delivery");
         }
         // A box that isn't on screen (Send it now, or sent to their own email) gets the message up top
-        if (name && !(name === "deliveryDate" && !scheduled) && !(name === "recipientEmail" && self)) {
+        if (name && !(name === "deliveryDate" && !scheduled) && !(name === "recipientEmail" && self) && !(name.startsWith("bonus") && bonusWho !== "other")) {
           trackStep("gift", "server-field", name);
           flagged.current = step !== "delivery";
           setInvalid({ [name]: message });
@@ -296,6 +301,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
   );
   /** Which Personalize box a server "details" message is about (lib/giftCards/catalog.ts giftSelection) */
   const DETAIL_FIELDS = [
+    // Before the recipient's: "the bonus recipient email" also reads "recipient email"
+    ["bonusEmail", "bonus recipient email"],
+    ["bonusName", "bonus recipient name"],
     ["recipientEmail", "recipient email"],
     ["recipient", "recipient name"],
     ["sender", "sender name"],
@@ -346,7 +354,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     const r = await api<{ profile: Buyer }>("choose", { clientId: p.id });
     setBuyer(r.profile);
     setDetails((d) => ({ ...d, payment: r.profile.hasCard ? "stored" : "new", sender: d.sender || r.profile.firstName }));
-    setStep("payment");
+    // An account with no name on it gets one before paying, so the sale isn't on a blank profile
+    // (the Spavia site's 59623b8). Tracked as the account-name screen.
+    setStep(r.profile.firstName && r.profile.lastName ? "payment" : "account-name");
   }
 
   async function account() {
@@ -360,7 +370,13 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
 
   async function review() {
     const r = await api<{ quote: GiftReview }>("quote", {
-      details: { ...details, bonus: bonusWho, recipientEmail: self ? email : details.recipientEmail, deliveryDate: scheduled ? details.deliveryDate : today },
+      details: {
+        ...details,
+        // "Someone else" is sent only while its boxes are on screen (the amount can drop below the bonus after)
+        ...(bonusWho !== "other" ? { bonus: bonusWho } : bonusEligible ? { bonus: bonusWho, bonusName, bonusEmail } : {}),
+        recipientEmail: self ? email : details.recipientEmail,
+        deliveryDate: scheduled ? details.deliveryDate : today,
+      },
     });
     setQuote(r.quote);
     setStep("review");
@@ -465,6 +481,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     code: "Check your email",
     profiles: "Choose your account",
     profile: "A few details",
+    "account-name": "Add your name",
     payment: "How would you like to pay?",
     review: "Review your gift",
     done: giftToken ? "Your Sway gift card" : result?.state === "purchased" ? (recovered ? "Your earlier gift purchase" : "Your gift card is ready") : "Checking your purchase",
@@ -733,6 +750,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                   e.preventDefault();
                   if (!validate(e.currentTarget)) return;
                   if (!self && recipientCheck.holdSubmit()) return;
+                  if (bonusEligible && bonusWho === "other" && bonusEmailCheck.holdSubmit()) return;
                   if (bonusEligible) trackStep("gift", "bonus-who", bonusWho);
                   void run(async () => {
                     if (buyer) return setStep("payment");
@@ -826,18 +844,27 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     <p className="mt-2 text-sm leading-relaxed">
                       <strong>The bonus can be used only at {site.name}.</strong> If they live somewhere else, you might keep it for yourself.
                     </p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-3">
                       {(
                         [
                           ["recipient", "Send it with the gift", `We’ll email the bonus code to ${self ? "you" : details.recipient.trim() || "your recipient"}`],
                           ["self", "Keep it for myself", "We’ll email the bonus code to you"],
+                          ["other", "Send it to someone else", "Add their name and email"],
                         ] as const
                       ).map(([who, text, note]) => (
                         <label
                           key={who}
                           className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${bonusWho === who ? "border-[#113D33] bg-[#D7E5DD]/60" : "border-[#113D33]/20 bg-white"}`}
                         >
-                          <input type="radio" name="bonus-who" className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]" checked={bonusWho === who} onChange={() => setBonusWho(who)} />
+                          <input
+                            type="radio"
+                            name="bonus-who"
+                            value={who}
+                            data-track={`gift-bonus-${who}`}
+                            className="mt-0.5 h-5 w-5 shrink-0 accent-[#113D33]"
+                            checked={bonusWho === who}
+                            onChange={() => setBonusWho(who)}
+                          />
                           <span>
                             <span className="block font-semibold">{text}</span>
                             <span className="mt-0.5 block text-sm text-[#113D33]/75">{note}</span>
@@ -845,6 +872,44 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                         </label>
                       ))}
                     </div>
+                    {bonusWho === "other" && (
+                      <div className="mt-5 space-y-5">
+                        <div>
+                          <label htmlFor="gift-bonusName" className={label}>
+                            Their name
+                          </label>
+                          <input
+                            {...fieldProps("bonusName", "Their name")}
+                            data-missing-message="Enter the name of the person getting the bonus."
+                            required
+                            maxLength={50}
+                            value={bonusName}
+                            onChange={(e) => setBonusName(e.target.value)}
+                            className={field}
+                          />
+                          {fieldError("bonusName")}
+                        </div>
+                        <div>
+                          <label htmlFor="gift-bonusEmail" className={label}>
+                            Their email
+                          </label>
+                          <input
+                            {...fieldProps("bonusEmail", "Their email")}
+                            data-missing-message="Enter the email the bonus code should go to."
+                            type="email"
+                            required
+                            maxLength={100}
+                            autoComplete="off"
+                            value={bonusEmail}
+                            onChange={(e) => setBonusEmail(e.target.value)}
+                            className={field}
+                          />
+                          {fieldError("bonusEmail")}
+                          <EmailSuggestion check={bonusEmailCheck} onUse={setBonusEmail} />
+                        </div>
+                        <p className="text-sm text-[#113D33]/75">The bonus code goes out the same day as the gift, in its own email from you.</p>
+                      </div>
+                    )}
                   </fieldset>
                 )}
                 <fieldset className="border-t border-[#113D33]/10 pt-5">
@@ -1029,9 +1094,7 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                     onClick={() => void run(() => choose(p))}
                     className="block w-full rounded-2xl border border-[#113D33]/20 bg-white p-5 text-left transition hover:border-[#113D33]/60 disabled:opacity-60"
                   >
-                    <span className="font-semibold">
-                      {p.firstName} {p.lastName}
-                    </span>
+                    <span className="font-semibold">{p.firstName || p.lastName ? `${p.firstName} ${p.lastName}`.trim() : "Your account (no name on it yet)"}</span>
                     <span className="mt-1 block text-sm text-[#113D33]/75">{p.hasCard ? `Saved card ending in ${p.cardLastFour}` : "No saved card"}</span>
                   </button>
                 ))}
@@ -1101,6 +1164,59 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 <GiftStickyActions hint={stickyHint}>
                   <button data-track="gift-next-profile" disabled={busy} className={button}>
                     {busy ? <Working label="Saving your details…" /> : "Continue to payment →"}
+                  </button>
+                </GiftStickyActions>
+              </form>
+            )}
+
+            {step === "account-name" && buyer && (
+              <form
+                noValidate
+                className="space-y-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!validate(e.currentTarget)) return;
+                  const f = new FormData(e.currentTarget);
+                  void run(async () => {
+                    const r = await api<{ profile: Buyer }>("profile", { profile: { firstName: f.get("firstName"), lastName: f.get("lastName") } });
+                    trackStep("gift", "account-name-saved", "steps");
+                    setBuyer(r.profile);
+                    setDetails((d) => ({ ...d, sender: d.sender || r.profile.firstName }));
+                    setStep("payment");
+                  });
+                }}
+              >
+                <p className="leading-relaxed text-[#113D33]/80">
+                  Your {site.name} account for {email} doesn’t have your name on it yet. Add it so the purchase is recorded under your name.
+                </p>
+                {invalidSummary}
+                <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2">
+                  <legend className="sr-only">Your name</legend>
+                  {(
+                    [
+                      ["firstName", "First name", "given-name"],
+                      ["lastName", "Last name", "family-name"],
+                    ] as const
+                  ).map(([key, text, complete]) => (
+                    <div key={key}>
+                      <label htmlFor={`gift-${key}`} className={label}>
+                        {text}
+                      </label>
+                      <input
+                        {...fieldProps(key, text)}
+                        autoComplete={complete}
+                        required
+                        maxLength={40}
+                        defaultValue={key === "firstName" ? buyer.firstName : buyer.lastName}
+                        className={field}
+                      />
+                      {fieldError(key)}
+                    </div>
+                  ))}
+                </fieldset>
+                <GiftStickyActions hint={stickyHint}>
+                  <button data-track="gift-next-account-name" disabled={busy} className={button}>
+                    {busy ? <Working label="Saving your name…" /> : "Continue to payment →"}
                   </button>
                 </GiftStickyActions>
               </form>

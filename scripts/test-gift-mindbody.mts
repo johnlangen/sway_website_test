@@ -17,7 +17,7 @@ Object.assign(process.env, {
 });
 const { giftStore } = await import("../lib/giftCards/store");
 const { giftSite } = await import("../lib/giftCards/sites");
-const { giftCardExists, newBarcode, contactLogType, logOnBuyer } = await import("../lib/giftCards/mindbody");
+const { giftCardExists, newBarcode, contactLogType, logOnBuyer, fillBuyerName } = await import("../lib/giftCards/mindbody");
 const { quoteGift, commitGift, giftStatus } = await import("../lib/giftCards/checkout");
 const { fulfillGift, checkGiftCard, cardsToCheck } = await import("../lib/giftCards/delivery");
 const { writeBuyerNote, runBuyerNotes, buyerNoteFor, backfillBuyerNotes } = await import("../lib/giftCards/buyerNote");
@@ -48,6 +48,9 @@ const NOTES = [
 /** Contact log types per Mindbody site (what Sway's four sites have, read 12/15/2026) */
 const logTypes = new Map<string, { Id: number; Name: string }[]>();
 let logMode: "ok" | "refuse" | "timeout" = "ok";
+/** The profiles the stand-in holds (null = the one fixed Sam Field profile the older checks use) */
+let clients: Record<string, any>[] | null = null;
+let updateMode: "ok" | "500-after-write" | "500" | "drop" = "ok";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const sent: { to: string[]; subject: string; text: string }[] = [];
 
@@ -69,7 +72,20 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   calls.push({ method: init?.method ?? "GET", path, site: headers.SiteId, params, body });
   if (path === "/sale/giftcards")
     return json({ GiftCards: [{ Id: 100030, SoldOnline: true, LocationIds: [], MembershipRestrictionIds: [], CardValue: 0, SalePrice: 0, EditableByConsumer: true, Description: "Gift Card (Custom Amount)", GiftCardTerms: "" }] });
-  if (path === "/client/clients") return json({ Clients: [{ Id: "100", FirstName: "Sam", LastName: "Field", Email: "sam@example.com", Active: true, ClientCreditCard: null }] });
+  if (path === "/client/clients") {
+    if (!clients) return json({ Clients: [{ Id: "100", FirstName: "Sam", LastName: "Field", Email: "sam@example.com", Active: true, ClientCreditCard: null }] });
+    const ids = params["request.clientIds"];
+    const search = params["request.searchText"];
+    return json({ Clients: clients.filter((c) => (ids ? String(c.Id) === ids : search ? c.Email === search : true)).map((c) => ({ ...c })) });
+  }
+  if (path === "/client/updateclient") {
+    // updateMode: "ok" writes and answers; "500-after-write" writes, then fails (Mindbody, more than once);
+    // "500" fails without writing; "drop" answers 200 and writes nothing
+    const c = clients?.find((x) => String(x.Id) === String(body.Client.Id));
+    if (c && (updateMode === "ok" || updateMode === "500-after-write")) Object.assign(c, Object.fromEntries(Object.entries(body.Client).filter(([k]) => k !== "Id")));
+    if (updateMode === "500" || updateMode === "500-after-write") return json({ Error: { Message: "Internal error" } }, 500);
+    return json({ Client: c });
+  }
   if (path === "/sale/giftcardbalance") {
     if (balanceFails) return json({ Error: { Message: "down" } }, 500);
     const raw = nextBalance.shift() ?? balances.get(params.barcodeId) ?? "0.0";
@@ -478,6 +494,100 @@ await ok("the staff route's backfill action is a dry run unless run is exactly \
   assert.ok(dry.body.message.startsWith("Dry run: ") && dry.body.message.includes("Nothing was written."));
   for (const run of [true, "1", "true", "YES"]) assert.equal((await post({ action: "note-backfill", run })).status, 400);
   assert.equal(calls.length, 0);
+});
+
+// ---------------------------------------------------------------- an account with no name on it (12/16/2026)
+const blank = () => ({ Id: "300", FirstName: "", LastName: "", Email: "nina@example.com", MobilePhone: "3035550100", Active: true, ClientCreditCard: null });
+const updates = () => calls.filter((c) => c.path === "/client/updateclient");
+
+await ok("a blank name is filled in, and only the blank part: a name already on the profile is never changed", async () => {
+  clients = [blank(), { Id: "301", FirstName: "Lee", LastName: "", Email: "lee@example.com", Active: true, ClientCreditCard: null }, { Id: "302", FirstName: "Max", LastName: "Ray", Email: "max@example.com", Active: true, ClientCreditCard: null }];
+  updateMode = "ok";
+  calls.length = 0;
+  assert.deepEqual(await fillBuyerName(larimer, "300", "Nina@Example.com", { firstName: " Nina ", lastName: "Park" }), { firstName: "Nina", lastName: "Park", written: true });
+  assert.deepEqual(updates().map((c) => c.body), [{ Client: { Id: "300", FirstName: "Nina", LastName: "Park" }, CrossRegionalUpdate: false, Test: false }]);
+  assert.deepEqual(await fillBuyerName(larimer, "301", "lee@example.com", { firstName: "Someone", lastName: "Else" }), { firstName: "Lee", lastName: "Else", written: true });
+  assert.deepEqual(updates()[1].body.Client, { Id: "301", LastName: "Else" }, "only the blank last name");
+  assert.deepEqual(await fillBuyerName(larimer, "302", "max@example.com", { firstName: "X", lastName: "Y" }), { firstName: "Max", lastName: "Ray", written: false });
+  assert.equal(updates().length, 2, "a named profile isn't written to");
+  // Another email's profile: refused, nothing written
+  await assert.rejects(fillBuyerName(larimer, "302", "nina@example.com", { firstName: "X", lastName: "Y" }), (e: any) => e.code === "session");
+  assert.equal(updates().length, 2);
+});
+
+await ok("Mindbody answers 500 after writing: read back once, the name is there, it counts; never written twice", async () => {
+  clients = [blank()];
+  calls.length = 0;
+  updateMode = "500-after-write";
+  assert.deepEqual(await fillBuyerName(larimer, "300", "nina@example.com", { firstName: "Nina", lastName: "Park" }), { firstName: "Nina", lastName: "Park", written: true });
+  assert.equal(updates().length, 1);
+  // A failure that wrote nothing, or a 200 that dropped the names: a clear message, still one write
+  for (const mode of ["500", "drop"] as const) {
+    clients = [blank()];
+    calls.length = 0;
+    updateMode = mode;
+    await assert.rejects(fillBuyerName(larimer, "300", "nina@example.com", { firstName: "Nina", lastName: "Park" }), (e: any) => e.code === "profile" && /couldn't save your name/.test(e.message));
+    assert.equal(updates().length, 1, mode);
+  }
+  updateMode = "ok";
+});
+
+await ok("the checkout's account step: a chosen account with no name asks for it and saves it; the one-page checkout fills it from the name typed", async () => {
+  const { NextRequest } = await import("next/server");
+  const route = await import("../app/api/gift-cards/[action]/route");
+  const { saveSession } = await import("../lib/giftCards/auth");
+  const { randomUUID } = await import("crypto");
+  const cookie = (k: string) => `sway_gc_${k}_denver_larimer`;
+  const call = async (action: string, body: Record<string, unknown>, jar: Record<string, string> = {}) => {
+    const res = await route.POST(
+      new NextRequest(`https://swaywellnessspa.com/api/gift-cards/${action}/`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://swaywellnessspa.com", host: "swaywellnessspa.com", cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ") },
+        body: JSON.stringify({ slug: "denver-larimer", ...body }),
+      }),
+      { params: Promise.resolve({ action }) },
+    );
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  // A buyer who verified their email (the code step) on a nameless account
+  clients = [blank()];
+  calls.length = 0;
+  const session = { id: randomUUID(), slug: "denver-larimer", email: "nina@example.com", expires: Date.now() + 3600000 };
+  await saveSession(store, session);
+  const order = randomUUID();
+  await store.put(`order-owner:${order}`, { email: "nina@example.com", slug: "denver-larimer" }, 3600);
+  const jar = { [cookie("session")]: session.id, [cookie("order")]: order };
+  const acct = await call("account", {}, jar);
+  assert.deepEqual(acct.body.profiles.map((p: any) => [p.id, p.firstName, p.lastName]), [["300", "", ""]]);
+  const chosen = await call("choose", { clientId: "300" }, jar);
+  assert.deepEqual([chosen.status, chosen.body.profile.firstName, chosen.body.profile.lastName], [200, "", ""], "the page sees no name and asks for it");
+  // Both names needed (no phone: this is not a new account)
+  assert.equal((await call("profile", { profile: { firstName: "Nina", lastName: " " } }, jar)).body.error, "details");
+  const saved = await call("profile", { profile: { firstName: "Nina", lastName: "Park" } }, jar);
+  assert.deepEqual([saved.status, saved.body.profile], [200, { id: "300", firstName: "Nina", lastName: "Park", hasCard: false, cardLastFour: null }]);
+  assert.deepEqual([clients[0].FirstName, clients[0].LastName, clients[0].MobilePhone], ["Nina", "Park", "3035550100"], "nothing else on the profile changed");
+  // Now it has a name: the step can't rename it
+  const again = await call("profile", { profile: { firstName: "Someone", lastName: "Else" } }, jar);
+  assert.deepEqual([again.status, again.body.error], [409, "profile"]);
+  assert.equal(updates().length, 1);
+  assert.equal(calls.filter((c) => c.path === "/client/addclient").length, 0, "never a second account");
+
+  // The one-page checkout (no code): the profile it finds has no name, the name typed goes on it
+  clients = [blank()];
+  calls.length = 0;
+  const guest = await call("guest", { email: "nina@example.com", profile: { firstName: "Nina", lastName: "Park", mobilePhone: "303 555 0100" } });
+  assert.deepEqual([guest.status, guest.body], [200, { active: true, existing: true, named: true }]);
+  assert.deepEqual([clients[0].FirstName, clients[0].LastName], ["Nina", "Park"]);
+  // A profile with a name keeps it (no write), and a failed write never stops the purchase
+  calls.length = 0;
+  const named = await call("guest", { email: "nina@example.com", profile: { firstName: "Other", lastName: "Name", mobilePhone: "303 555 0100" } });
+  assert.deepEqual([named.status, named.body.named, updates().length, clients[0].FirstName], [200, undefined, 0, "Nina"]);
+  clients = [blank()];
+  updateMode = "500";
+  const failed = await call("guest", { email: "nina@example.com", profile: { firstName: "Nina", lastName: "Park", mobilePhone: "303 555 0100" } });
+  assert.deepEqual([failed.status, failed.body.active, failed.body.named], [200, true, undefined]);
+  updateMode = "ok";
+  clients = null;
 });
 
 await ok("no alert subject carries a name, an address or a card number", async () => {

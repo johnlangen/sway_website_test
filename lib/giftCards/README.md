@@ -158,8 +158,31 @@ email really bounced, once per address).
 - Tests: `npx tsx scripts/test-gift-delivery.mts` (stand-in mail service and bonus database).
 
 Not built, John's call: the bonus code on every buyer's receipt or confirmation screen (John decided 12/15
-it is not; only a buyer who KEPT the bonus gets their own code in the receipt, below); a bonus for a third
-person.
+it is not; only a buyer who KEPT the bonus gets their own code in the receipt, below). A bonus for a third
+person is built since 12/16 (below).
+
+## The holiday bonus to someone else, and a nameless account's name (12/16/2026)
+
+Both ported from the Spavia site, approved by John 12/16.
+
+- **"Send it to someone else"**: a third choice under "Who gets the holiday bonus?" in both checkouts, with
+  their name and email (typo hint, variant `bonus` / `one-bonus`). Details: `bonus: "other"`, `bonusName`,
+  `bonusEmail` (checked in `giftSelection`: "the bonus recipient name / email"). `giftBonusFor` gives
+  `{ who: "other", name, email, date: the gift's delivery date }`: Sway has no separate bonus date (Spavia
+  does), so it goes out the same day as the gift, never ahead of it. Downstream it is a bonus like the
+  recipient's: the code record's `recipient_name` / `recipient_email` are theirs, the bonus email reads
+  "<sender> sent you a free …", the receipt says "We'll email the bonus code to <name> (<email>) …" with no
+  code, the gift email and gift page don't mention it unless the address is the gift's own inbox, and a
+  correction to the gift doesn't move it (only `who === "recipient"` moves). Orders stored before keep
+  "recipient" / "self" and read as before. Tracking: `bonus-who` variant `other`; radios carry
+  `data-track="gift-bonus-<who>"` / `"gift-one-bonus-<who>"`.
+- **A Mindbody account with no name** (the Spavia site's 59623b8): after the email code, choosing an account
+  with a blank first or last name opens "Add your name" (screen `account-name`); the `profile` action on a
+  chosen account writes the name with `fillBuyerName` (mindbody.ts), only where it is blank, then reads the
+  profile back once (updateclient can 500 after writing; never written twice). The one-page checkout's
+  `guest` action does the same with the name typed there, without ever holding up the purchase (a failed
+  write is server error `account-name` on /ops/). Tracking: `account-name` (screen shown) and
+  `account-name-saved` (variant `steps` / `one`).
 
 ## The holiday rush: bonus code where it gets missed, the day check, the why report (12/15/2026)
 
@@ -323,7 +346,7 @@ card of $200 or more comes with one free 30-minute express facial or massage, us
 It turns on and off BY DATE (Mountain time); no deploy on Nov 26 or Dec 26.
 
 - Checkout: the offer (and "Make it $200") on the first screen, "Who gets the holiday bonus?" on the
-  second (with the gift, or keep it), the bonus and its terms on the review screen before payment.
+  second (with the gift, keep it, or someone else since 12/16), the bonus and its terms on the review screen before payment.
 - `quoteGift` decides it (`giftBonusFor`, `lib/giftCards/bonus.ts`) and the quote carries it. The
   charge path is unchanged.
 - After Mindbody confirms the sale, `fulfillGift` issues one code per gift card (`issueBonusCode`:

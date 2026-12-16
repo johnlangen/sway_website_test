@@ -38,9 +38,17 @@ export type GiftDetails = {
   payment: "stored" | "new";
   /** Holiday bonus (lib/holidayBonus.ts): who gets it. Absent = it goes with the gift to its recipient. */
   bonus?: GiftBonusChoice;
+  /** With bonus "other" only (12/16/2026, the Spavia site's "Send it to someone else"): who that is */
+  bonusName?: string;
+  bonusEmail?: string;
 };
 
-export type GiftBonusChoice = "recipient" | "self";
+/**
+ * "recipient" = with the gift, to its recipient; "self" = the buyer keeps it; "other" = someone else
+ * the buyer names (bonusName + bonusEmail), sent on the gift's delivery day. Orders stored before
+ * 12/16/2026 only ever hold "recipient" or "self".
+ */
+export type GiftBonusChoice = "recipient" | "self" | "other";
 /** The holiday bonus on a purchase, decided at quote time and shown before payment (lib/giftCards/bonus.ts) */
 export type GiftBonus = {
   who: GiftBonusChoice;
@@ -137,6 +145,14 @@ function giftText(value: unknown) {
 export const normalizeEmail = (s: unknown) => (typeof s === "string" ? s.trim().toLowerCase() : "");
 export const isValidEmail = (s: string) => s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 
+/** "Send it to someone else": their name and email, checked like the recipient's */
+function bonusOther(input: GiftDetails) {
+  const bonusName = short(giftText(input.bonusName), 50, "the bonus recipient name");
+  const bonusEmail = normalizeEmail(short(input.bonusEmail, 100, "the bonus recipient email"));
+  if (!isValidEmail(bonusEmail)) throw new GiftError("details", "Enter a valid bonus recipient email.");
+  return { bonus: "other" as const, bonusName, bonusEmail };
+}
+
 export function giftSelection(site: GiftSite, products: GiftProduct[], input: GiftDetails) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new GiftError("details", "Please complete your gift details.");
   const product = products.find((p) => p.id === input.productId && p.available);
@@ -169,6 +185,7 @@ export function giftSelection(site: GiftSite, products: GiftProduct[], input: Gi
       deliveryDate,
       payment: input.payment,
       ...(input.bonus === "self" || input.bonus === "recipient" ? { bonus: input.bonus } : {}),
+      ...(input.bonus === "other" ? bonusOther(input) : {}),
     } satisfies GiftDetails,
   };
 }

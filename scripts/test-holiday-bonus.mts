@@ -45,6 +45,35 @@ await ok("a qualifying purchase carries a bonus: to the gift's recipient by defa
   assert.equal(giftBonusFor(larimer, gift({ amount: 150 }), 200, "sam@example.com", now), undefined);
 });
 
+await ok("\"Send it to someone else\": the bonus goes to the name and email the buyer typed, on the gift's own day", () => {
+  const now = at("2026-12-01T18:00:00Z");
+  const other = { bonus: "other" as const, bonusName: "Pat", bonusEmail: "pat@example.com" };
+  assert.deepEqual(giftBonusFor(larimer, gift(other), 200, "sam@example.com", now), { who: "other", name: "Pat", email: "pat@example.com", date: "2026-12-01" });
+  const later = giftBonusFor(larimer, gift({ ...other, deliveryDate: "2026-12-24" }), 200, "sam@example.com", now)!;
+  assert.deepEqual([later.who, later.date, later.scheduledAt], ["other", "2026-12-24", "2026-12-24T16:00:00.000Z"]); // never ahead of the gift
+  // An "other" without a name or address (never sent by the page) falls back to the recipient
+  assert.equal(giftBonusFor(larimer, gift({ bonus: "other" }), 200, "sam@example.com", now)!.who, "recipient");
+  assert.equal(giftBonusFor(larimer, gift({ ...other, amount: 150 }), 150, "sam@example.com", now), undefined);
+});
+
+await ok("giftSelection checks the bonus name and email only for \"other\", and keeps \"recipient\" / \"self\" as before", async () => {
+  const { giftSelection } = await import("../lib/giftCards/catalog");
+  const site = { slug: "denver-larimer", timezone: MT } as never;
+  const products = [{ id: 100030, name: "Gift", value: 0, price: 0, custom: true, available: true, terms: "", designs: [{ id: 273 }], version: "x" }] as never;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: MT }).format(new Date());
+  const g = (over: Partial<GiftDetails>) => gift({ deliveryDate: today, ...over });
+  const sel = giftSelection(site, products, g({ bonus: "other", bonusName: " Pat <3 ", bonusEmail: " Pat@Example.COM " }));
+  assert.deepEqual([sel.details.bonus, sel.details.bonusName, sel.details.bonusEmail], ["other", "Pat ‹3", "pat@example.com"]);
+  assert.throws(() => giftSelection(site, products, g({ bonus: "other", bonusName: "Pat", bonusEmail: "pat@example" })), /valid bonus recipient email/);
+  assert.throws(() => giftSelection(site, products, g({ bonus: "other", bonusName: "", bonusEmail: "pat@example.com" })), /bonus recipient name/);
+  assert.throws(() => giftSelection(site, products, g({ bonus: "other", bonusName: "Pat" })), /bonus recipient email/);
+  for (const bonus of ["recipient", "self"] as const) {
+    const d = giftSelection(site, products, g({ bonus, bonusName: "Pat", bonusEmail: "not checked" })).details;
+    assert.deepEqual([d.bonus, "bonusName" in d, "bonusEmail" in d], [bonus, false, false]);
+  }
+  assert.equal("bonus" in giftSelection(site, products, g({ bonus: "everyone" as never })).details, false);
+});
+
 await ok("bonus codes are readable at the desk", () => {
   for (let i = 0; i < 200; i++) assert.match(makeBonusCode(), /^[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}$/);
 });

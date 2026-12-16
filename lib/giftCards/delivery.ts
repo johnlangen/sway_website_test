@@ -135,6 +135,9 @@ export async function giftPageBonus(
   const r = claimed ? await store.get<PurchaseRecord>(`purchase:${claimed}`) : null;
   const who = r?.receipt?.barcode === gift.barcode ? r.gift.giftBonus?.who : undefined;
   if (who === "self") return no("the buyer kept the bonus for themselves");
+  // Someone else the buyer named (12/16/2026): it's theirs, unless the buyer typed the gift's own inbox
+  if (who === "other" && r!.gift.giftBonus!.email.trim().toLowerCase() !== r!.gift.recipientEmail.trim().toLowerCase())
+    return no(`the buyer sent the bonus to someone else ("${rec.recipient_name}")`);
   if (!who && norm(rec.recipient_name) !== norm(gift.recipient)) return no(`bonus is for "${rec.recipient_name}", gift is for "${gift.recipient}"`);
   let status: string = rec.status;
   if (shared) {
@@ -147,7 +150,7 @@ export async function giftPageBonus(
     }
   }
   if (status === "void") return no("code is void");
-  why?.(who ? "shown (the bonus goes with the gift)" : "shown (the bonus record names the gift's recipient)");
+  why?.(who === "other" ? "shown (the bonus was sent to the gift's own email)" : who ? "shown (the bonus goes with the gift)" : "shown (the bonus record names the gift's recipient)");
   return { code, used: status === "used", treatment: HOLIDAY_BONUS.treatment, window: HOLIDAY_BONUS.windowLabel, spa: rec.spa_name || gift.spa };
 }
 
@@ -466,7 +469,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
           bonus: !bonusCode
             ? "Your purchase includes a free holiday bonus treatment. Its code is still being prepared: use “Check email delivery” below to check again."
             : bonusDelivery?.id
-              ? `Holiday bonus: the code for a free ${site.name} treatment is ${bonusLater ? `scheduled for ${giftDeliveryLabel(bonus.date, true, site.zone)}` : "on its way"} to ${bonus.email}.`
+              ? `Holiday bonus: the code for a free ${site.name} treatment is ${bonusLater ? `scheduled for ${giftDeliveryLabel(bonus.date, true, site.zone)}` : "on its way"} to ${bonus.who === "other" ? `${bonus.name} (${bonus.email})` : bonus.email}.`
               : `Holiday bonus: the code for a free ${site.name} treatment hasn't been emailed yet. Use “Check email delivery” below, or email ${WEBSITE_SUPPORT} if it keeps happening.`,
         }
       : {}),

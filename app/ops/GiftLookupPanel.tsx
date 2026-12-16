@@ -405,7 +405,7 @@ function Order({ o, onChanged }: { o: GiftOrderView; onChanged: () => void }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Mail label="Gift email" m={o.giftEmail} />
         <Mail label="Buyer's receipt" m={o.receiptEmail} />
-        {o.bonus ? <Mail label={`Holiday bonus email (${o.bonus.who === "self" ? "the buyer kept it" : `for ${o.bonus.name}`})`} m={o.bonus.mail} /> : <div className="rounded-lg bg-[#faf8f4] px-3 py-2.5 text-sm text-[#7a756b]">No holiday bonus on this order.</div>}
+        {o.bonus ? <Mail label={`Holiday bonus email (${o.bonus.who === "self" ? "the buyer kept it" : o.bonus.who === "other" ? `for ${o.bonus.name}, someone the buyer named` : `for ${o.bonus.name}`})`} m={o.bonus.mail} /> : <div className="rounded-lg bg-[#faf8f4] px-3 py-2.5 text-sm text-[#7a756b]">No holiday bonus on this order.</div>}
       </div>
       {o.state === "purchased" && (
         <p className="mt-3 text-xs text-[#55524b]">
