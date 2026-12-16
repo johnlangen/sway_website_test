@@ -5,7 +5,7 @@ export const FLOW_NAMES: Record<string, string> = {
   remedy_room: "Remedy Room",
   remedy_lounge: "Remedy Lounge (clubs)",
   membership: "Membership join",
-  maven: "Maven hotel Aescape",
+  maven: "Maven Hotel guest page",
   lead: "Leads (enter-to-win, waitlist, founding)",
   gift: "Gift card checkout",
   checkout: "Membership checkout, detail",
@@ -50,7 +50,15 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "time-plan", "time-email", "time-code", "time-member", "time-details", "time-payment", "time-review",
     "left-plan", "left-email", "left-code", "left-member", "left-details", "left-payment", "left-review",
   ],
-  maven: ["session", "time", "email", "card", "confirm", "booking", "done"],
+  // The Maven Hotel guest page (/themavenhotel/). Since 12/15/2026 it is a pointer page: page =
+  // opened, shown-<offer> = that offer scrolled into view, click-<option> = its Book button (the
+  // booking then continues in the aescape / service / remedy_room funnels, and the confirmed
+  // booking is a ledger row with extra.partner = "maven": node scripts/ops.mjs --partner maven).
+  // code-open / code-ok / code-wrong = the optional guest code field.
+  // session … done = the page's own embedded Aescape booking flow, removed 12/15/2026 (history).
+  maven: ["page", "shown-brady", "click-brady", "shown-saltstone", "click-saltstone-premier", "click-saltstone-ultimate", "shown-remedy", "click-remedy",
+    "code-open", "code-ok", "code-wrong",
+    "session", "time", "email", "card", "confirm", "booking", "done"],
   // popup-hidden = homepage view where Larimer's sign-up popup was hidden because the guest has
   // another location selected (variant = that location; lib/locationPopups.ts)
   // launch-seen = a section of a coming-soon location page scrolled into view, once per page view

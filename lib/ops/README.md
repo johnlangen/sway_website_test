@@ -33,7 +33,8 @@ The key is `OPS_KEY` in Vercel if set, otherwise `sha256("sway-ops|" + MINDBODY_
 
 Flows: `service` (massage/facial, Larimer `/book` + club `ClubServiceFlow`), `aescape`, `remedy_room`,
 `remedy_lounge`, `membership`, `maven`, `lead`. Variants: service `massage-2821`, aescape session
-type (`2951` = Brady), membership plan key, maven session type.
+type (`2951` = Brady), membership plan key. `maven` is the Maven Hotel guest page (offers seen and
+Book taps; see "The Maven Hotel guest page" below).
 
 Locations come from the URL exactly like GTM's `location` variable (`/locations/<slug>/`, else
 Larimer). Days are America/Denver. Counts kept 400 days, unique-visitor sketches 120 days, the
@@ -381,3 +382,46 @@ Presentation only. No step, step name, button name or request changed, so nothin
 
 Read: `node scripts/ops.mjs --funnel membership [--loc union-market]` and
 `node scripts/ops.mjs --funnel checkout`.
+
+## The Maven Hotel guest page + partner tag (12/15/2026)
+
+Emily: The Maven Hotel is promoting three things to its guests and needs one link. John: "they go
+to the booking flow on our website we just have to make sure to tag them to track. so this becomes
+more of just a pointer page." `/themavenhotel/` is now three offers with a Book button each (what
+it says and costs: `app/themavenhotel/content.ts`). Its own embedded Aescape booking flow is gone.
+
+| Question | Where | Read it |
+| --- | --- | --- |
+| How many guests opened the page, saw each offer, tapped each Book button? | flow `maven`: `page`, `shown-brady` / `-saltstone` / `-remedy` (the offer scrolled into view), `click-brady` / `-saltstone-premier` / `-saltstone-ultimate` / `-remedy` | `node scripts/ops.mjs --partner maven [--days 28]` |
+| Which button was tapped (taps, not guests)? | clicks on the page: `maven-book-brady`, `maven-book-saltstone-premier`, `maven-book-saltstone-ultimate`, `maven-book-remedy`; also `maven-jump-<offer>` (desktop menu), `maven-see-all`, `maven-directions`, `maven-call`, `maven-code-open` / `-apply` / `-remove` | same command, or `--clicks /themavenhotel/` |
+| Did anyone use the guest code? | flow `maven`: `code-open`, `code-ok`, `code-wrong` | same command |
+| How far did they get in booking? | the normal funnels (`aescape`, `service`, `remedy_room`): Maven guests are in them with everyone else | `--funnel aescape` etc. |
+| How many Maven bookings, and worth what? | ledger rows with `extra.partner: "maven"` (and `extra.partner_code: true` when the code was entered), written by the book route after Mindbody confirms | same command; JSON: `/api/ops/report/?partner=maven` |
+
+**The partner tag** (`lib/partner.ts`). Every Book link carries `?partner=maven`; the tag is kept
+for the browser tab's session (sessionStorage, so it survives the flow's steps and a refresh), is
+sent with the booking request next to the gclid, and the server accepts only allow-listed values
+(`PARTNERS`, today just `maven`). On a confirmed booking it is added to the ledger row and to the
+dataLayer completion event (`partner: "maven"` on `aescape_booking_complete`,
+`service_booking_complete`, `remedy_room_booking_complete`; GA4 does not see that parameter until
+it is added to those tags in GTM and registered as a custom dimension). The page also pushes
+`partner_offer_click` (no GTM tag). Untagged bookings send and record exactly what they did before.
+
+**The guest code** (`MavenHotelGuest`, any capitalisation; `PARTNER_CODES`). Optional field under the
+headline, one switch to hide it: `SHOW_GUEST_CODE_FIELD` at the top of `app/themavenhotel/page.tsx`.
+It never changes a price. A tagged booking gets one extra line at the end of the appointment's
+notes in Mindbody, built on the server from constants, never from what the browser sent:
+no code = `Booked from the Maven Hotel guest page`; with the code = `MAVEN HOTEL GUEST · code
+entered: MavenHotelGuest · VERIFY guest's Maven Hotel confirmation at check-in (Brady Protocol).
+If unverified, charge normally. Note only, not a price change.` (the service in brackets follows
+what was booked). Check: `npx tsx scripts/test-partner-note.mts`.
+
+**Deep links.** Brady Protocol: `/locations/denver-larimer/book-aescape/?session=brady` (existing).
+Salt Stone: `/locations/denver-larimer/book/?treatment=2822` (Premier, 50 min) and `?treatment=2832`
+(Ultimate, 70 min); `?treatment=<session type id>` is new on the massage and facial flow and works
+for any treatment on its menu except Maternity. Remedy Room: `/locations/denver-larimer/book-remedy-room/`.
+
+History: before 12/15/2026 flow `maven` was the page's embedded booking flow (`session`, `time`,
+`email`, `card`, `confirm`, `booking`, `done`); those names are still in `FLOW_STEPS` so old days read.
+The /ops/ dashboard still lists `maven` among the booking flows, so its page opens count there as
+they did before (the old first step, `session`, was also recorded on page open).

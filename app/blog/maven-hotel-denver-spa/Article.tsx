@@ -27,7 +27,7 @@ export default function MavenHotelBlogLayout() {
             Partnership
           </span>
           <span className="text-gray-600">
-            March 2026 · By Sway Wellness Team
+            March 2026 · Updated December 2026 · By Sway Wellness Team
           </span>
         </div>
 
@@ -105,8 +105,8 @@ export default function MavenHotelBlogLayout() {
           >
             Sway Wellness Spa
           </Link>{" "}
-          on Larimer Square to offer guests access to a 60-minute AI-powered
-          Aescape robot massage.
+          on Larimer Square to offer guests easy access to Sway, including a
+          60-minute AI-powered Aescape robot massage.
         </p>
 
         <p>
@@ -148,8 +148,8 @@ export default function MavenHotelBlogLayout() {
 
         <p>
           Sway is one of the only spas in the country to offer Aescape. The
-          60-minute session available through the Maven Hotel partnership is our
-          most popular, with enough time for a full-body reset without rushing.
+          60-minute session is our most popular, with enough time for a
+          full-body reset without rushing.
         </p>
 
         <div className="bg-white border border-[#d7e2dc] rounded-xl p-6">
@@ -301,9 +301,9 @@ export default function MavenHotelBlogLayout() {
         </h2>
 
         <p>
-          While the Maven Hotel partnership highlights our 60-minute Aescape
-          massage, Sway is a full-service wellness spa with a wide range of
-          treatments available to anyone:
+          While this guide focuses on our 60-minute Aescape massage, Sway is a
+          full-service wellness spa with a wide range of treatments available
+          to anyone:
         </p>
 
         <div className="grid sm:grid-cols-2 gap-4">
@@ -377,12 +377,25 @@ export default function MavenHotelBlogLayout() {
             minute
           </p>
           <Link
-            href="/themavenhotel"
+            href="/locations/denver-larimer/book-aescape/?session=60"
             className="inline-block bg-white text-[#113D33] font-bold px-8 py-3 rounded-full hover:bg-gray-100 transition"
           >
             Book Your Massage
           </Link>
         </div>
+
+        <p>
+          Staying at The Maven? The{" "}
+          <Link
+            href="/themavenhotel/"
+            className="text-[#113D33] font-semibold hover:underline"
+          >
+            Maven Hotel guest page
+          </Link>{" "}
+          has the experiences the hotel is sharing with guests right now: the
+          Brady Protocol, Salt Stone Massage, and the Remedy Room, each with
+          its own Book button.
+        </p>
 
         <p className="text-sm text-gray-600">
           You can also{" "}
@@ -501,7 +514,7 @@ export default function MavenHotelBlogLayout() {
                   name: "Is there a spa near The Maven Hotel in Denver?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Yes. Sway Wellness Spa is just 0.6 miles from The Maven Hotel at Dairy Block. Located at 1428 Larimer Street on Larimer Square, Sway offers AI-powered Aescape robot massage, traditional massage therapy, facials, sauna, cold plunge, and more. The Maven Hotel has partnered with Sway to offer guests easy access to a 60-minute Aescape session for $139.",
+                    text: "Yes. Sway Wellness Spa is just 0.6 miles from The Maven Hotel at Dairy Block. Located at 1428 Larimer Street on Larimer Square, Sway offers AI-powered Aescape robot massage, traditional massage therapy, facials, sauna, cold plunge, and more. A 60-minute Aescape session is $139, and Maven Hotel guests can book the Brady Protocol, Salt Stone Massage, or the Remedy Room from swaywellnessspa.com/themavenhotel.",
                   },
                 },
                 {

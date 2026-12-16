@@ -17,6 +17,7 @@ import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import { groupByPartOfDay, PartOfDayHeading } from "@/app/components/sessionGroups";
 import { readGclid } from "@/lib/gclid";
+import { readPartner, partnerParam } from "@/lib/partner";
 
 /* ---------------------------------------------
    AESCAPE SESSION OPTIONS
@@ -589,6 +590,7 @@ export default function BookAescapePage() {
       price: selectedOption.price,
       value: bookingValue,
       currency: "USD",
+      ...partnerParam(),
     });
   }
 
@@ -943,6 +945,8 @@ export default function BookAescapePage() {
         startDateTime: formatLocalDateTime(selectedTime),
         notes: bookingNotes,
         gclid: readGclid(),
+        // Partner tag (e.g. the Maven Hotel page): nothing is added without one. lib/partner.ts
+        ...readPartner(),
       }),
     });
 

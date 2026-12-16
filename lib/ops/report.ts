@@ -56,7 +56,7 @@ export type LedgerRow = {
 
 export type OpsReport = Awaited<ReturnType<typeof opsReport>>;
 
-export async function opsReport(opts: { to?: string; days?: number; loc?: string; page?: string }) {
+export async function opsReport(opts: { to?: string; days?: number; loc?: string; page?: string; partner?: string }) {
   const to = opts.to && /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? opts.to : opsDay();
   const days = Math.min(Math.max(opts.days || 1, 1), 120);
   const loc = opts.loc || "";
@@ -368,7 +368,9 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
       const [flow, source] = k.split("|");
       return { flow, source, ...v };
     }).sort((a, b) => b.n - a.n),
-    ledger: ledger.slice(0, 200),
+    // ?partner=maven: only the bookings that started on that partner's page (extra.partner), so a
+    // busy month's other rows can't push them out of the newest 200.
+    ledger: (opts.partner ? ledger.filter((row) => row.extra?.partner === opts.partner) : ledger).slice(0, 200),
     serverErrors: sorted(
       [...serverErrors].map(([k, n]) => {
         const [flow, location, where, message] = k.split("|");

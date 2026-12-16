@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { captureGclid } from "@/lib/gclid";
+import { capturePartner } from "@/lib/partner";
 
 /**
  * Persists the Google Ads click id (gclid / gbraid / wbraid) on landing so a
@@ -16,6 +17,8 @@ export default function AdAttribution() {
   const pathname = usePathname();
   useEffect(() => {
     captureGclid();
+    // ?partner=maven on a deep link from a partner page (allow-listed; lib/partner.ts)
+    capturePartner();
   }, [pathname]);
   return null;
 }

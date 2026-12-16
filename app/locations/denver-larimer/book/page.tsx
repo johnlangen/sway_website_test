@@ -22,6 +22,7 @@ import { getClosingHour } from "@/lib/locationHours";
 import { rotateSameTimeSlots } from "@/lib/slotRotation";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { readGclid } from "@/lib/gclid";
+import { readPartner, partnerParam } from "@/lib/partner";
 
 /** "Become a member" from booking: count the tap, and flag the tab so the join can be credited to booking. */
 function markJoinFromBooking(step: "join-welcome" | "join-click") {
@@ -368,6 +369,28 @@ export default function NewBookingFlow() {
   const [hasAescapeMembership, setHasAescapeMembership] = useState(false);
   const [hasRemedyMembership, setHasRemedyMembership] = useState(false);
 
+  // Deep link: /locations/denver-larimer/book/?treatment=2822 opens with that treatment already
+  // chosen (used by partner pages such as /themavenhotel/). Exactly what tapping Massage or Facial
+  // and then the treatment does. Without the parameter, or with an id that isn't on the menu
+  // below, the flow starts as it always has.
+  const preselectedRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const want = Number(new URLSearchParams(window.location.search).get("treatment"));
+    if (!want) return;
+    const cat: Category | null = MASSAGE_TREATMENTS.some((t) => t.id === want) ? "massage" : FACIAL_TREATMENTS.some((t) => t.id === want) ? "facial" : null;
+    const t = cat && (cat === "massage" ? MASSAGE_TREATMENTS : FACIAL_TREATMENTS).find((x) => x.id === want);
+    // Maternity keeps its trimester confirmation: those links start at the treatment list instead.
+    if (!cat || !t || /maternity/i.test(t.name)) return;
+    preselectedRef.current = true;
+    setCategory(cat);
+    setTreatmentTierFilter(t.tier);
+    setSelectedTreatment(t);
+    window.dataLayer?.push({ event: "booking_start", booking_flow: cat });
+    window.dataLayer?.push({ event: "booking_service_selected", booking_flow: cat, service_name: t.name, service_tier: t.tier });
+    setStep(BOOST_LIMITS[t.tier] === 0 ? "time" : "boosts");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Auto-check saved email on mount
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem(SAVED_EMAIL_KEY) : null;
@@ -401,7 +424,7 @@ export default function NewBookingFlow() {
           setNeedsNameUpdate(true);
         }
         if (data.isMember && data.tier) setTreatmentTierFilter(data.tier);
-        setStep("category"); // skip welcome
+        if (!preselectedRef.current) setStep("category"); // skip welcome (a ?treatment= deep link is already past it)
       })
       .catch(() => { clearSavedEmail(); setEmail(""); })
       .finally(() => setLoading(false));
@@ -1235,7 +1258,7 @@ export default function NewBookingFlow() {
         if (isSurprise) noteParts.push("\u26A0\uFE0F SURPRISE \u2014 do not contact guest");
       }
       const res = await fetch("/api/service/book", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId, sessionTypeId: selectedTreatment!.id, startDateTime: selectedSlot!.startDateTime, staffId: selectedSlot!.staffId, staffRequested: filteredTherapist !== null, addOnIds: selectedBoosts.map((b) => b.id), notes: noteParts.join(" | "), gclid: readGclid() }) });
+        body: JSON.stringify({ clientId, sessionTypeId: selectedTreatment!.id, startDateTime: selectedSlot!.startDateTime, staffId: selectedSlot!.staffId, staffRequested: filteredTherapist !== null, addOnIds: selectedBoosts.map((b) => b.id), notes: noteParts.join(" | "), gclid: readGclid(), ...readPartner() }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Booking failed");
       if (data.addOns?.some((a: any) => !a.success)) setBoostWarning("Some boosts couldn\u2019t be added automatically. Call (303) 476-6150 to add them.");
@@ -1251,7 +1274,7 @@ export default function NewBookingFlow() {
         gtagFn("event", "conversion", { send_to: "AW-17421817568/T3o8CK-LoukbEOCtr_NA", transaction_id: `${clientId}-${txnTimestamp}`, value: bookingValue, currency: "USD" });
         gtagFn("event", "conversion", { send_to: "AW-17421817568/ArEMCLWJ0P0bEOCtr_NA", transaction_id: `${clientId}-${txnTimestamp}-svc`, value: bookingValue, currency: "USD" });
       }
-      window.dataLayer?.push({ event: "service_booking_complete", booking_flow: category, service_name: selectedTreatment?.name, service_tier: selectedTreatment?.tier, member_tier: memberTier ?? "none", is_member: isMember, value: bookingValue, currency: "USD" });
+      window.dataLayer?.push({ event: "service_booking_complete", booking_flow: category, service_name: selectedTreatment?.name, service_tier: selectedTreatment?.tier, member_tier: memberTier ?? "none", is_member: isMember, value: bookingValue, currency: "USD", ...partnerParam() });
       // Never hold the confirmation more than 2.5s for the suggestion.
       setSuggestion(await Promise.race([suggestionPromise, new Promise<null>((r) => setTimeout(() => r(null), 2500))]));
       setStep("done");

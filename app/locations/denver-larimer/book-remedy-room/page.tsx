@@ -18,6 +18,7 @@ import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import ArrowMark from "@/app/components/ArrowMark";
 import { groupByPartOfDay, PartOfDayHeading } from "@/app/components/sessionGroups";
 import { readGclid } from "@/lib/gclid";
+import { readPartner, partnerParam } from "@/lib/partner";
 
 /* ---------------------------------------------
    REMEDY ROOM SESSION OPTIONS
@@ -964,6 +965,8 @@ export default function BookRemedyRoomPage() {
         startDateTime: formatLocalDateTime(selectedTime),
         notes: bookingNotes,
         gclid: readGclid(),
+        // Partner tag (e.g. the Maven Hotel page): nothing is added without one. lib/partner.ts
+        ...readPartner(),
       }),
     });
 
@@ -1014,6 +1017,7 @@ export default function BookRemedyRoomPage() {
       is_member: isMember || hasRemedyMembership,
       value: bookingValue,
       currency: "USD",
+      ...partnerParam(),
     });
   }
 

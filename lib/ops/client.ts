@@ -140,7 +140,8 @@ export function trackView() {
   send({ kind: "view", ...(landing ? { landing } : {}) });
 }
 
-const FLOW_PAGE = /\/(book[^/]*|founding-membership|membership\/join|themavenhotel|checkout)(\/|$)/;
+// /themavenhotel/ left this list 12/15/2026: it is a pointer page now, with no guest details on it.
+const FLOW_PAGE = /\/(book[^/]*|founding-membership|membership\/join|checkout)(\/|$)/;
 const TIME_OR_DAY = /^(\d{1,2}:\d{2}\s?(AM|PM)|(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+\w+\s+\d{1,2}|\d{1,2})$/i;
 const scrubText = (v: string) => v.replace(/\d[\d -]{5,}\d/g, "#").replace(/[^\s@]+@[^\s@]+/g, "[email]");
 
