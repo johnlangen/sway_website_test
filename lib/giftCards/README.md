@@ -53,8 +53,112 @@ gift cards hub's Union Market card now says Purchase Gift Card. What is differen
 - **Ledger:** purchases from a guest session carry `look: "one"` on the purchase record; the sale's `extra.look` reads `one` or `steps`.
 - **Barcode:** Code 128 of the card number on the gift email (signed PNG at `/api/gift-barcode/<code>/?s=…`, `barcode.ts`) and an SVG on the gift page / print.
 - **Bounced gift, buyer fixes it:** the bounce email links to the gift page with `&resend=1`; while the gift's latest email has bounced, the page shows "Send it to a different email" (`giftResendFor` / `resendBouncedGift` in delivery.ts). 3 resends per gift, never to the address that bounced, rate limited 6/h per IP. The purchase record takes the new address and the 2-minute delivery check follows the new email; another bounce notifies the buyer again (one notice per address).
-- **Bounced gift, we fix it:** `POST /api/ops/gift-resend/?key=<OPS key>&token=<the #gift= value from the alert's gift link>&email=<correct address>`. Same rules.
+- **Bounced gift, we fix it:** `POST /api/ops/gift-resend/?key=<OPS key>&token=<the #gift= value from the alert's gift link>&email=<correct address>`. Same rules. Since 12/15/2026 the Gift cards panel on /ops/ does this by order reference, with a preview (Staff tools, below).
 - **Phone polish:** iPhone safe areas (`viewportFit: cover`), the bottom bar only lifts for the keyboard while a text box has focus (`lib/useKeyboardInset.ts`), button spinners, a clearable custom amount box, 4 designs before "See all".
+
+## Staff tools: find an order, send it again, correct it (12/15/2026)
+
+John, 12/15: "normally like with spavia we have a resend option!!!" and "spavia website is a lot smarter at
+this point". What happened: a Larimer buyer sent a $200 gift with the holiday bonus to a colleague. The mail
+service shows the gift email and the bonus email as delivered; the recipient never saw either (spam, or a
+company quarantine). The only resend Sway had needed the gift's private token and refused unless the gift
+email had BOUNCED, nothing could resend a bonus email, and an order could not be found by name.
+
+Where: **/ops/ → Gift cards** (the panel), `node scripts/ops.mjs --gift …` (the terminal), or
+`/api/ops/gifts/` (the route both use). Ops key only; never offered to guests. Code:
+`lib/giftCards/lookup.ts` (the search, read-only) and `lib/giftCards/corrections.ts` (sends and corrections).
+
+**1. Find an order** by buyer or recipient name or email, GIFT- reference, Mindbody sale number, location or
+day. For each: who bought it, who it is for, when; the gift email, the buyer's receipt and the bonus email as
+the mail service reports them right now (delivered, bounced, scheduled…); the bonus code; every copy or
+correction made from here; and the gift link, to give the buyer to forward.
+
+```
+node scripts/ops.mjs --gift "pat marlowe"                 # or an email, GIFT-1A2B3C4D, a sale number
+node scripts/ops.mjs --gift --loc denver-larimer --day 2026-12-08
+curl -s -X POST 'https://swaywellnessspa.com/api/ops/gifts/?key=<OPS key>' -H 'Content-Type: application/json' \
+  -d '{"action":"find","q":"pat marlowe"}'
+curl -s 'https://swaywellnessspa.com/api/ops/gifts/?key=<OPS key>&sale=<sale number>'    # no names or addresses in a GET
+```
+
+**2. Send the gift again / 3. Send the bonus again** (a copy of an email that went out and did not bounce).
+The stored email goes out again as it is: same card number, design and message; same bonus code.
+
+```
+node scripts/ops.mjs --gift-copy GIFT-1A2B3C4D                                   # to the address it first went to
+node scripts/ops.mjs --gift-copy GIFT-1A2B3C4D --email right@address.com --confirmed-buyer
+node scripts/ops.mjs --bonus-copy GIFT-1A2B3C4D --email right@address.com --confirmed-buyer
+node scripts/ops.mjs --gift-copy GIFT-1A2B3C4D --email right@address.com --confirmed-buyer --preview you@swaywellnessspa.com
+curl -s -X POST 'https://swaywellnessspa.com/api/ops/gifts/?key=<OPS key>' -H 'Content-Type: application/json' \
+  -d '{"action":"copy-gift","order":"GIFT-1A2B3C4D","email":"right@address.com","confirmed":"buyer"}'
+```
+
+**4. Correct a scheduled or bounced email** (from the Spavia site: 8d04080, a13c938, b4089ce, ce80d52).
+A gift still scheduled: recipient name, address or delivery date. A gift that bounced: a new address, sent
+right away. A bonus email still scheduled or bounced: its address.
+
+```
+node scripts/ops.mjs --gift-fix GIFT-1A2B3C4D --name "Olivia"
+node scripts/ops.mjs --gift-fix GIFT-1A2B3C4D --date 2026-12-23
+node scripts/ops.mjs --gift-fix GIFT-1A2B3C4D --email right@address.com --confirmed-buyer
+node scripts/ops.mjs --bonus-fix GIFT-1A2B3C4D --email right@address.com --confirmed-buyer
+```
+
+**Preview**: add `--preview you@swaywellnessspa.com` (or `"preview"` in the body; swaywellnessspa.com or
+spaviadayspa.com only) to any of these. It sends "[Preview]" to that address and changes nothing. The buyer's
+bounce notes can be previewed too: `{"action":"bounce-note","order":"GIFT-…","preview":"you@…"}` and
+`"bonus-bounce-note"`. Without `preview` those two run the site's own check (the buyer is told only if the
+email really bounced, once per address).
+
+**The rules (don't remove; reasons in corrections.ts)**
+
+- Nothing here creates a card, charges, issues or voids a bonus code, or talks to Mindbody. `issueBonusCode`
+  gives one code per card however often it runs, and the staff tools never call it: they read the code.
+- **Sending again to the same address that already filtered it probably will not help.** Prefer a different
+  address the buyer confirms, or give the buyer the gift link (shown in the lookup) to forward themselves.
+- The email opens a live gift card. Without a tick it goes only to an address already on the order: the
+  buyer's, or the one it first went to. **Any other address needs `confirmed: "buyer"`** (`--confirmed-buyer`,
+  the box in the panel): the buyer told us this is the right address. Never an address someone else gave.
+- A likely typo stops the action and shows the suggestion. The address is never changed for anyone: send the
+  address you mean, or `typo: "ok"` (`--typo-ok`) to keep it as typed.
+- **A copy changes nothing about the order.** `delivery:<order>` and `bonusmail:<order>` keep following the
+  original email (so does the delivery check), and the purchase record and gift page keep the address the
+  buyer gave. Each copy has its own record, `delivery:<order>:copy:<n>:<hash of the address>` (or
+  `bonusmail:…`), sent through `sendOnce` with the mail service's idempotency key: two presses send once. A
+  copy's own delivery isn't checked by the 5-minute job; the lookup shows its status.
+- One exception: a bonus copy sent to a NEW address writes that address to the card's bonus record, in the
+  gift store and in the shared database, so the desk's Atlas screen shows where the code went.
+- Limits: 5 copies per order for the gift and 5 for the bonus, 20 copies an hour over all orders, and not
+  twice to one address inside 2 minutes. A copy the mail service didn't take doesn't count.
+- **A correction does move the order**: purchase record, gift page, delivery record and (for the bonus) both
+  bonus records take the new name, address or date, and later checks follow the new email.
+- **A bonus that goes with the gift moves with it** (the recipient gets it, same send time): the same new
+  date, the corrected name, and the new address when it was going to the old one. If the bonus email can't be
+  moved, nothing is changed at all. (On the Spavia site a date move leaves the bonus on the old day.)
+- Only a gift or bonus email still scheduled (more than 15 minutes out) or bounced can be corrected. One that
+  went out and didn't bounce gets a copy instead.
+- Every send is written to `ops-log:<order>` (what, the address's hash, when) and shown in the lookup. No
+  names or addresses in logs or alert subjects. A send that fails alerts (`gift-copy:`, `gift-fix:`,
+  `gift-bonus-fix:`).
+- The route fails closed: an unknown action, an unknown or misspelled field, a wrong type, or any query
+  parameter but `?key=` on a POST is a 400 and nothing is sent.
+- The mail service keeps about 30 days of history. An older email reads "status no longer available" with
+  the last status the site saw.
+
+**Also changed 12/15 (from the Spavia site)**
+
+- A bonus email that bounces: the buyer gets one note with the code to forward (`bonus-bounced:<order>`;
+  f56fbfa). Not when the bonus went to the buyer's own address (it would bounce too): the alert asks a person.
+- The gift and its bonus bounced at the same address: the gift's bounce note carries the bonus code. Before,
+  it told the buyer to share a code it never showed.
+- The location's "Online gift card" note carries the gift link (7e6c416), so the desk can open, print or
+  pass on a gift.
+- After the buyer's own resend the gift page says to have the recipient check spam or promotions.
+- `/api/ops/gift-resend/` (the token route, below) still works as before.
+- Tests: `npx tsx scripts/test-gift-delivery.mts` (19 checks, stand-in mail service and bonus database).
+
+Not built, John's call: showing the bonus code on the buyer's receipt or confirmation screen; a bonus for a
+third person; the Mindbody note on the buyer's profile; the Spavia site's card-exists check.
 
 ## Safety rules (don't remove)
 
@@ -112,6 +216,7 @@ It turns on and off BY DATE (Mountain time); no deploy on Nov 26 or Dec 26.
   `bonus-who` (recipient / self). The ledger row's `extra.bonus` marks a sale that carried one.
 - Tests: `npx tsx scripts/test-holiday-bonus.mts`, `npx tsx scripts/test-gift-delivery.mts` (the emails
   end to end with a stand-in mail service: scheduled, bonus, bounce, mail down, never twice).
+- A bonus email sent again or to a corrected address always carries the SAME code (Staff tools, below).
 
 **Where the desk redeems: Atlas → Holiday Bonus** (the screen the Spavia spas use; John 11/24/2026:
 "build the desk redeem tool (make sure its set up in atlas)"). Nothing was built in Atlas: its redeem

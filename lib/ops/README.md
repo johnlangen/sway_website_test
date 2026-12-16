@@ -76,7 +76,9 @@ beacons, attribution cookies, `useFlowTrack`), `lib/ops/labels.ts` (display name
 `app/api/ops/v/` (beacon endpoint; deliberately not named "track"), `app/api/ops/login/`,
 `app/api/ops/report/`, `app/ops/page.tsx` (dashboard), `app/components/OpsTracker.tsx`,
 `scripts/ops.mjs`. Launch-site memberships health: `lib/ops/launchHealth.ts`,
-`app/api/ops/launch-health/`, `app/ops/LaunchHealthPanel.tsx`.
+`app/api/ops/launch-health/`, `app/ops/LaunchHealthPanel.tsx`. Gift card orders for staff:
+`app/api/ops/gifts/`, `app/ops/GiftLookupPanel.tsx` (logic in `lib/giftCards/lookup.ts` and
+`lib/giftCards/corrections.ts`).
 
 ## Membership checkout page (every membership, 11/23/2026)
 
@@ -260,6 +262,32 @@ At opening: the owner switches contract 102 back to "on the sale date" in Mindbo
 `remedyRoom.opens` (lib/launchSites.ts) the site sells it only while it carries a fixed start date,
 so it can never bill from today for a spa that is not open; from that date on, either setting
 sells. Contract 145 ("… Pre-Opening") was a same-day copy, retired unsold.
+
+## Gift cards panel: find an order, send it again, correct it (12/15/2026)
+
+John: "normally like with spavia we have a resend option!!!". A buyer's gift and bonus emails were
+"delivered" and never seen; nothing on the site could send them again or find the order by name.
+The **Gift cards** panel on /ops/ (collapsed, under the launch health panel) searches website gift
+orders by buyer or recipient name or email, GIFT- reference or Mindbody sale number and shows, per
+order, what was emailed to whom and how the mail service reports it now, the bonus code, the gift
+link to hand the buyer, and every copy or correction made. Buttons: Send the gift again, Send the
+bonus again (address prefilled, typo hint, a confirm step that says exactly what goes to whom, an
+optional preview to your own staff address), and the corrections for a scheduled or bounced email.
+
+- Route: `/api/ops/gifts/` (same gate as the other ops routes: `?key=` or the dashboard cookie,
+  404 otherwise). Names and addresses travel in the POST body, never the address line. Unknown or
+  misspelled fields are a 400 and nothing is sent.
+- Terminal: `node scripts/ops.mjs --gift "<name, email, GIFT- reference or sale number>"`,
+  `--gift-copy`, `--bonus-copy`, `--gift-fix`, `--bonus-fix` (see the header of `scripts/ops.mjs`).
+- Rules, limits and examples: `lib/giftCards/README.md` → "Staff tools".
+- **Different from every other panel here: it shows names and email addresses** (staff need them
+  to help a buyer), read from the gift checkout's own records at the moment of the search. None of
+  it is written to the analytics store, the ledger or any log; the privacy rules above still hold
+  for everything that is recorded. Each send leaves a record on the order itself (`ops-log:<order>`
+  in the gift store: what, the address's hash, when).
+- Nothing guest-facing was added, so there are no new funnel steps. The one guest-visible change is
+  wording on the gift page after a buyer's own resend (existing steps `resend-shown` / `resend-tap`
+  / `resend-sent` / `resend-failed` on flow `gift` still count it).
 
 ## Website gift card sales in the sales feed (11/23/2026, asked by Atlas)
 
