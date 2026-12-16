@@ -7,6 +7,7 @@
 //   node scripts/ops.mjs --funnel membership   # the membership checkout, screen by screen
 //   node scripts/ops.mjs --funnel checkout     # the checkout's detail: entry button, card trouble, time per screen, where they left
 //   node scripts/ops.mjs --stopped [--loc denver-rino] [--days 30]   # WHO started a membership checkout and stopped (prints contact details)
+//   node scripts/ops.mjs --launch [union-market] [--fresh]   # pre-opening memberships health: on sale right now? checkout per plan, entry buttons, flags
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
 //   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
@@ -57,6 +58,54 @@ if (args.includes("--stopped")) {
   console.log("\nstopped (newest first)");
   for (const r of open)
     console.log(`  ${r.updatedAt.slice(0, 16)}  ${r.spa.padEnd(20)} ${r.stage.padEnd(8)} ${[r.firstName, r.lastName].filter(Boolean).join(" ") || "(no name yet)"}  ${r.email}${r.phone ? `  ${r.phone}` : ""}`);
+  process.exit(0);
+}
+
+if (args.includes("--launch")) {
+  // Launch-site memberships health (lib/ops/launchHealth.ts): the /ops/ panel, as text. Read-only, counts only.
+  const slug = arg("launch") && arg("launch") !== true && !String(arg("launch")).startsWith("--") ? arg("launch") : "union-market";
+  const q = new URLSearchParams({ key, location: slug });
+  if (args.includes("--fresh")) q.set("fresh", "1");
+  const res = await fetch(`${base}/api/ops/launch-health/?${q}`);
+  if (!res.ok) {
+    console.error(`launch health ${res.status}`);
+    process.exit(1);
+  }
+  const h = await res.json();
+  if (args.includes("--json")) {
+    console.log(JSON.stringify(h, null, 2));
+    process.exit(0);
+  }
+  console.log(`${h.shortName} memberships health · read ${h.readAt.slice(0, 16)}Z · sales switch ${h.salesOpen ? "on" : "off"} · staff login ${h.staffLogin ? "working" : "NOT working"}`);
+  console.log("\nflags");
+  if (!h.flags.length) console.log("  none: nothing looks wrong");
+  for (const f of h.flags) console.log(`  ${({ alarm: "PROBLEM", warn: "CHECK  ", note: "note   " })[f.level]}  ${f.text}`);
+  console.log("\nright now (live Mindbody check)");
+  for (const p of h.plans)
+    console.log(
+      `  ${p.label.padEnd(24)} contract ${String(p.contractId).padEnd(4)} $${String(p.price).padEnd(4)} ` +
+        (p.sellable ? `on sale · starts ${p.fixedStart ? p.startDate : "the day it is bought"} · next charge ${p.nextCharge}` : `OFF SALE · ${p.reason}: ${p.detail ?? ""}`)
+    );
+  if (!h.storeOk) console.log("\nThe site's own counts could not be read.");
+  else {
+    for (const w of h.windows) {
+      console.log(`\ncheckout by plan, last ${w.days} days (${w.from} to ${w.to})   * = times, not unique guests`);
+      console.log(`  ${"plan".padEnd(24)} opened  card review  join*  welcome  confirmed  refused*  sent in by*`);
+      for (const f of w.funnel)
+        console.log(
+          `  ${f.label.padEnd(24)} ${String(f.opened).padStart(6)} ${String(f.card).padStart(5)} ${String(f.review).padStart(6)} ${String(f.joinTaps).padStart(6)} ${String(f.joinedBrowser).padStart(8)} ${String(f.confirmed).padStart(10)} ${String(f.offSale).padStart(9)}  founding ${f.from.founding} · location ${f.from.location} · membership ${f.from.membership} · other ${f.from.other}`
+        );
+      console.log(`  join turned down: ${w.joinFailed.map((x) => `${x.reason} ${x.n}`).join(" · ") || "none"} · refused sales (alerts): ${w.refusalAlerts} · start dates sold: ${w.soldStartDates.map((x) => `${x.start} (${x.n})`).join(", ") || "none"}`);
+    }
+    console.log(`\nbuttons that lead in (clicks, ${h.windows.map((w) => `${w.days}d`).join(" / ")})`);
+    for (const c of h.clicks) console.log(`  ${c.counts.map((n) => String(n).padStart(5)).join(" ")}  ${c.label.padEnd(28)} ${c.what}${c.offSaleOnly ? "  (off-sale only: should be near zero)" : ""}`);
+    const month = h.windows[h.windows.length - 1];
+    if (month?.messages.length) {
+      console.log(`\nmessages the checkout showed guests, last ${month.days} days`);
+      for (const m of month.messages.slice(0, 15)) console.log(`  ${String(m.n).padStart(4)}  ${m.step}${m.plan ? `/${m.plan}` : ""}: ${m.message}`);
+    }
+  }
+  console.log("\nNot visible here: members' contracts inside Mindbody after the sale, crashes of the purchase route (Vercel logs), desk sales.");
   process.exit(0);
 }
 

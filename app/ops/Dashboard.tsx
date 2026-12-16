@@ -4,6 +4,8 @@
 import type { LedgerRow, OpsReport, OpsTrend } from "@/lib/ops/report";
 import { FLOW_NAMES, LOCATION_NAMES, itemLabel, variantLabel } from "@/lib/ops/labels";
 import OpsControls from "./OpsControls";
+import type { LaunchHealth } from "@/lib/ops/launchHealth";
+import LaunchHealthPanel, { launchHealthLine } from "./LaunchHealthPanel";
 
 const STEP_NAMES: Record<string, Record<string, string>> = {
   service: {
@@ -354,6 +356,8 @@ function Table({ head, rows, empty }: { head: string[]; rows: React.ReactNode[][
 export default function Dashboard({
   report: r,
   trend,
+  launch = [],
+  launchUnread = [],
   day,
   today,
   days,
@@ -364,6 +368,10 @@ export default function Dashboard({
 }: {
   report: OpsReport;
   trend: OpsTrend;
+  /** Launch-site membership health (lib/ops/launchHealth.ts): always "now", whatever day is shown */
+  launch?: LaunchHealth[];
+  /** Launch sites whose health could not be read at all */
+  launchUnread?: string[];
   day: string;
   today: string;
   days: number;
@@ -420,7 +428,10 @@ export default function Dashboard({
     const tapped = x?.steps.find((s) => s.step === "booking")?.visitors || 0;
     return n + Math.max(0, tapped - (x?.completed || 0));
   }, 0);
-  const issues = serverErrors + r.gifts.settling + r.gifts.emailsPending + rangeAlerts.filter((a) => !/settled, nothing to do/i.test(a.subject)).length + notConfirmed;
+  const launchLines = launch.map(launchHealthLine);
+  const issues =
+    serverErrors + r.gifts.settling + r.gifts.emailsPending + rangeAlerts.filter((a) => !/settled, nothing to do/i.test(a.subject)).length + notConfirmed +
+    launchLines.reduce((n, l) => n + l.alarms, 0);
 
   // The 14-day bars: completed bookings by height, the day's numbers on hover, each one opens its day
   const peak = Math.max(1, ...trend.map((t) => t.bookings));
@@ -524,6 +535,9 @@ export default function Dashboard({
           <span>{rangeAlerts.length} alerts</span>
           <span>{notConfirmed} tapped Book but not confirmed</span>
           <span>{messages} messages guests saw</span>
+          {launchLines.map((l) => (
+            <span key={l.text} className={l.alarms ? "font-semibold" : ""}>{l.text}</span>
+          ))}
         </div>
 
         {/* ===== The day in numbers ===== */}
@@ -581,6 +595,16 @@ export default function Dashboard({
             </ul>
           </Detail>
         )}
+
+        {/* ===== Launch-site memberships sold before opening: is the checkout working right now ===== */}
+        {launch.map((h) => (
+          <LaunchHealthPanel key={h.site} h={h} />
+        ))}
+        {launchUnread.map((k) => (
+          <Panel key={k} title={`${locName(k)} memberships health`}>
+            <Empty>Could not be read just now. Reload in a minute.</Empty>
+          </Panel>
+        ))}
 
         {/* ===== The three funnels (as on the Spavia monitor) ===== */}
         <div className="grid gap-6 lg:grid-cols-3">

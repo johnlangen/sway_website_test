@@ -75,7 +75,8 @@ response (`after()`) and swallows its own errors, so it can't slow or fail a boo
 beacons, attribution cookies, `useFlowTrack`), `lib/ops/labels.ts` (display names + step order),
 `app/api/ops/v/` (beacon endpoint; deliberately not named "track"), `app/api/ops/login/`,
 `app/api/ops/report/`, `app/ops/page.tsx` (dashboard), `app/components/OpsTracker.tsx`,
-`scripts/ops.mjs`.
+`scripts/ops.mjs`. Launch-site memberships health: `lib/ops/launchHealth.ts`,
+`app/api/ops/launch-health/`, `app/ops/LaunchHealthPanel.tsx`.
 
 ## Membership checkout page (every membership, 11/23/2026)
 
@@ -183,6 +184,49 @@ founding spots, so like the Remedy Room membership it is kept out of everything 
   `/api/ops/founding-checkouts/` feed (they come back with `?spa=union-market` or `?all=1`).
 - AT OPENING the owner switches contract 120 back to "on the sale date" in Mindbody. If the start
   date moves, change it on the contract AND `aescape.opens` in `lib/launchSites.ts`.
+
+## Union Market memberships health panel (12/15/2026)
+
+John, the day the Aescape membership went on sale: "we need to monitor this as well for the future to
+make sure there are no bugs. maybe add something to the ops page." One read-only panel on **/ops/**
+(under the alerts; hidden when another spa is picked), covering everything Union Market sells before
+opening: the three founding tiers, the Remedy Room membership and the Aescape membership. It is
+always "now" plus the last 7 and 28 days, whatever day the dashboard is showing. It opens by itself
+when something needs a look, and the green/red strip at the top of /ops/ carries one line for it
+("Union Market memberships: all 5 on sale" / "1 of 5 OFF SALE"). A problem counts toward "Needs a look".
+
+- Terminal: `node scripts/ops.mjs --launch [union-market] [--fresh] [--json]`.
+- JSON: `GET /api/ops/launch-health/?key=…&location=union-market[&fresh=1]`.
+- Code: `lib/ops/launchHealth.ts` (the read and the flags), `app/ops/LaunchHealthPanel.tsx` (the
+  drawing). Check: `npx tsx scripts/test-launch-health.mts`.
+
+How to read it:
+
+| Part | What it says | Where the number comes from |
+| --- | --- | --- |
+| Flags | Plain sentences. **Problem** = guests cannot buy, or a sale was refused (a plan off sale while `salesOpen` is true, the staff login failing, a refusal alert in the last 7 days). **Check** = selling, but something does not add up. **Note** = worth knowing. | derived from the rows below |
+| Can it be bought right now | Per plan: on sale or OFF SALE with the reason, price, start date, next charge | the same live Mindbody read the pages and the purchase route use (`liveFoundingContracts`), with the reason the public `/api/membership/founding/` hides. Kept 5 minutes |
+| Checkout by plan | Opened, Card, Review, Welcome screen (unique guests); Tapped Join, Refused off sale, Sent in by (times) ; Confirmed by Mindbody | flow `membership` (variant = plan) and flow `checkout` (`submit`, `off-sale`, `from-*`); confirmed = ledger rows the purchase route writes after the sale |
+| Why a join did not go through | All plans together | flow `checkout`, `join-failed` (its variant is the reason, so there is no per-plan split) |
+| Sales the checkout refused | Count, and the alerts themselves | `/ops/` alerts `founding-contract:<slug>` / `founding-total:<slug>` (the newest 200 alerts are kept) |
+| Buttons that lead into the checkout | Clicks per `data-track` label, 7 and 28 days. A dead button reads 0. Reserve buttons are drawn only while a plan is off sale, so those should stay near zero | `clicks:<day>` |
+| Messages the checkout showed guests | By screen and plan, 28 days | `shown:<day>` |
+
+Flags it raises from the config: `opens` in `lib/launchSites.ts` differing from the contract's start
+in Mindbody (Check), founding tiers starting on different days (Check), a contract that starts the day
+it is bought (Check), and the Remedy Room or Aescape start differing from the founding start (Note:
+an open question since 12/15/2026, not an error). From the counts: Join tapped with no sale confirmed,
+a welcome screen with no ledger row, 10 or more checkouts opened with none joined, clicks on a Reserve
+button, and sales made with different start dates inside the window.
+
+What it cannot see, and says so: a member's contract inside Mindbody after the sale (real start and
+next-charge date), a purchase that crashed or timed out (the purchase route records refusal alerts,
+never a server-error count: those are in Vercel's logs), who the guests are (`--stopped` is for that),
+and desk sales. No names, emails or phones, and it writes nothing. Cost per uncached read: two
+Mindbody reads (staff login, contract list) and about 150 Redis reads.
+
+A new launch site appears by itself once it is in `LAUNCH_SITES`; add its buttons to `ENTRY_POINTS`
+in `lib/ops/launchHealth.ts` (the labels there are Union Market's).
 
 ## Remedy Room membership at a launch site (Union Market, 11/23/2026)
 

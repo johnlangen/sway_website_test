@@ -9,6 +9,8 @@ import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import { OPS_COOKIE, opsKeyMatches, opsReport, opsTrend } from "@/lib/ops/report";
 import { opsDay } from "@/lib/ops/record";
 import { LOCATION_NAMES } from "@/lib/ops/labels";
+import { launchHealth, type LaunchHealth } from "@/lib/ops/launchHealth";
+import { LAUNCH_SITES } from "@/lib/launchSites";
 import AutoRefresh from "./AutoRefresh";
 import Dashboard from "./Dashboard";
 import "./ops.css";
@@ -42,7 +44,15 @@ export default async function OpsPage({
   const page = q.page && /^\/[A-Za-z0-9/_.~%-]{0,200}$/.test(q.page) ? q.page : "";
   // The bars end on the day shown, or today when the day is within the last two weeks
   const trendEnd = Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`) < 14 * 86400000 ? today : day;
-  const [report, trend] = await Promise.all([opsReport({ to: day, days, loc, page }), opsTrend(trendEnd, 14, loc)]);
+  // Launch-site membership health (read-only, always "now"; hidden when another spa is picked)
+  const launchKeys = Object.keys(LAUNCH_SITES).filter((k) => !loc || loc === k);
+  const [report, trend, launchRead] = await Promise.all([
+    opsReport({ to: day, days, loc, page }),
+    opsTrend(trendEnd, 14, loc),
+    Promise.all(launchKeys.map((k) => launchHealth(k).catch(() => null))),
+  ]);
+  const launch = launchRead.filter((h): h is LaunchHealth => h !== null);
+  const launchUnread = launchKeys.filter((_, i) => !launchRead[i]);
   return (
     <>
       <HideFloatingWidgets />
@@ -50,6 +60,8 @@ export default async function OpsPage({
       <Dashboard
         report={report}
         trend={trend}
+        launch={launch}
+        launchUnread={launchUnread}
         day={day}
         today={today}
         days={days}
