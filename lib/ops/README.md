@@ -353,3 +353,31 @@ John, after the Union Market pass above: "yes knox henderson". Layout only, no n
   into the first screen on phones.
 
 Read: `node scripts/ops.mjs --clicks /locations/knox-henderson/`.
+
+## Membership checkout on phones, to the Spavia pattern (12/15/2026)
+
+John, with Spavia's founding checkout and ours side by side on his phone: "why in the world do we
+have that green box ... the spavia founding member checkout is meticulously designed that way.
+please update this for union market and our sway locations". The checkout page
+(`app/components/MembershipCheckout.tsx`, every location) now follows it on phones: back link,
+a four-part progress row (Plan, Account, Payment, Review), a headline and one sentence, the
+field, and the step's main button pinned to the bottom of the screen. The green member card no
+longer sits above the form; plan, price, first charge, start date, the price comparison and the
+perks follow the form, and the review step repeats them above the pinned join button. An error
+shows in the pinned bar on phones. Wider screens keep their two columns.
+
+Presentation only. No step, step name, button name or request changed, so nothing was added to
+`FLOW_STEPS` and every report reads as before:
+
+- Buttons keep their names: `checkout-email-continue`, `checkout-code-continue`,
+  `checkout-details-continue`, `checkout-card-continue`, `checkout-join-submit` (now pinned on
+  phones), and every other `checkout-*` name.
+- The progress row went from five labels to four. That is display only: the funnel still counts
+  the real screens (plan, email, code, member, details, payment, review, done).
+- Messages guests saw are still counted once each by `useFlowTrack`, wherever they are drawn.
+- The measure of this change: of guests who reach `email`, how many go on to `code` or
+  `details`, and on to `joined`; and `left-email` / `time-email` in the detail stream. Compare
+  the days before 12/15 with the days after, per location.
+
+Read: `node scripts/ops.mjs --funnel membership [--loc union-market]` and
+`node scripts/ops.mjs --funnel checkout`.
