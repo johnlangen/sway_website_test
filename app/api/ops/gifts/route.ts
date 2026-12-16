@@ -22,6 +22,12 @@
 //        { "action": "bounce-note" | "bonus-bounce-note", "order": "…", "preview": "…" }
 //          with preview: the note the buyer would get, to a staff address only. Without: the same
 //          check the site runs by itself (tells the buyer only if that email really bounced, once).
+//        { "action": "due", "day": "2026-12-25", "live": true, "offset": 0, "limit": 30 }
+//          READ-ONLY: every gift and bonus email due that day and whether each is waiting at the mail
+//          service (giftEmailsDue in lookup.ts). live reads the mail service one email at a time, a
+//          page per call; follow "next". Addresses only on the problems.
+//        { "action": "bonus-why", "order": "GIFT-…" }
+//          READ-ONLY: whether this order's gift page shows the holiday bonus code, and why (giftPageBonus).
 //
 // FAILS CLOSED: an unknown action, an unknown or misspelled field, a field of the wrong type, or any
 // query parameter but ?key= on a POST is a 400 and nothing is sent. A call written for a newer
@@ -29,12 +35,12 @@
 // Nothing here is logged: the answers hold names, addresses, the gift link and the bonus code.
 import { NextResponse, type NextRequest } from "next/server";
 import { OPS_COOKIE, opsKeyMatches } from "@/lib/ops/report";
-import { giftStore, GiftError } from "@/lib/giftCards/store";
+import { giftStore, GiftError, sha256 } from "@/lib/giftCards/store";
 import { giftSite } from "@/lib/giftCards/sites";
-import { allGiftPurchases, findGiftOrders, orderPrefix, resolveOrder } from "@/lib/giftCards/lookup";
+import { allGiftPurchases, findGiftOrders, giftEmailsDue, orderPrefix, resolveOrder } from "@/lib/giftCards/lookup";
 import { backfillBuyerNotes } from "@/lib/giftCards/buyerNote";
 import { correctBuyerEmail, correctScheduledBonus, correctScheduledGift, sendBonusCopy, sendGiftCopy, staffAddress, type OpsOutcome, type OpsSendOptions } from "@/lib/giftCards/corrections";
-import { checkBonusBounced, confirmGiftDelivered, notifyBuyerBonusBounced, notifyBuyerBounced } from "@/lib/giftCards/delivery";
+import { checkBonusBounced, confirmGiftDelivered, giftPageBonus, notifyBuyerBonusBounced, notifyBuyerBounced, type IssuedGift } from "@/lib/giftCards/delivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +62,8 @@ const FIELDS: Record<string, string[]> = {
   "note-backfill": ["run"],
   "bounce-note": ["order", "preview"],
   "bonus-bounce-note": ["order", "preview"],
+  due: ["day", "live", "offset", "limit"],
+  "bonus-why": ["order"],
 };
 
 /** The search fields, checked. A string is what's wrong with them. */
@@ -132,6 +140,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (action === "due") {
+      const day = typeof b.day === "string" ? b.day.trim() : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return bad("The day is written YYYY-MM-DD. Nothing was done.");
+      if (b.live !== undefined && b.live !== true && b.live !== false && b.live !== "0" && b.live !== "1") return bad("live is true or false. Nothing was done.");
+      const num = (k: string) => (b[k] === undefined ? undefined : typeof b[k] === "number" || (typeof b[k] === "string" && /^\d{1,5}$/.test(b[k] as string)) ? Number(b[k]) : NaN);
+      const offset = num("offset");
+      const limit = num("limit");
+      if (Number.isNaN(offset) || Number.isNaN(limit) || (offset ?? 0) < 0 || (limit ?? 1) < 1) return bad("offset and limit are whole numbers. Nothing was done.");
+      const out = await giftEmailsDue(giftStore(), day, { live: b.live === true || b.live === "1", offset, limit });
+      return NextResponse.json({ ok: true, ...out }, { headers });
+    }
+
     for (const k of allowed) if (b[k] !== undefined && typeof b[k] !== "string") return bad(`"${k}" must be text. Nothing was done.`);
     const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string).trim() : "");
     if (b.confirmed !== undefined && b.confirmed !== "buyer") return bad(`confirmed can only be "buyer" (the buyer confirmed the address). Nothing was done.`);
@@ -150,6 +170,16 @@ export async function POST(req: NextRequest) {
     const store = giftStore();
     const o: OpsSendOptions = { confirmed: b.confirmed as string | undefined, typoOk: b.typo === "ok", previewTo };
     const ref = record.result.reference;
+
+    if (action === "bonus-why") {
+      // Whether this order's gift page shows the holiday bonus code, and why or why not. Read-only.
+      const issued = await store.get<IssuedGift>(`issued:${sha256(record.token)}`);
+      let reason = "no gift page for this order yet (not purchased, or not delivered yet)";
+      const shown = issued
+        ? await giftPageBonus(store, issued, (why) => (reason = why)).catch((e) => ((reason = `could not read it just now (${e instanceof Error ? e.message.slice(0, 80) : "error"})`), null))
+        : null;
+      return NextResponse.json({ ok: true, ref, shown: Boolean(shown), reason, ...(record.gift.giftBonus ? { bonusFor: record.gift.giftBonus.who } : {}) }, { headers });
+    }
 
     if (action === "bounce-note" || action === "bonus-bounce-note") {
       if (record.result.state !== "purchased") return NextResponse.json({ ok: false, ref, message: "This order is not a confirmed purchase." }, { status: 409, headers });

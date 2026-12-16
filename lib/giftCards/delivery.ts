@@ -28,7 +28,7 @@ import { giftDeliveryLabel } from "./schedule";
 import { giftBarcodeUrl } from "./barcode";
 import { giftEmail, receiptEmail, formatCode, holidayBonusEmail, withBonusLine, giftBouncedEmail, esc, money } from "./emails";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
-import { bonusCodeForCard, issueBonusCode } from "./bonus";
+import { bonusCodeForCard, issueBonusCode, sharedBonusDb, type BonusRecord, type SharedBonusDb } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
 import { queueBuyerNote } from "./buyerNote";
@@ -96,6 +96,57 @@ export async function giftAccess(store: GiftStore, token: string): Promise<Issue
   const gift = await store.get<IssuedGift>(`issued:${sha256(token)}`);
   if (!gift) throw new GiftError("gift", `This gift link isn't available. Please email ${WEBSITE_SUPPORT} and we'll resend it.`, 404);
   return gift;
+}
+
+/** The holiday bonus as the gift page shows it, under the card (giftPageBonus) */
+export type GiftPageBonus = { code: string; used: boolean; treatment: string; window: string; spa: string };
+
+/**
+ * The holiday bonus shown on the gift page, under the card, when the bonus is the gift RECIPIENT's
+ * (the Spavia site's 75872ce + 168e442, 12/15/2026: the bonus came as a second email, often missed;
+ * at Spavia 1,169 of 1,357 bonuses went to the gift's own inbox that way). A bonus the buyer kept
+ * stays off this page: the buyer has this link too and forwards it, and must not pass on their own
+ * code. Read-only: the code is read (bonusCodeForCard), never issued or changed.
+ *
+ * Whose bonus it is comes from the order (`giftBonus.who`, found through the sale's claim), the
+ * way Sway records "keep it for myself"; an order that can't be found falls back to the Spavia
+ * site's test, the bonus record's name against the gift's recipient. `why` gets the reason, for the
+ * staff "why" report. Used or void comes from the shared database Atlas marks (read-only), else the
+ * site's own copy.
+ */
+export async function giftPageBonus(
+  store: GiftStore,
+  gift: Pick<IssuedGift, "slug" | "spa" | "recipient" | "barcode">,
+  why?: (reason: string) => void,
+  shared: SharedBonusDb | null = sharedBonusDb(),
+): Promise<GiftPageBonus | null> {
+  const no = (reason: string) => (why?.(reason), null);
+  const site = giftSite(gift.slug);
+  if (!site) return no("not a gift card location");
+  if (!gift.barcode) return no("no card number");
+  const code = await bonusCodeForCard(store, site, gift.barcode);
+  if (!code) return no("no bonus code for this card");
+  const rec = await store.get<BonusRecord>(`bonus:code:${code}`);
+  if (!rec) return no("code has no record");
+  const norm = (s: string) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const claimed = rec.sale_id ? await store.get<string>(`sale-claim:${site.siteId}:${rec.sale_id}`) : null;
+  const r = claimed ? await store.get<PurchaseRecord>(`purchase:${claimed}`) : null;
+  const who = r?.receipt?.barcode === gift.barcode ? r.gift.giftBonus?.who : undefined;
+  if (who === "self") return no("the buyer kept the bonus for themselves");
+  if (!who && norm(rec.recipient_name) !== norm(gift.recipient)) return no(`bonus is for "${rec.recipient_name}", gift is for "${gift.recipient}"`);
+  let status: string = rec.status;
+  if (shared) {
+    try {
+      // Only this site's own code (the contract keys a card by its barcode alone)
+      const [owner, now] = await Promise.all([shared<string | null>(["HGET", `bonus:code:${code}`, "site_id"]), shared<string | null>(["HGET", `bonus:code:${code}`, "status"])]);
+      if (owner === String(site.siteId) && now) status = now;
+    } catch {
+      /* the site's own copy decides */
+    }
+  }
+  if (status === "void") return no("code is void");
+  why?.(who ? "shown (the bonus goes with the gift)" : "shown (the bonus record names the gift's recipient)");
+  return { code, used: status === "used", treatment: HOLIDAY_BONUS.treatment, window: HOLIDAY_BONUS.windowLabel, spa: rec.spa_name || gift.spa };
 }
 
 /** Exported for the staff tools in corrections.ts (12/15/2026); every email still goes through here. */
@@ -269,7 +320,14 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
         rEmailPlain,
         "receipt",
         site.name,
-        bonus.who === "self" ? `You kept the bonus: we'll email your bonus code to ${bonus.email} ${bonusWhen}.` : `We'll email the bonus code to ${bonus.name} (${bonus.email}) ${bonusWhen}.`,
+        // The buyer who kept the bonus also has the code right here: the bonus email alone was easy to
+        // miss (the Spavia site's 34845d0, 12/15/2026: most "no bonus" questions were buyers who kept
+        // it). Only the buyer's OWN bonus: a bonus for the recipient never shows its code here.
+        bonus.who === "self" && bonusCode
+          ? `You kept the bonus. Your bonus code is ${bonusCode}. It also comes in its own email.`
+          : bonus.who === "self"
+            ? `You kept the bonus: we'll email your bonus code to ${bonus.email} ${bonusWhen}.`
+            : `We'll email the bonus code to ${bonus.name} (${bonus.email}) ${bonusWhen}.`,
       )
     : rEmailPlain;
   const [delivery, receipt] = await Promise.all([

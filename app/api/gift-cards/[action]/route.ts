@@ -10,7 +10,7 @@ import { beginVerification, readSession, saveSession, verifyCode, type GiftSessi
 import { addBuyer } from "@/lib/giftCards/mindbody";
 import { commitGift, expressCheckoutOpen, giftCatalog, giftReview, giftStatus, quoteGift, type GiftResult, type PurchaseRecord } from "@/lib/giftCards/checkout";
 import { isValidEmail, normalizeEmail } from "@/lib/giftCards/catalog";
-import { fulfillGift, giftAccess, giftPdf, giftResendFor, resendBouncedGift } from "@/lib/giftCards/delivery";
+import { fulfillGift, giftAccess, giftPageBonus, giftPdf, giftResendFor, resendBouncedGift } from "@/lib/giftCards/delivery";
 import { giftBarcodeSvg } from "@/lib/giftCards/barcode";
 import type { GiftDetails } from "@/lib/giftCards/catalog";
 
@@ -117,8 +117,13 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
       });
     // The scannable barcode on the printable gift page (drawn here, never stored)
     const barcodeSvg = await giftBarcodeSvg(gift.barcode).catch(() => undefined);
-    const offer = await giftResendFor(store, String(b.token || "")).catch(() => null);
-    return reply({ gift: { ...gift, ...(barcodeSvg ? { barcodeSvg } : {}) }, ...(offer ? { resend: { bouncedEmail: offer.bouncedEmail } } : {}) });
+    // The holiday bonus under the card, only when it is the recipient's (giftPageBonus; the Spavia site's 75872ce)
+    const [offer, bonus] = await Promise.all([giftResendFor(store, String(b.token || "")).catch(() => null), giftPageBonus(store, gift).catch(() => null)]);
+    return reply({
+      gift: { ...gift, ...(barcodeSvg ? { barcodeSvg } : {}) },
+      ...(offer ? { resend: { bouncedEmail: offer.bouncedEmail } } : {}),
+      ...(bonus ? { bonus } : {}),
+    });
   }
 
   const open = giftCheckoutOn();

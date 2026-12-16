@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { IssuedGift as Gift } from "@/lib/giftCards/delivery";
+import type { GiftPageBonus, IssuedGift as Gift } from "@/lib/giftCards/delivery";
 import { trackStep } from "@/lib/ops/client";
 
 const code = (c: string) => c.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
@@ -16,6 +16,9 @@ export default function IssuedGift({ slug, token }: { slug: string; token: strin
   const [resent, setResent] = useState("");
   const [resendError, setResendError] = useState("");
   const resendRef = useRef<HTMLInputElement>(null);
+  // The holiday bonus, when it's the recipient's (giftPageBonus; the Spavia site's 75872ce, 12/15/2026):
+  // it also came as its own email, which was often missed
+  const [bonus, setBonus] = useState<GiftPageBonus | null>(null);
   const request = (action: string, extra: Record<string, string> = {}) =>
     fetch(`/api/gift-cards/${action}/`, {
       method: "POST",
@@ -32,6 +35,11 @@ export default function IssuedGift({ slug, token }: { slug: string; token: strin
         if (!r.ok) throw Error(b.message || "This gift link isn't available.");
         if (!active) return;
         setGift(b.gift);
+        if (b.bonus?.code) {
+          setBonus(b.bonus);
+          // Counted when shown (variant = location; never the code)
+          trackStep("gift", "bonus-page-shown", slug);
+        }
         if (b.resend) {
           setResend(b.resend);
           trackStep("gift", "resend-shown", slug);
@@ -174,6 +182,24 @@ export default function IssuedGift({ slug, token }: { slug: string; token: strin
               <p className="mt-6 whitespace-pre-line text-left text-[11px] leading-relaxed text-[#113D33]/75">{gift.terms}</p>
             </div>
           </article>
+          {bonus && (
+            <section aria-labelledby="gift-bonus-title" className="mt-6 rounded-2xl border border-[#113D33]/15 bg-[#F7F4E9] p-6 text-center sm:p-8">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#113D33]/75">Holiday bonus</p>
+              <h2 id="gift-bonus-title" className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+                A free {bonus.treatment}
+              </h2>
+              <p className="mt-5 text-xs uppercase tracking-[0.2em] text-[#113D33]/75">Bonus code</p>
+              <p className="mt-2 break-all font-mono text-2xl tracking-widest">{bonus.code}</p>
+              {bonus.used ? (
+                <p className="mt-4 text-sm text-[#113D33]/80">This bonus has been used.</p>
+              ) : (
+                <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-[#113D33]/80">
+                  Valid {bonus.window}, only at {bonus.spa}. Call the spa to book and mention your holiday bonus, then bring this code to your visit. It came in its own
+                  email too.
+                </p>
+              )}
+            </section>
+          )}
           <div className="mt-5 flex flex-wrap gap-3 print:hidden">
             <button
               type="button"

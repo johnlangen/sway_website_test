@@ -113,7 +113,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // A bounced gift sent again by the buyer from the gift page (app/components/gift/IssuedGift.tsx,
     // 12/10/2026): resend-shown = the "Send it to a different email" form showed (variant = location),
     // resend-tap = Send tapped, resend-sent = the server sent it, resend-failed = it refused or failed.
-    "resend-shown", "resend-tap", "resend-sent", "resend-failed"],
+    "resend-shown", "resend-tap", "resend-sent", "resend-failed",
+    // The holiday bonus code shown on the gift page under the card, only when the bonus is the
+    // recipient's (12/15/2026, the Spavia site's 75872ce). Variant = location; never the code.
+    "bonus-page-shown"],
 };
 // The email typo hint, "Did you mean ...@gmail.com?" (app/components/EmailSuggestion.tsx, 11/30/2026),
 // on every flow with a typed email. typo-shown = the hint appeared, typo-held = it stopped the first

@@ -155,10 +155,40 @@ email really bounced, once per address).
   pass on a gift.
 - After the buyer's own resend the gift page says to have the recipient check spam or promotions.
 - `/api/ops/gift-resend/` (the token route, below) still works as before.
-- Tests: `npx tsx scripts/test-gift-delivery.mts` (27 checks, stand-in mail service and bonus database).
+- Tests: `npx tsx scripts/test-gift-delivery.mts` (stand-in mail service and bonus database).
 
-Not built, John's call: showing the bonus code on the buyer's receipt or confirmation screen; a bonus for a
-third person.
+Not built, John's call: the bonus code on every buyer's receipt or confirmation screen (John decided 12/15
+it is not; only a buyer who KEPT the bonus gets their own code in the receipt, below); a bonus for a third
+person.
+
+## The holiday rush: bonus code where it gets missed, the day check, the why report (12/15/2026)
+
+John, 12/15: "look at our current problems and position ourselves best for the holiday rush". Ported from
+the Spavia site's 34845d0, 75872ce and 168e442. What to do with each kind of guest email:
+**`HOLIDAY_SUPPORT.md`** (this folder).
+
+- **Receipt** (`fulfillGift`): a buyer who kept the bonus (`giftBonus.who === "self"`, the bonus email goes
+  to the buyer's own address) has their code in the receipt too: "You kept the bonus. Your bonus code is
+  …". Never when the bonus is the recipient's, including a "send it to me" gift whose bonus goes with it.
+  Orders from the deploy on; the code is read after it is issued, never changed.
+- **Gift page** (`giftPageBonus` in delivery.ts, the `gift` action of `/api/gift-cards/[action]`,
+  `IssuedGift.tsx`): the bonus code under the card when the bonus is the recipient's, "used" once Atlas
+  marks it used, hidden when void. Hidden when the buyer kept it (they forward the page). Whose it is comes
+  from the order (`sale-claim:<siteId>:<sale>` → `giftBonus.who`); without that, the Spavia site's test
+  (the bonus record's name = the gift's recipient). Read-only on both databases (`HGET` only on the shared
+  one). Counted when shown: flow `gift`, step `bonus-page-shown`, variant = location. Nothing clickable.
+- **Day check** (`giftEmailsDue` in lookup.ts; route action `due`; `node scripts/ops.mjs --gift-due
+  2026-12-25 [--live]`): every gift and bonus email due that day and whether it waits at the mail service,
+  with the problems (address shown only there). `--live` reads the mail service one email at a time with
+  a 550 ms pause, 30 per call, the script asking for the pages one after another; a 429 waits and tries once
+  more. A scheduled email's stale "queued" reads as scheduled. Read-only. Run it Dec 23.
+- **Why report** (route action `bonus-why`; `node scripts/ops.mjs --gift-why GIFT-…`): shown or not, and
+  why ("the buyer kept the bonus for themselves", `bonus is for "…", gift is for "…"`, "no bonus code for
+  this card", "code is void", no gift page yet).
+- Differences from Spavia: Sway decides whose bonus it is from the order's own `who` first (Spavia compares
+  names only); the day check is a POST action whose pages the script walks by itself (Spavia: `&offset=` by
+  hand), 30 a page instead of 40; a 429 is retried once; the bonus email key is `bonusmail:`.
+- Tests: `npx tsx scripts/test-gift-delivery.mts` (31 checks).
 
 ## In Mindbody: the website numbers the card, checks it is there, and notes the buyer's profile (12/15/2026)
 

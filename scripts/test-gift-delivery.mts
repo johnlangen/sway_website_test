@@ -27,6 +27,9 @@ let failNext = 0;
 let cancelFails = false;
 /** Emails the mail service no longer has (it keeps about 30 days) */
 const forgotten = new Set<string>();
+/** Status reads the mail service answers 429 (rate limited) once; and when each status read arrived */
+const limited = new Set<string>();
+const reads: { id: string; at: number }[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -54,6 +57,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return new Response(JSON.stringify({ id }), { status: 200 });
   }
   const id = decodeURIComponent(url.split("/").pop()!);
+  reads.push({ id, at: Date.now() });
+  if (limited.delete(id)) return new Response(JSON.stringify({ message: "rate limited" }), { status: 429 });
   if (forgotten.has(id)) return new Response(JSON.stringify({ message: "not found" }), { status: 404 });
   return new Response(JSON.stringify({ last_event: events.get(id) ?? "" }), { status: 200 });
 }) as typeof fetch;
@@ -898,7 +903,8 @@ await ok("the buyer's address, corrected by staff: the same receipt and the same
   assert.deepEqual(receipt.to, ["sam@example.com"]);
   // The copy holds nothing the first receipt did not: it IS the first receipt
   assert.deepEqual([receipt.subject, receipt.html, receipt.text, receipt.reply_to], [original.subject, original.html, original.text, original.reply_to]);
-  assert.ok(!receipt.html.includes(code) && !receipt.text.includes(code), "no bonus code on a receipt");
+  // This buyer kept the bonus, so their own code is on the receipt (since 12/15/2026, the Spavia site's 34845d0)
+  assert.ok(receipt.text.includes(`Your bonus code is ${code}`), "the buyer's own code, as on the first receipt");
   const firstBonus = mail("ab300000", "bonusmail")!;
   assert.deepEqual([bonus.to, bonus.subject, bonus.html, bonus.text], [["sam@example.com"], firstBonus.subject, firstBonus.html, firstBonus.text]);
   assert.ok(bonus.text.includes(code), "the same code");
@@ -1038,6 +1044,162 @@ await ok("KNOWN, unchanged (same on the Spavia site): the buyer's own resend mov
   assert.deepEqual([r.gift.recipientEmail, r.gift.giftBonus.email], ["anna@example.com", "ana@exampel.com"]);
   // Staff move the bonus with "Send the bonus to a corrected address" (same code)
   assert.equal((await findGiftOrders(store, { order: "ab330000", live: false })).orders[0].can.fixBonus, true);
+});
+
+
+// ================================================================ 12/15/2026: the holiday rush (the Spavia site's 34845d0, 75872ce, 168e442)
+const { giftPageBonus } = await import("../lib/giftCards/delivery");
+const { giftEmailsDue } = await import("../lib/giftCards/lookup");
+const issuedOf = async (order: string) => (await store.get<any>(`issued:${sha256(await tokenOf(order))}`))!;
+
+await ok("the receipt carries the bonus code only when the buyer kept the bonus for themselves", async () => {
+  await purchase("ac100000", { giftBonus: { who: "self", name: "Sam", email: "sam@example.com", date: today() } }, 9100);
+  await fulfillGift(store, "ac100000");
+  const code = bonusCodeOf("ac100000");
+  const receipt = mail("ac100000", "receipt")!;
+  assert.ok(receipt.text.includes(`Your bonus code is ${code}`) && receipt.html.includes(code), "the buyer's own code, in the receipt");
+  assert.ok(receipt.text.includes("It also comes in its own email."));
+  assert.ok(!mail("ac100000", "delivery")!.html.includes(code) && !mail("ac100000", "delivery")!.text.includes(code), "never in the gift the buyer sends on");
+  // The bonus is the recipient's: the receipt names where it goes, never the code
+  await purchase("ac110000", { giftBonus: { who: "recipient", name: "Anna", email: "anna@example.com", date: today() } }, 9110);
+  await fulfillGift(store, "ac110000");
+  const theirs = bonusCodeOf("ac110000");
+  const r2 = mail("ac110000", "receipt")!;
+  assert.ok(!r2.text.includes(theirs) && !r2.html.includes(theirs));
+  assert.ok(r2.text.includes("the bonus code to Anna (anna@example.com)"));
+  // The recipient's bonus sent to the buyer's own inbox ("send it to me"): still the recipient's, no code in the receipt
+  await purchase("ac120000", { recipientEmail: "sam@example.com", giftBonus: { who: "recipient", name: "Anna", email: "sam@example.com", date: today() } }, 9120);
+  await fulfillGift(store, "ac120000");
+  assert.ok(!mail("ac120000", "receipt")!.text.includes(bonusCodeOf("ac120000")));
+});
+
+await ok("the gift page shows the bonus code only when the bonus is the recipient's", async () => {
+  // The recipient's bonus, the order found through its sale: shown, with the code and its terms
+  await store.put(`sale-claim:${larimer.siteId}:9110`, "ac110000", 3600);
+  let why = "";
+  const shown = await giftPageBonus(store, await issuedOf("ac110000"), (r) => (why = r), null);
+  assert.deepEqual(shown, { code: bonusCodeOf("ac110000"), used: false, treatment: "30-minute express facial or massage", window: "January 1 to April 30, 2027", spa: "Sway Larimer" });
+  assert.equal(why, "shown (the bonus goes with the gift)");
+  // The buyer kept it: hidden (they forward this page), with or without the order's claim
+  await store.put(`sale-claim:${larimer.siteId}:9100`, "ac100000", 3600);
+  assert.equal(await giftPageBonus(store, await issuedOf("ac100000"), (r) => (why = r), null), null);
+  assert.equal(why, "the buyer kept the bonus for themselves");
+  await store.remove(`sale-claim:${larimer.siteId}:9100`);
+  assert.equal(await giftPageBonus(store, await issuedOf("ac100000"), (r) => (why = r), null), null);
+  assert.equal(why, 'bonus is for "Sam", gift is for "Anna"');
+  // Without the claim, the Spavia site's test: the bonus record names the gift's recipient
+  await store.remove(`sale-claim:${larimer.siteId}:9110`);
+  assert.equal((await giftPageBonus(store, await issuedOf("ac110000"), (r) => (why = r), null))?.code, bonusCodeOf("ac110000"));
+  assert.equal(why, "shown (the bonus record names the gift's recipient)");
+  // "Send it to me" with the bonus going with the gift: the recipient's, so shown
+  assert.ok(await giftPageBonus(store, await issuedOf("ac120000"), undefined, null));
+  // No bonus on the order
+  await purchase("ac130000", {}, 9130);
+  await fulfillGift(store, "ac130000");
+  assert.equal(await giftPageBonus(store, await issuedOf("ac130000"), (r) => (why = r), null), null);
+  assert.equal(why, "no bonus code for this card");
+  // Atlas marked it used: shown as used. Void: hidden. Another site's code of the same number: ignored
+  const a = atlas();
+  const code = bonusCodeOf("ac110000");
+  a.hashes.set(`bonus:code:${code}`, { site_id: String(larimer.siteId), status: "used" });
+  assert.equal((await giftPageBonus(store, await issuedOf("ac110000"), undefined, a.db))?.used, true);
+  a.hashes.set(`bonus:code:${code}`, { site_id: String(larimer.siteId), status: "void" });
+  assert.equal(await giftPageBonus(store, await issuedOf("ac110000"), (r) => (why = r), a.db), null);
+  assert.equal(why, "code is void");
+  a.hashes.set(`bonus:code:${code}`, { site_id: "1", status: "void" });
+  assert.equal((await giftPageBonus(store, await issuedOf("ac110000"), undefined, a.db))?.used, false);
+  assert.ok(a.commands.every((c) => c === "HGET"), "the bonus database is only read");
+});
+
+await ok("the staff why report says whether the gift page shows the bonus, and why", async () => {
+  const { NextRequest } = await import("next/server");
+  const route = await import("../app/api/ops/gifts/route");
+  const post = async (body: unknown) => {
+    const res = await route.POST(new NextRequest(`https://swaywellnessspa.com/api/ops/gifts/?key=${process.env.OPS_KEY}`, { method: "POST", body: JSON.stringify(body) }));
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const before = sent.length;
+  await store.put(`sale-claim:${larimer.siteId}:9110`, "ac110000", 3600);
+  assert.deepEqual((await post({ action: "bonus-why", order: "GIFT-AC110000" })).body, { ok: true, ref: "GIFT-AC110000", shown: true, reason: "shown (the bonus goes with the gift)", bonusFor: "recipient" });
+  const kept = (await post({ action: "bonus-why", order: "GIFT-AC100000" })).body;
+  assert.deepEqual([kept.shown, kept.bonusFor], [false, "self"]);
+  assert.ok(kept.reason.startsWith('bonus is for "Sam"'));
+  const none = (await post({ action: "bonus-why", order: "GIFT-AC130000" })).body;
+  assert.deepEqual([none.shown, none.reason, none.bonusFor], [false, "no bonus code for this card", undefined]);
+  // Not delivered yet: no gift page
+  await purchase("ac140000", {}, 9140);
+  assert.equal((await post({ action: "bonus-why", order: "GIFT-AC140000" })).body.reason, "no gift page for this order yet (not purchased, or not delivered yet)");
+  assert.equal((await post({ action: "bonus-why", order: "GIFT-AC130000", preview: "x@swaywellnessspa.com" })).status, 400, "it takes the order only");
+  assert.equal(sent.length, before, "the report sends nothing");
+});
+
+await ok("the day-before check: every gift and bonus email due that day, a stale queued read as scheduled, the mail service read one at a time", async () => {
+  const day = "2027-02-14";
+  const at = `${day}T16:00:00.000Z`;
+  const bonusOn = { who: "recipient", name: "Anna", email: "anna@example.com", date: day, scheduledAt: at };
+  for (const [i, order] of ["ad100000", "ad110000", "ad120000", "ad130000", "ad140000"].entries()) {
+    await purchase(order, { deliveryDate: day, scheduledAt: at, giftBonus: bonusOn }, 9200 + i);
+    await fulfillGift(store, order);
+  }
+  // A gift the buyer sends right away with a bonus they keep: neither is due that day
+  await purchase("ad150000", { giftBonus: { who: "self", name: "Sam", email: "sam@example.com", date: today() } }, 9250);
+  await fulfillGift(store, "ad150000");
+  // Due, but never handed to the mail service
+  await purchase("ad160000", { deliveryDate: day, scheduledAt: at }, 9260);
+  // The site saw a stale "queued" on one; another really bounced (a typo'd address)
+  const g1 = await record("delivery:ad110000");
+  await store.put("delivery:ad110000", { ...g1, lastEvent: "queued" }, 3600);
+  events.set(mail("ad120000", "bonusmail")!.id, "bounced");
+  const b2 = await record("bonusmail:ad120000");
+  await store.put("bonusmail:ad120000", { ...b2, lastEvent: "bounced" }, 3600);
+  const snapshot = JSON.stringify(await Promise.all(["delivery:ad110000", "bonusmail:ad120000", "purchase:ad160000"].map((k) => record(k))));
+  const before = sent.length;
+  reads.length = 0;
+
+  // What the site last saw: no mail-service reads
+  const seen = await giftEmailsDue(store, day);
+  assert.equal(reads.length, 0);
+  assert.equal(seen.orders, 6);
+  assert.equal(seen.emails.length, 11);
+  assert.deepEqual(seen.counts, { "gift: scheduled": 5, "bonus: scheduled": 4, "bonus: bounced": 1, "gift: no email on record": 1 });
+  assert.deepEqual(seen.problems.map((p) => [p.ref, p.kind, p.state, p.to ?? ""]).sort(), [["GIFT-AD120000", "bonus", "bounced", "anna@example.com"], ["GIFT-AD160000", "gift", "no email on record", ""]]);
+  assert.ok(seen.emails.every((e) => !("to" in e)), "addresses only on the problems");
+  assert.equal(seen.next, null);
+
+  // Live, a page at a time: one read at a time, with the pause between them; a rate-limited read waits and tries again
+  events.set(mail("ad130000", "delivery")!.id, "queued"); // the mail service itself still says queued: its send time is ahead
+  limited.add(mail("ad100000", "delivery")!.id);
+  const pages = [];
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const page = await giftEmailsDue(store, day, { live: true, offset, limit: 4, pauseMs: 15 });
+    pages.push(page);
+    offset = page.next;
+  }
+  assert.deepEqual(pages.map((p) => p.checkedLive), ["0-4 of 10", "4-8 of 10", "8-10 of 10"]);
+  assert.equal(reads.length, 11, "10 emails with an id, and one read again after the 429");
+  for (let i = 1; i < reads.length; i++) assert.ok(reads[i].at - reads[i - 1].at >= 14, "never two reads at once");
+  const liveStates = new Map(pages.flatMap((p) => p.emails.filter((e) => e.live).map((e) => [`${e.ref}:${e.kind}`, e.state] as const)));
+  assert.equal(liveStates.size, 10);
+  assert.equal(liveStates.get("GIFT-AD100000:gift"), "scheduled", "the 429 was retried");
+  assert.equal(liveStates.get("GIFT-AD130000:gift"), "scheduled", "queued with its send time ahead is scheduled");
+  assert.equal(liveStates.get("GIFT-AD120000:bonus"), "bounced");
+  // Nothing was sent or written
+  assert.equal(sent.length, before);
+  assert.equal(JSON.stringify(await Promise.all(["delivery:ad110000", "bonusmail:ad120000", "purchase:ad160000"].map((k) => record(k)))), snapshot);
+
+  // Through the staff route
+  const { NextRequest } = await import("next/server");
+  const route = await import("../app/api/ops/gifts/route");
+  const post = async (body: unknown) => {
+    const res = await route.POST(new NextRequest(`https://swaywellnessspa.com/api/ops/gifts/?key=${process.env.OPS_KEY}`, { method: "POST", body: JSON.stringify(body) }));
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const r = await post({ action: "due", day });
+  assert.deepEqual([r.status, r.body.ok, r.body.orders, r.body.problems.length], [200, true, 6, 2]);
+  for (const bad of [{ action: "due" }, { action: "due", day: "12/25" }, { action: "due", day, live: "yes" }, { action: "due", day, offset: -1 }, { action: "due", day, limit: "ten" }, { action: "due", day, order: "GIFT-AD100000" }])
+    assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+  assert.equal(sent.length, before);
 });
 
 await ok("guest wording: a website problem points to website support, not the front desk's phone", async () => {

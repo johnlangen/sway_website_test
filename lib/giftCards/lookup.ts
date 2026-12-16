@@ -243,3 +243,108 @@ export async function findGiftOrders(store: GiftStore, query: GiftLookupQuery): 
   const orders = await Promise.all(page.map((x, i) => view(store, x.order, x.record, live && i < LIVE_ORDERS)));
   return { orders, matched: matches.length, shown: orders.length };
 }
+
+// ---------------------------------------------------------------- the day-before check (12/15/2026)
+/**
+ * Every gift and holiday bonus email due to go out on one day (the location's own day), and whether
+ * each is really waiting at the mail service: a send record with the mail service's id, and a send
+ * time (the Spavia site's 75872ce + 168e442). Run the day before a big day: Christmas Eve and
+ * Christmas Day gifts all go at 9 a.m., so a problem is fixed on the 23rd, not found by the buyer.
+ * READ-ONLY: never sends, never writes, not even the status it reads.
+ *
+ * Without `live` it answers from what the site last saw. With `live` it also asks the mail service
+ * for the status of emails `offset` to `offset + limit` (30 a call, at most 40: the route has 60 seconds), ONE AT A TIME with a
+ * pause between them: the Spavia site's first run, all at once, was rate limited. A rate-limited
+ * read waits and tries once more. Page through with `next` until it is null.
+ *
+ * A scheduled email reads "queued" for a moment after the mail service takes it; that word, kept
+ * by the site or answered by the mail service, means "scheduled" while its send time is ahead.
+ */
+export type DueEmail = { order: string; ref: string; location: string; kind: "gift" | "bonus"; state: string; live: boolean; sendAt?: string; to?: string };
+export const DUE_OK = ["scheduled", "delivered", "sent", "opened", "clicked"];
+
+export async function giftEmailsDue(
+  store: GiftStore,
+  day: string,
+  o: { live?: boolean; offset?: number; limit?: number; pauseMs?: number; now?: number } = {},
+): Promise<{ day: string; orders: number; emails: DueEmail[]; counts: Record<string, number>; problems: DueEmail[]; checkedLive?: string; next: number | null }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("day is YYYY-MM-DD");
+  const offset = Math.max(0, Math.floor(o.offset || 0));
+  const limit = Math.min(40, Math.max(1, Math.floor(o.limit || 30)));
+  const pause = o.pauseMs ?? 550;
+  const now = o.now ?? Date.now();
+  const orders = (await purchases(""))
+    .filter(({ record: r }) => r.result.state === "purchased" && Boolean(r.receipt) && (r.gift.deliveryDate === day || r.gift.giftBonus?.date === day))
+    .sort((a, b) => a.record.startedAt - b.record.startedAt);
+  const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  const read = async (id: string): Promise<string> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      await sleep(pause);
+      if (res?.status === 429 && attempt === 0) {
+        await sleep(Math.max(pause, 1000));
+        continue;
+      }
+      if (res?.ok) return String(((await res.json().catch(() => ({}))) as { last_event?: unknown }).last_event || "");
+      if (res?.status === 404 || res?.status === 410) return "status no longer available";
+      return `error ${res?.status ?? "timeout"}`;
+    }
+    return "error 429";
+  };
+  const emails: DueEmail[] = [];
+  let n = 0;
+  for (const { order, record: r } of orders) {
+    const checks: ["gift" | "bonus", string, boolean][] = [
+      ["gift", `delivery:${order}`, r.gift.deliveryDate === day],
+      ["bonus", `bonusmail:${order}`, Boolean(r.gift.giftBonus) && r.gift.giftBonus!.date === day],
+    ];
+    for (const [kind, key, isDue] of checks) {
+      if (!isDue) continue;
+      const d = await store.get<Delivery>(key);
+      const sendAt = typeof d?.payload?.scheduled_at === "string" ? d.payload.scheduled_at : undefined;
+      const ahead = Boolean(sendAt && Date.parse(sendAt) > now);
+      // A scheduled email's stored "queued" is stale (the Spavia site's 168e442): it is scheduled. The
+      // mail service answering "queued" counts as scheduled only while the send time is still ahead.
+      const word = (e: string, answered: boolean) => (e === "queued" && sendAt && (!answered || ahead) ? "scheduled" : e);
+      let state = !d ? "no email on record" : !d.id ? `not accepted (${d.state || "pending"})` : word(d.lastEvent || "", false) || (sendAt ? "scheduled" : "sent");
+      let live = false;
+      if (o.live && d?.id && process.env.RESEND_API_KEY) {
+        if (n >= offset && n < offset + limit) {
+          const event = word(await read(d.id), true);
+          if (event) {
+            state = event;
+            live = !event.startsWith("error") && event !== "status no longer available";
+          }
+        }
+        n++;
+      }
+      emails.push({
+        order,
+        ref: r.result.reference,
+        location: r.gift.slug,
+        kind,
+        state,
+        live,
+        ...(sendAt ? { sendAt } : {}),
+        // Only a problem carries the address (below)
+        ...(d?.payload?.to ? { to: String((d.payload.to as string[])[0] || "") } : {}),
+      });
+    }
+  }
+  const counts: Record<string, number> = {};
+  for (const e of emails) counts[`${e.kind}: ${e.state}`] = (counts[`${e.kind}: ${e.state}`] || 0) + 1;
+  const problems = emails.filter((e) => !DUE_OK.includes(e.state));
+  return {
+    day,
+    orders: orders.length,
+    // No addresses outside the problems
+    emails: emails.map(({ to: _to, ...e }) => e),
+    counts,
+    problems,
+    ...(o.live ? { checkedLive: `${Math.min(offset, n)}-${Math.min(n, offset + limit)} of ${n}` } : {}),
+    next: o.live && offset + limit < n ? offset + limit : null,
+  };
+}

@@ -21,6 +21,8 @@
 //   node scripts/ops.mjs --buyer-fix GIFT-1A2B3C4D --email right@address.com --confirmed-buyer [--preview …]   # the BUYER's own address, after their receipt bounced
 //   node scripts/ops.mjs --gift-notes [--run]   # the note on the buyer's Mindbody profile, for orders without one. Dry run (counts + references) unless --run
 //                                              # rules: lib/giftCards/README.md "Staff tools". --preview sends only "[Preview]" to you and changes nothing.
+//   node scripts/ops.mjs --gift-due 2026-12-25 [--live]   # READ-ONLY: every gift + bonus email due that day, waiting at the mail service? --live asks it, gently, page by page
+//   node scripts/ops.mjs --gift-why GIFT-1A2B3C4D          # READ-ONLY: does this order's gift page show the holiday bonus code, and why or why not
 //   node scripts/ops.mjs --json                # the whole report as JSON
 //   node scripts/ops.mjs --link                # the dashboard login link (prints the key: keep private)
 //
@@ -72,7 +74,7 @@ if (args.includes("--stopped")) {
 }
 
 // ---- website gift card orders (lib/giftCards/lookup.ts + corrections.ts, through /api/ops/gifts/) ----
-const giftAction = ["gift", "gift-copy", "bonus-copy", "gift-fix", "bonus-fix", "buyer-fix", "gift-notes"].find((a) => args.includes(`--${a}`));
+const giftAction = ["gift", "gift-copy", "bonus-copy", "gift-fix", "bonus-fix", "buyer-fix", "gift-notes", "gift-due", "gift-why"].find((a) => args.includes(`--${a}`));
 if (giftAction) {
   const text = (name) => (typeof arg(name) === "string" && !arg(name).startsWith("--") ? arg(name) : undefined);
   const post = async (body) => {
@@ -119,6 +121,63 @@ if (giftAction) {
     if (data.bySite) for (const [slug, count] of Object.entries(data.bySite)) console.log(`  ${String(count).padStart(4)}  ${slug}`);
     if (Array.isArray(data.toAdd) && data.toAdd.length) console.log(`  ${data.toAdd.join(" ")}`);
     process.exit(status === 200 ? 0 : 1);
+  }
+  if (giftAction === "gift-due") {
+    // READ-ONLY. With --live the route reads the mail service one email at a time (a pause between
+    // each), a page per call; the pages are asked for one after another, never at once.
+    const day = text("gift-due");
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      console.error("--gift-due needs the day: --gift-due 2026-12-25");
+      process.exit(1);
+    }
+    const live = args.includes("--live");
+    const all = new Map();
+    let first;
+    for (let offset = 0, page = 0; offset !== null && page < 100; page++) {
+      const { status, data } = await post({ action: "due", day, ...(live ? { live: true, offset } : {}) });
+      if (status !== 200) {
+        console.error(`gift due ${status}${data.message ? `: ${data.message}` : ""}`);
+        process.exit(1);
+      }
+      first ??= data;
+      const to = new Map(data.problems.map((p) => [`${p.order}:${p.kind}`, p.to]));
+      // An email read live on this page wins over the same email's last-seen status from another page
+      for (const e of data.emails) {
+        const k = `${e.order}:${e.kind}`;
+        if (!all.has(k) || e.live) all.set(k, { ...e, to: to.get(k) ?? all.get(k)?.to });
+      }
+      if (live) console.error(`  mail service: ${data.checkedLive}`);
+      offset = live ? data.next : null;
+      if (offset !== null) await new Promise((r) => setTimeout(r, 1000));
+    }
+    const emails = [...all.values()];
+    if (args.includes("--json")) {
+      console.log(JSON.stringify({ day, orders: first.orders, emails }, null, 2));
+      process.exit(0);
+    }
+    const ok = ["scheduled", "delivered", "sent", "opened", "clicked"];
+    const counts = {};
+    for (const e of emails) counts[`${e.kind}: ${e.state}`] = (counts[`${e.kind}: ${e.state}`] || 0) + 1;
+    console.log(`gift + bonus emails due ${day}: ${emails.length} emails on ${first.orders} orders${live ? ` · read from the mail service: ${emails.filter((e) => e.live).length}` : " · last status the site saw (add --live to ask the mail service)"}`);
+    for (const [k, v] of Object.entries(counts).sort()) console.log(`  ${String(v).padStart(4)}  ${k}`);
+    const problems = emails.filter((e) => !ok.includes(e.state));
+    console.log(problems.length ? `\nproblems (${problems.length}): look each up with --gift <ref>` : "\nno problems");
+    for (const p of problems) console.log(`  ${p.ref}  ${p.location}  ${p.kind}  ${p.state}${p.to ? ` → ${p.to}` : ""}${p.sendAt ? ` (send time ${p.sendAt})` : ""}`);
+    process.exit(0);
+  }
+  if (giftAction === "gift-why") {
+    const order = text("gift-why");
+    if (!order) {
+      console.error("--gift-why needs the order: its GIFT- reference");
+      process.exit(1);
+    }
+    const { status, data } = await post({ action: "bonus-why", order });
+    if (status !== 200) {
+      console.error(`gift why ${status}${data.message ? `: ${data.message}` : ""}`);
+      process.exit(1);
+    }
+    console.log(`${data.ref}: the gift page ${data.shown ? "SHOWS" : "does NOT show"} the holiday bonus code · ${data.reason}${data.bonusFor ? ` · bonus chosen at checkout for: ${data.bonusFor === "self" ? "the buyer (kept it)" : "the recipient"}` : " · no bonus on this order"}`);
+    process.exit(0);
   }
   const order = text(giftAction);
   if (!order) {
