@@ -24,7 +24,11 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // membership, questions), page-scene (variant map / move / feel) / page-pressure / page-replay =
     // the interactive drawing, page-moment (variant arrive / choose / unwind / return) = Your visit.
     "page-how", "page-visit", "page-sessions", "page-membership", "page-questions", "page-scene", "page-pressure", "page-replay", "page-moment"],
-  remedy_room: ["select", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back"],
+  remedy_room: ["select", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back",
+    // Shared vs Private chooser on the time step (12/16/2026): private-shown = the chooser was on
+    // screen (once a page view), pick-private / pick-shared = tapped that option. Private bookings'
+    // funnel steps carry variant 97, and the confirmed booking is completion item 97.
+    "private-shown", "pick-private", "pick-shared"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
   // late-call-shown / late-call-tap = the "closer to closing? call us" line under the times (variant = club)
@@ -163,6 +167,7 @@ const SESSION_NAMES: Record<string, string> = {
   "2951": "Brady Protocol",
   // Remedy Room
   "96": "Remedy Room",
+  "97": "Remedy Room Private",
   // Massage (Larimer ids since the Aug 2026 standardization; clubs keep the older ids)
   "2816": "Essential Signature Massage",
   "88": "Essential Signature Massage",

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useFlowTrack, useBookingDetail } from "@/lib/ops/client";
+import { useFlowTrack, useBookingDetail, trackStep } from "@/lib/ops/client";
 import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { useWeekAvailability, weekIsoDays, toDayAvailability } from "@/lib/useWeekAvailability";
 import { weekMonthLabel, monthAbbr, fullDayLabel } from "@/lib/weekLabel";
@@ -33,9 +33,23 @@ const REMEDY_OPTIONS = [
     minutes: 40,
     bestFor: "Cold plunge • Sauna • Recovery lounge",
   },
+  // Private (John 12/16/2026): Mindbody session type 97, same staff (100000014) and the same
+  // availability + book routes as 96. Mindbody only offers 97 when the room is empty, and a 97
+  // booking blocks 96 around it. $99 for the guest and one friend; members pay their member
+  // price + $50.
+  {
+    id: 97,
+    label: "The Remedy Room Private Experience",
+    price: "$99",
+    image: "/assets/remedy-room3.jpg",
+    minutes: 40,
+    bestFor: "Private room for you and a friend",
+  },
 ] as const;
 
 type RemedyOption = (typeof REMEDY_OPTIONS)[number];
+
+const PRIVATE_SESSION_ID = 97;
 
 /* ---------------------------------------------
    DATE HELPERS
@@ -470,7 +484,9 @@ export default function BookRemedyRoomPage() {
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
 
-  const [sessionTypeId] = useState<RemedyOption["id"]>(96);
+  // 96 = Shared (the default, unchanged), 97 = Private. Picked on the time step.
+  const [sessionTypeId, setSessionTypeId] = useState<RemedyOption["id"]>(96);
+  const isPrivate = sessionTypeId === PRIVATE_SESSION_ID;
 
   const [weekStart, setWeekStart] = useState(today);
   const [selectedDate, setSelectedDate] = useState(formatISO(today));
@@ -555,9 +571,13 @@ export default function BookRemedyRoomPage() {
 
   // Member pricing: $25 for any spa member, $49 for non-members
   const memberPrice = isMember || hasRemedyMembership ? "$25" : "$49";
+  // Private: $99 for the guest + one friend; any member (spa club or Remedy Room) pays member price + $50.
+  const privatePriceLabel = isMember || hasRemedyMembership ? "Your member price + $50" : "$99 for you and a friend";
 
   // Remedy room capacity + existing appointments for overlap filtering
   const REMEDY_MAX_CAPACITY = 3;
+  // Private needs the room empty: no other booking may overlap its block at all.
+  const slotCapacity = isPrivate ? 1 : REMEDY_MAX_CAPACITY;
   const [slotOccupancy, setSlotOccupancy] = useState<Record<string, number>>({});
   const [existingAppointments, setExistingAppointments] = useState<{ start: Date; end: Date }[]>([]);
   // Which day's occupancy is actually loaded (null while loading / on error).
@@ -582,8 +602,8 @@ export default function BookRemedyRoomPage() {
   const didMountRef = useRef(false);
 
   const selectedOption = useMemo(
-    () => REMEDY_OPTIONS[0],
-    []
+    () => REMEDY_OPTIONS.find((o) => o.id === sessionTypeId) ?? REMEDY_OPTIONS[0],
+    [sessionTypeId]
   );
 
   const weekDays = useMemo(
@@ -592,8 +612,8 @@ export default function BookRemedyRoomPage() {
   );
 
   const displayedTimes = useMemo(() => {
-    return filterAvailableSlots(times, existingAppointments, REMEDY_MAX_CAPACITY);
-  }, [times, existingAppointments]);
+    return filterAvailableSlots(times, existingAppointments, slotCapacity);
+  }, [times, existingAppointments, slotCapacity]);
 
   // Week-strip availability dots: one ?days=7 request each for windows and
   // occupancy per shown week, run through the same capacity filter as the
@@ -614,7 +634,7 @@ export default function BookRemedyRoomPage() {
         return { start: st, end: new Date(st.getTime() + REMEDY_BLOCK_MINUTES * 60_000) };
       });
       const open = new Set(
-        filterAvailableSlots(generateTimesFromWindows(avail.windows), appts, REMEDY_MAX_CAPACITY).map((t) => formatISO(t))
+        filterAvailableSlots(generateTimesFromWindows(avail.windows), appts, slotCapacity).map((t) => formatISO(t))
       );
       return toDayAvailability(weekIsoDays(weekStart), open, !!avail.partial || !!sched.partial);
     }
@@ -945,7 +965,16 @@ export default function BookRemedyRoomPage() {
       minute: "2-digit",
       hour12: true,
     });
-    const noteParts: string[] = [
+    // Private (session 97): a desk line first so the room is never shared and the right price is
+    // charged, then the usual "Booked:" line. Shared notes are unchanged.
+    const privateDeskLine = `PRIVATE REMEDY ROOM (guest + 1 friend). Price: ${
+      isMember || hasRemedyMembership
+        ? `member price + $50 (${hasRemedyMembership ? "Remedy Room member" : `${memberTier ?? "spa"} member`})`
+        : "$99"
+    }`;
+    const noteParts: string[] = isPrivate
+      ? [privateDeskLine, `Booked: ${bookerLabel} · ${bookedAt} MT — Remedy Room Private`]
+      : [
       `Booked: ${bookerLabel} · ${bookedAt} MT — Remedy Room`,
     ];
     if (forSomeoneElse && guestFirstName.trim() && guestPhone.trim()) {
@@ -987,8 +1016,8 @@ export default function BookRemedyRoomPage() {
   function reportPurchaseConversion() {
     if (typeof window === "undefined") return;
 
-    // Use drop-in equivalent value ($49) for consistent ad attribution
-    const bookingValue = 49;
+    // Use drop-in equivalent value ($49; Private $99) for consistent ad attribution
+    const bookingValue = isPrivate ? 99 : 49;
     const txnTimestamp = Date.now();
 
     if (window.gtag) {
@@ -1013,18 +1042,36 @@ export default function BookRemedyRoomPage() {
     window.dataLayer.push({
       event: "remedy_room_booking_complete",
       service_name: "Remedy Room",
-      price: memberPrice,
+      price: isPrivate ? privatePriceLabel : memberPrice,
       is_member: isMember || hasRemedyMembership,
       value: bookingValue,
       currency: "USD",
+      // Private only (additive; Shared pushes exactly what it always did). No GTM mapping yet.
+      ...(isPrivate ? { booking_variant: "private" } : {}),
       ...partnerParam(),
     });
   }
 
   // First-party funnel (lib/ops): each step + errors shown + drop-in value at done.
-  useFlowTrack("remedy_room", step, null, error, 49);
+  // Private steps carry variant 97 (the session type, so /ops shows "Remedy Room Private" and
+  // matches the server-confirmed completion item 97); Shared stays variant-less as before.
+  useFlowTrack("remedy_room", step, isPrivate ? PRIVATE_SESSION_ID : null, error, isPrivate ? 99 : 49);
   // Detail for the dashboard's Booking card (who they are, saved card or new, failed Book taps, going back). Watches state only.
-  useBookingDetail("remedy_room", { step, cardContext });
+  useBookingDetail("remedy_room", { step, cardContext, ...(isPrivate ? { variant: PRIVATE_SESSION_ID } : {}) });
+
+  // Shared vs Private chooser (12/16/2026): "private-shown" once per page view when the chooser
+  // is on screen; pick-private / pick-shared on each change (data-track labels the taps too).
+  const privateShownRef = useRef(false);
+  useEffect(() => {
+    if (step !== "select" || privateShownRef.current) return;
+    privateShownRef.current = true;
+    trackStep("remedy_room", "private-shown");
+  }, [step]);
+  function chooseSessionType(id: RemedyOption["id"]) {
+    if (id === sessionTypeId) return;
+    setSessionTypeId(id);
+    trackStep("remedy_room", id === PRIVATE_SESSION_ID ? "pick-private" : "pick-shared");
+  }
 
   /* ---------------------------------------------
      FUNNEL TRACKING
@@ -1050,6 +1097,8 @@ export default function BookRemedyRoomPage() {
       event: eventName,
       booking_flow: "remedy_room",
     };
+    // Private only (additive; Shared payloads are unchanged). No GTM mapping for this param yet.
+    if (isPrivate) payload.booking_variant = "private";
 
     if (step === "email" && selectedTime) {
       payload.booking_date = selectedDate;
@@ -1060,7 +1109,9 @@ export default function BookRemedyRoomPage() {
     }
     if (step === "done") {
       payload.service_name = "Remedy Room";
-      payload.total_price = (isMember || hasRemedyMembership) ? 25 : 49;
+      payload.total_price = isPrivate
+        ? ((isMember || hasRemedyMembership) ? 75 : 99)
+        : (isMember || hasRemedyMembership) ? 25 : 49;
       payload.is_member = isMember || hasRemedyMembership;
     }
 
@@ -1363,14 +1414,14 @@ export default function BookRemedyRoomPage() {
     if (!selectedTime) return null;
     return {
       session: selectedOption.label,
-      price: memberPrice,
+      price: isPrivate ? (isMember || hasRemedyMembership ? "Member price + $50" : "$99") : memberPrice,
       minutes: selectedOption.minutes,
       bestFor: selectedOption.bestFor,
       image: selectedOption.image,
       dateLabel: formatDayLabel(new Date(selectedDate + "T00:00:00")),
       timeLabel: formatTimeRange(selectedTime, selectedOption.minutes),
     };
-  }, [selectedOption, selectedDate, selectedTime, memberPrice]);
+  }, [selectedOption, selectedDate, selectedTime, memberPrice, isPrivate, isMember, hasRemedyMembership]);
 
   const emailNormalized = useMemo(() => normalizeEmail(email), [email]);
 
@@ -1464,18 +1515,30 @@ export default function BookRemedyRoomPage() {
               <div className="mb-6 lg:sticky lg:top-[172px] lg:mb-0">
                 <p className="sway-eyebrow text-[#4A776D]">Sway Larimer · {selectedOption.minutes}-minute recovery circuit</p>
                 <h1 className="mt-2 mb-2 md:mb-3">The Remedy Room</h1>
+                {isPrivate ? (
+                  <p className="mb-3 hidden text-base leading-normal text-[#113D33]/85 sm:block">
+                    Science-backed recovery with the room to yourself, for you and a friend. Cold plunge, sauna, LED therapy, and lymphatic compression, all in one 40-minute session.
+                  </p>
+                ) : (
                 <p className="mb-3 hidden text-base leading-normal text-[#113D33]/85 sm:block">
                   Science-backed recovery in a shared sanctuary. Cold plunge, sauna, LED therapy, and lymphatic compression, all in one 40-minute session.
                 </p>
+                )}
                 <div className="mb-2 flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 md:mb-4">
                   <ReviewBadge />
                   <span className="hidden sm:block"><ClassPassBadge /></span>
                 </div>
                 {/* Compact mobile price line (replaces the photo card below). */}
+                {isPrivate ? (
+                  <p className="text-sm text-[#113D33]/85 sm:hidden">
+                    {selectedOption.minutes} min · Private session · <span className="font-semibold text-[#113D33]">{privatePriceLabel}</span>
+                  </p>
+                ) : (
                 <p className="text-sm text-[#113D33]/85 sm:hidden">
                   {selectedOption.minutes} min · Shared session · <span className="font-semibold text-[#113D33]">{memberPrice}</span>
                   {!(isMember || hasRemedyMembership) && <span> · Members $25</span>}
                 </p>
+                )}
 
                 {/* Session photos + pricing */}
                 <div className="relative hidden aspect-[16/9] w-full overflow-hidden rounded-[2px] sm:block">
@@ -1490,8 +1553,16 @@ export default function BookRemedyRoomPage() {
                 <div className="mt-3 hidden items-baseline justify-between gap-4 border-b border-[#113D33]/20 pb-3 sm:flex">
                   <div>
                     <div className="text-base font-semibold">{selectedOption.label}</div>
-                    <div className="text-sm text-[#113D33]/80">{selectedOption.minutes} min · Shared session</div>
+                    <div className="text-sm text-[#113D33]/80">{selectedOption.minutes} min · {isPrivate ? "Private session" : "Shared session"}</div>
                   </div>
+                  {isPrivate ? (
+                    <div className="shrink-0 text-right">
+                      <div className="cf-num text-4xl">{isMember || hasRemedyMembership ? "+$50" : "$99"}</div>
+                      <div className="mt-1 text-xs text-[#113D33]/80">
+                        {isMember || hasRemedyMembership ? "Your member price + $50" : "For you and a friend"}
+                      </div>
+                    </div>
+                  ) : (
                   <div className="shrink-0 text-right">
                     <div className="cf-num text-4xl">{memberPrice}</div>
                     {!(isMember || hasRemedyMembership) && (
@@ -1501,6 +1572,7 @@ export default function BookRemedyRoomPage() {
                       <div className="mt-1 text-xs font-semibold text-[#2F5D50]">Member price</div>
                     )}
                   </div>
+                  )}
                 </div>
 
                 {/* The circuit is a sequence, so it reads as one */}
@@ -1520,16 +1592,62 @@ export default function BookRemedyRoomPage() {
                   <Link href="/offers" className="underline underline-offset-4 hover:text-[#113D33]">
                     View offers
                   </Link>
-                  <span>
-                    Want the room to yourself?{" "}
-                    <a href="tel:3034766150" className="underline underline-offset-4 hover:text-[#113D33]">
-                      Call (303) 476-6150
-                    </a>
-                  </span>
                 </p>
               </div>
 
               <div ref={selectRef} className="scroll-mt-40">
+              {/* Shared or Private (12/16/2026). First thing in the picker column so phones see it
+                  before the days; switching reloads the times for that session type. */}
+              <section className="mb-6 md:mb-8" aria-labelledby="rr-mode-heading">
+                <h2 id="rr-mode-heading" className="text-lg font-semibold text-[#113D33] mb-3">Shared or private</h2>
+                <div role="radiogroup" aria-labelledby="rr-mode-heading" className="grid grid-cols-2 gap-2.5">
+                  {([
+                    {
+                      id: 96 as const,
+                      title: "Shared",
+                      desc: "The circuit alongside other guests.",
+                      price: memberPrice,
+                    },
+                    {
+                      id: 97 as const,
+                      title: "Private",
+                      desc: "The room to yourself, for you and a friend.",
+                      price: isMember || hasRemedyMembership ? "Member price + $50" : "$99",
+                    },
+                  ]).map((m) => {
+                    const checked = sessionTypeId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={checked}
+                        data-track={m.id === PRIVATE_SESSION_ID ? "remedy-mode-private" : "remedy-mode-shared"}
+                        onClick={() => chooseSessionType(m.id)}
+                        className={`flex flex-col rounded-2xl border p-3.5 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30 ${
+                          checked
+                            ? "border-[#113D33] bg-[#113D33] text-white"
+                            : "border-[#113D33]/20 bg-white text-[#113D33] hover:border-[#113D33]"
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-base font-semibold">{m.title}</span>
+                          {/* Radio mark: filled when chosen, so the state never rides on color alone */}
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${checked ? "border-white" : "border-[#113D33]/40"}`}
+                          >
+                            {checked && <span className="h-2.5 w-2.5 rounded-full bg-white" />}
+                          </span>
+                        </span>
+                        <span className={`mt-1 text-[13px] leading-snug ${checked ? "text-white/85" : "text-[#113D33]/80"}`}>{m.desc}</span>
+                        <span className="mt-auto pt-2 text-sm font-semibold">{m.price}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
               {/* Selection summary (mobile gets the same info in the sticky bar) */}
               <div className="mb-6 hidden border-b border-[#113D33]/20 pb-3 sm:block">
                 <div className="sway-eyebrow text-[#4A776D]">Your selection</div>
@@ -1642,7 +1760,7 @@ export default function BookRemedyRoomPage() {
                                   <div className="font-semibold text-sm">
                                     {formatTime12h(time)}
                                   </div>
-                                  {booked > 0 && (
+                                  {booked > 0 && !isPrivate && (
                                     <div
                                       className={`text-[10px] mt-0.5 ${
                                         isSelected
@@ -1666,7 +1784,7 @@ export default function BookRemedyRoomPage() {
                     <p>No times available for this day.</p>
                     <NextAvailableBanner
                       type="remedy"
-                      sessionTypeId={96}
+                      sessionTypeId={sessionTypeId}
                       currentDate={selectedDate}
                       onJumpToDate={(iso) => {
                         const [y, m, d] = iso.split("-").map(Number);
@@ -2122,6 +2240,12 @@ export default function BookRemedyRoomPage() {
                           {confirmDetails?.bestFor} • {confirmDetails?.minutes} min
                         </div>
                       </div>
+                      {isPrivate ? (
+                        <div className="text-right text-[#113D33]">
+                          <div className="text-sm font-semibold">{confirmDetails?.price}</div>
+                          <div className="text-xs opacity-80">{isMember || hasRemedyMembership ? "Private" : "For you and a friend"}</div>
+                        </div>
+                      ) : (
                       <div className="text-right text-[#113D33]">
                         <div className="text-sm font-semibold">{memberPrice}</div>
                         {(isMember || hasRemedyMembership) ? (
@@ -2130,8 +2254,14 @@ export default function BookRemedyRoomPage() {
                           <div className="text-xs opacity-80">Members $25</div>
                         )}
                         </div>
+                      )}
 
                     </div>
+                    {isPrivate && (
+                      <p className="mt-3 rounded-xl border border-[#113D33]/15 bg-[#F7F4E9] px-3 py-2 text-sm text-[#113D33]">
+                        <span className="font-semibold">Private Remedy Room.</span> The room is yours, for you and a friend. {privatePriceLabel}.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -2303,9 +2433,15 @@ export default function BookRemedyRoomPage() {
                 </p>
               )}
 
+              {isPrivate ? (
+                <p className="text-[#113D33]/75 text-sm mt-4 mb-4 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+                  Private Remedy Room: the room is yours, for you and a friend. Please both arrive 15 minutes early and bring a swimsuit or athleisure. Check your email for confirmation details.
+                </p>
+              ) : (
               <p className="text-[#113D33]/75 text-sm mt-4 mb-4 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
                 Please arrive 15 minutes early and bring a swimsuit or athleisure. Check your email for confirmation details.
               </p>
+              )}
 
               <LarimerParkingNote className="mb-8 animate-fade-in-up" />
 

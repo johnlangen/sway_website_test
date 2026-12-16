@@ -124,7 +124,7 @@ export async function POST(req: Request) {
       const st = Number(sessionTypeId);
       after(() =>
         recordCompletion(req, {
-          flow: st === 96 ? "remedy_room" : "aescape",
+          flow: st === 96 || st === 97 ? "remedy_room" : "aescape",
           location: "denver-larimer",
           item: st,
           ref: apptId,

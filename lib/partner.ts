@@ -31,6 +31,7 @@ const NOTE_SERVICE: Record<number, string> = {
   2822: "Salt Stone Massage",
   2832: "Salt Stone Massage",
   96: "Remedy Room",
+  97: "Remedy Room Private",
 };
 
 export function asPartner(value: unknown): Partner | null {
