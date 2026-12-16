@@ -17,6 +17,8 @@
 //   node scripts/ops.mjs --bonus-copy GIFT-1A2B3C4D [same options]       # the same email again, same card number / same bonus code
 //   node scripts/ops.mjs --gift-fix GIFT-1A2B3C4D [--name "Olivia"] [--email …] [--date 2026-12-23] [--confirmed-buyer] [--preview …]   # a scheduled or bounced gift
 //   node scripts/ops.mjs --bonus-fix GIFT-1A2B3C4D --email … --confirmed-buyer [--preview …]                                         # a scheduled or bounced bonus email
+//   node scripts/ops.mjs --buyer-fix GIFT-1A2B3C4D --email right@address.com --confirmed-buyer [--preview …]   # the BUYER's own address, after their receipt bounced
+//   node scripts/ops.mjs --gift-notes [--run]   # the note on the buyer's Mindbody profile, for orders without one. Dry run (counts + references) unless --run
 //                                              # rules: lib/giftCards/README.md "Staff tools". --preview sends only "[Preview]" to you and changes nothing.
 //   node scripts/ops.mjs --json                # the whole report as JSON
 //   node scripts/ops.mjs --link                # the dashboard login link (prints the key: keep private)
@@ -69,7 +71,7 @@ if (args.includes("--stopped")) {
 }
 
 // ---- website gift card orders (lib/giftCards/lookup.ts + corrections.ts, through /api/ops/gifts/) ----
-const giftAction = ["gift", "gift-copy", "bonus-copy", "gift-fix", "bonus-fix"].find((a) => args.includes(`--${a}`));
+const giftAction = ["gift", "gift-copy", "bonus-copy", "gift-fix", "bonus-fix", "buyer-fix", "gift-notes"].find((a) => args.includes(`--${a}`));
 if (giftAction) {
   const text = (name) => (typeof arg(name) === "string" && !arg(name).startsWith("--") ? arg(name) : undefined);
   const post = async (body) => {
@@ -95,24 +97,34 @@ if (giftAction) {
     console.log(`website gift orders: ${data.matched} match${data.matched === 1 ? "" : "es"}${data.matched > data.shown ? `, newest ${data.shown} shown` : ""}`);
     for (const o of data.orders) {
       console.log(`\n${o.ref} · $${o.value} · ${o.location.name} · ${o.date.slice(0, 16)}Z${o.saleId ? ` · Mindbody sale #${o.saleId}` : ""}${o.state !== "purchased" ? ` · ${o.state.toUpperCase()}` : ""}`);
-      console.log(`  from     ${o.buyer.name} <${o.buyer.email}>`);
+      console.log(`  from     ${o.buyer.name} <${o.buyer.email}>${o.buyer.emailAtPurchase ? ` (corrected by staff; bought as ${o.buyer.emailAtPurchase})` : ""}`);
+      if (o.buyerUnreachable) console.log(`  !!       RECEIPT BOUNCED: BUYER UNREACHABLE. Nothing the site sent the buyer arrived. Reach them another way (the Mindbody profile on the sale may have a phone), then --buyer-fix.`);
       console.log(`  to       ${o.recipient.name} <${o.recipient.email}> · ${o.delivery.mode === "scheduled" ? `scheduled for ${o.delivery.date}` : "sent right after purchase"}`);
       console.log(`  gift     ${mail(o.giftEmail)}`);
       console.log(`  receipt  ${mail(o.receiptEmail)}`);
       console.log(`  bonus    ${o.bonus ? `${mail(o.bonus.mail)} · for ${o.bonus.name}${o.bonus.code ? ` · code ${o.bonus.code}` : ""}` : "none on this order"}`);
       for (const s of o.sends) console.log(`  ${s.at.slice(0, 16)}Z  ${s.kind}${s.to ? ` → ${s.to}` : ""}${s.mail?.status ? ` · ${s.mail.status}` : ""}`);
+      if (o.card) console.log(`  mindbody card numbered by ${o.card.numberedBy} · card look-up: ${o.card.check}${typeof o.card.balance === "number" ? ` (balance $${o.card.balance})` : ""} · note on the buyer's profile: ${o.buyerNote?.state ?? "?"}${o.buyerNote?.reason && o.buyerNote.state !== "written" ? ` (${o.buyerNote.reason})` : ""}`);
       console.log(`  copies   gift ${o.counts.giftCopies}/${o.counts.copyLimit} · bonus ${o.counts.bonusCopies}/${o.counts.copyLimit} · buyer's own resends ${o.counts.buyerResends}/3`);
-      console.log(`  can      ${Object.entries(o.can).filter(([, v]) => v).map(([k]) => ({ copyGift: "--gift-copy", copyBonus: "--bonus-copy", fixGift: "--gift-fix", fixBonus: "--bonus-fix" })[k]).join(" · ") || "nothing right now"}`);
+      console.log(`  can      ${Object.entries(o.can).filter(([, v]) => v).map(([k]) => ({ copyGift: "--gift-copy", copyBonus: "--bonus-copy", fixGift: "--gift-fix", fixBonus: "--bonus-fix", fixBuyer: "--buyer-fix" })[k]).join(" · ") || "nothing right now"}`);
       if (o.giftUrl) console.log(`  link     ${o.giftUrl}   (opens the live card: only for the buyer)`);
     }
     process.exit(0);
+  }
+  if (giftAction === "gift-notes") {
+    // The note on the buyer's Mindbody profile, for orders that have none. DRY RUN unless --run.
+    const { status, data } = await post(args.includes("--run") ? { action: "note-backfill", run: "yes" } : { action: "note-backfill" });
+    console.log(`${status === 200 ? (data.dryRun ? "DRY RUN" : "QUEUED") : `NOT DONE (${status})`}: ${data.message ?? "no answer"}`);
+    if (data.bySite) for (const [slug, count] of Object.entries(data.bySite)) console.log(`  ${String(count).padStart(4)}  ${slug}`);
+    if (Array.isArray(data.toAdd) && data.toAdd.length) console.log(`  ${data.toAdd.join(" ")}`);
+    process.exit(status === 200 ? 0 : 1);
   }
   const order = text(giftAction);
   if (!order) {
     console.error(`--${giftAction} needs the order: its GIFT- reference`);
     process.exit(1);
   }
-  const body = { action: { "gift-copy": "copy-gift", "bonus-copy": "copy-bonus", "gift-fix": "fix-gift", "bonus-fix": "fix-bonus" }[giftAction], order };
+  const body = { action: { "gift-copy": "copy-gift", "bonus-copy": "copy-bonus", "gift-fix": "fix-gift", "bonus-fix": "fix-bonus", "buyer-fix": "fix-buyer" }[giftAction], order };
   if (text("email")) body.email = text("email");
   if (giftAction === "gift-fix" && text("name")) body.name = text("name");
   if (giftAction === "gift-fix" && text("date")) body.date = text("date");

@@ -5,7 +5,7 @@ import { cleanClickId } from "@/lib/giftCards/ads";
 import { countSale } from "@/lib/giftCards/count";
 import { recordServerError } from "@/lib/ops/record";
 import { GiftError, giftStore } from "@/lib/giftCards/store";
-import { giftCheckoutOn, giftSite } from "@/lib/giftCards/sites";
+import { giftCheckoutOn, giftSite, WEBSITE_SUPPORT } from "@/lib/giftCards/sites";
 import { beginVerification, readSession, saveSession, verifyCode, type GiftSession } from "@/lib/giftCards/auth";
 import { addBuyer } from "@/lib/giftCards/mindbody";
 import { commitGift, expressCheckoutOpen, giftCatalog, giftReview, giftStatus, quoteGift, type GiftResult, type PurchaseRecord } from "@/lib/giftCards/checkout";
@@ -140,7 +140,7 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     if (!firstName || !lastName || mobilePhone.replace(/\D/g, "").length < 10)
       throw new GiftError("details", "Please enter your first name, last name and mobile number.");
     if ((await store.incr(`rate:guest-ip:${ip}`, 3600)) > 12 || (await store.incr(`rate:guest-email:${site.slug}:${email}`, 3600)) > 6)
-      throw new GiftError("rate_limit", "Too many tries. Please wait a few minutes, or call the spa and we'll help.", 429);
+      throw new GiftError("rate_limit", `Too many tries. Please wait a few minutes, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
     // A purchase this browser sent that Mindbody hasn't answered yet stays locked (as with "new")
     const earlier = req.cookies.get(cookieName("order", site.slug))?.value || "";
     const sent = /^[0-9a-f-]{36}$/.test(earlier) ? await store.get<PurchaseRecord>(`purchase:${earlier}`) : null;
@@ -154,7 +154,7 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     let clientId = match?.id;
     if (!clientId) {
       if ((await store.incr(`rate:profile:${site.slug}:${email}`, 3600)) > 3)
-        throw new GiftError("rate_limit", "Too many tries. Please call the spa and we'll help.", 429);
+        throw new GiftError("rate_limit", `Too many tries. Please wait an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
       clientId = await addBuyer(site, { firstName, lastName, email, mobilePhone });
     }
     const session: GiftSession = { id: randomUUID(), slug: site.slug, email, clientId, identity: "guest", expires: Date.now() + 3600 * 1000 };
@@ -243,7 +243,7 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
     if (!firstName || !lastName || mobilePhone.replace(/\D/g, "").length < 10)
       throw new GiftError("details", "Please enter your first name, last name and mobile number.");
     if ((await store.incr(`rate:profile:${site.slug}:${s.email}`, 3600)) > 3)
-      throw new GiftError("rate_limit", "Too many tries. Please call the spa and we'll help.", 429);
+      throw new GiftError("rate_limit", `Too many tries. Please wait an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
     // Someone who already has an account picks it instead of creating a duplicate
     if ((await findClientsByEmail(site.siteId, s.email)).length) throw new GiftError("account_exists", "You already have an account here. Please choose it.", 409);
     const clientId = await addBuyer(site, { firstName, lastName, email: s.email, mobilePhone });

@@ -14,7 +14,7 @@ const field = "min-h-11 w-full rounded-lg border border-[#d9d2c4] bg-white px-3 
 const primary = "min-h-11 rounded-lg bg-[#242823] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3a3f38] disabled:opacity-50";
 const quiet = "min-h-11 rounded-lg border border-[#d9d2c4] bg-white px-4 py-2 text-sm font-semibold text-[#242823] transition hover:bg-[#faf8f4] disabled:opacity-50";
 
-type Action = "copy-gift" | "copy-bonus" | "fix-gift" | "fix-bonus";
+type Action = "copy-gift" | "copy-bonus" | "fix-gift" | "fix-bonus" | "fix-buyer";
 type Outcome = { ok: boolean; message: string };
 
 const stamp = (iso?: string) =>
@@ -92,8 +92,10 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
   const id = useId();
   const isBonus = action === "copy-bonus" || action === "fix-bonus";
   const isCopy = action === "copy-gift" || action === "copy-bonus";
-  const original = ((isBonus ? o.bonus?.mail.to || o.bonus?.email : o.giftEmail.to || o.recipient.email) || "").toLowerCase();
-  const bounced = ["bounced", "failed", "suppressed"].includes((isBonus ? o.bonus?.mail.status : o.giftEmail.status) || "");
+  const isBuyer = action === "fix-buyer";
+  const original = ((isBuyer ? o.receiptEmail.to || o.buyer.email : isBonus ? o.bonus?.mail.to || o.bonus?.email : o.giftEmail.to || o.recipient.email) || "").toLowerCase();
+  const bounced = ["bounced", "failed", "suppressed"].includes((isBuyer ? o.receiptEmail.status : isBonus ? o.bonus?.mail.status : o.giftEmail.status) || "");
+  const bonusFollowsBuyer = isBuyer && (o.bonus?.mail.to || o.bonus?.email || "").toLowerCase() === original;
   const [email, setEmail] = useState(isCopy || !bounced ? original : "");
   const [name, setName] = useState(o.recipient.name);
   const [date, setDate] = useState(o.delivery.date);
@@ -109,12 +111,13 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
   const known = [o.buyer.email.toLowerCase(), original];
   const isNew = Boolean(to) && (isCopy ? !known.includes(to) : to !== original);
   const sameAsBefore = isCopy && to === original;
-  const emailWhat = isBonus ? "holiday bonus email" : "gift email";
+  const emailWhat = isBuyer ? "receipt" : isBonus ? "holiday bonus email" : "gift email";
   const title = {
     "copy-gift": "Send the gift again",
     "copy-bonus": "Send the bonus again",
     "fix-gift": bounced ? "Send the bounced gift to a corrected address" : "Correct the scheduled gift",
     "fix-bonus": bounced ? "Send the bounced bonus to a corrected address" : "Correct the bonus email",
+    "fix-buyer": "Correct the buyer's email",
   }[action];
   const changes =
     action === "fix-gift"
@@ -128,6 +131,7 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return setProblem("Enter a complete email address, such as name@example.com.");
     if (isNew && !confirmed) return setProblem("This address is not on the order. Tick the box once the buyer has confirmed it.");
     if (action === "fix-gift" && !changes.length) return setProblem("Nothing is changed yet: correct the name, the address or the date.");
+    if (action === "fix-buyer" && to === original) return setProblem("That's the address that bounced. Enter the one the buyer gave you.");
     if (action === "fix-bonus" && to === original) return setProblem(bounced ? "That's the address that bounced. Enter the corrected one." : "The bonus email is already going to that address.");
     setStep("confirm");
   }
@@ -172,6 +176,12 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
             <p className="text-sm text-[#55524b]">
               The same {emailWhat} goes out again, right now: {isBonus ? "the same bonus code" : "the same gift card number, design and message"}. Nothing new is created or charged. Sending again to an
               address whose mail system already filtered it probably will not help: a different address the buyer confirms, or giving the buyer the gift link to forward, works better.
+            </p>
+          )}
+          {isBuyer && (
+            <p className="text-sm text-[#55524b]">
+              The buyer&apos;s own address bounced, so nothing the site sent them arrived. Once you have reached the buyer and have the right address, the same receipt goes to it
+              {bonusFollowsBuyer ? ", and so does the holiday bonus email with the same code" : ""}. Later notes to the buyer go there too. Nothing is charged or created.
             </p>
           )}
           {action === "fix-gift" && !bounced && (
@@ -222,7 +232,7 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
           </div>
           {original && (
             <p className="text-xs text-[#7a756b]">
-              On the order: {isBonus ? "bonus" : "gift"} to <span className="break-all">{original}</span> · buyer <span className="break-all">{o.buyer.email}</span>{" "}
+              On the order: {isBuyer ? "receipt" : isBonus ? "bonus" : "gift"} to <span className="break-all">{original}</span> · buyer <span className="break-all">{o.buyer.email}</span>{" "}
               {isCopy && to !== o.buyer.email.toLowerCase() && (
                 <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setEmail(o.buyer.email.toLowerCase())}>
                   Send to the buyer instead
@@ -234,7 +244,7 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
             <label className="flex items-start gap-3 rounded-lg border border-[#d9d2c4] bg-white p-3 text-sm text-[#242823]">
               <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#242823]" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
               <span>
-                The buyer confirmed this address. It is not on the order, and the email {isBonus ? "carries the bonus code" : "opens the live gift card"}, so it only goes to an address the buyer gave us.
+                The buyer confirmed this address. It is not on the order, and the email {isBuyer ? "opens the live gift card (and can carry the bonus code)" : isBonus ? "carries the bonus code" : "opens the live gift card"}, so it only goes to an address the buyer gave us{isBuyer ? " themselves (by phone or in person)" : ""}.
               </span>
             </label>
           )}
@@ -262,6 +272,13 @@ function ActionForm({ o, action, onDone, onClose }: { o: GiftOrderView; action: 
                   ))}
                   <li>{bounced ? "The gift email goes out right away to the corrected address." : "The scheduled gift email is cancelled and scheduled again with these changes."}</li>
                   {!bounced && o.bonus?.who === "recipient" && <li>The holiday bonus email that goes with the gift moves the same way (same code). If it can&apos;t, nothing is changed.</li>}
+                </>
+              ) : isBuyer ? (
+                <>
+                  <li>
+                    The buyer&apos;s address on {o.ref} becomes <strong className="break-all">{to}</strong>, and the same receipt goes there right now.
+                  </li>
+                  {bonusFollowsBuyer && <li>The holiday bonus email that bounced at the old address goes there too, with the same code. The order and Atlas take the new address.</li>}
                 </>
               ) : (
                 <li>
@@ -322,7 +339,22 @@ function Order({ o, onChanged }: { o: GiftOrderView; onChanged: () => void }) {
     { action: "copy-bonus", label: "Send the bonus again", on: o.can.copyBonus },
     { action: "fix-gift", label: o.giftEmail.status === "scheduled" ? "Correct the scheduled gift" : "Send the gift to a corrected address", on: o.can.fixGift },
     { action: "fix-bonus", label: o.bonus?.mail.status === "scheduled" ? "Correct the bonus email" : "Send the bonus to a corrected address", on: o.can.fixBonus },
+    { action: "fix-buyer", label: "Correct the buyer's email", on: o.can.fixBuyer },
   ];
+  const NOTE_WORDS: Record<string, string> = {
+    written: "on the buyer's Mindbody profile",
+    queued: "waiting to be written (within about 5 minutes)",
+    retrying: "not written yet, trying again",
+    failed: "NOT written: it stopped after 6 tries",
+    "no-type": "NOT written: this location's Mindbody has no contact log type for it",
+    none: "none (bought before the note existed, or the note is switched off)",
+  };
+  const CARD_WORDS: Record<string, string> = {
+    ok: "found in Mindbody 10 minutes after the sale",
+    missing: "NOT FOUND in Mindbody 10 minutes after the sale: the team was alerted",
+    queued: "look-up in Mindbody is due 10 minutes after the sale",
+    none: "not looked up (bought before the check existed)",
+  };
   const shown = actions.filter((a) => a.on);
   return (
     <li className="rounded-xl border border-[#e7e1d6] p-4 sm:p-5">
@@ -343,6 +375,12 @@ function Order({ o, onChanged }: { o: GiftOrderView; onChanged: () => void }) {
             {o.buyer.name}
             <br />
             <span className="break-all text-[#55524b]">{o.buyer.email}</span>
+            {o.buyer.emailAtPurchase && (
+              <>
+                <br />
+                <span className="break-all text-xs text-[#7a756b]">corrected by staff; bought as {o.buyer.emailAtPurchase}</span>
+              </>
+            )}
           </dd>
         </div>
         <div>
@@ -358,11 +396,25 @@ function Order({ o, onChanged }: { o: GiftOrderView; onChanged: () => void }) {
           <dd className="mt-0.5">{o.delivery.mode === "scheduled" ? `Scheduled for ${o.delivery.date}` : "Right after purchase"}</dd>
         </div>
       </dl>
+      {o.buyerUnreachable && (
+        <p role="status" className="mt-3 rounded-lg border-l-4 border-[#c2410c] bg-[#fbe9e4] px-4 py-2.5 text-sm text-[#8a2b17]">
+          <strong>Receipt bounced: buyer unreachable.</strong> The buyer&apos;s own address is bad, so nothing the site sent them arrived (receipt, bounce notes, a bonus kept for themselves). A person has to reach
+          them: their Mindbody client profile on sale #{o.saleId} may have a phone number. Then use &quot;Correct the buyer&apos;s email&quot; below.
+        </p>
+      )}
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Mail label="Gift email" m={o.giftEmail} />
         <Mail label="Buyer's receipt" m={o.receiptEmail} />
         {o.bonus ? <Mail label={`Holiday bonus email (${o.bonus.who === "self" ? "the buyer kept it" : `for ${o.bonus.name}`})`} m={o.bonus.mail} /> : <div className="rounded-lg bg-[#faf8f4] px-3 py-2.5 text-sm text-[#7a756b]">No holiday bonus on this order.</div>}
       </div>
+      {o.state === "purchased" && (
+        <p className="mt-3 text-xs text-[#55524b]">
+          <span className={small}>In Mindbody</span> Card numbered by {o.card.numberedBy === "website" ? "the website" : "Mindbody"} · {CARD_WORDS[o.card.check] ?? o.card.check}
+          {o.card.checkedAt ? ` (${stamp(o.card.checkedAt)}${typeof o.card.balance === "number" ? `, balance ${money(o.card.balance)}` : ""})` : ""} · Note with the gift link:{" "}
+          {NOTE_WORDS[o.buyerNote.state] ?? o.buyerNote.state}
+          {o.buyerNote.reason && o.buyerNote.state !== "written" ? ` (${o.buyerNote.reason}${o.buyerNote.tries ? `, ${o.buyerNote.tries} tr${o.buyerNote.tries === 1 ? "y" : "ies"}` : ""})` : ""}
+        </p>
+      )}
       {(o.sends.length > 0 || o.counts.buyerResends > 0) && (
         <div className="mt-3">
           <p className={small}>Sent again or corrected</p>
@@ -371,7 +423,7 @@ function Order({ o, onChanged }: { o: GiftOrderView; onChanged: () => void }) {
             {o.sends.map((s, i) => (
               <li key={i}>
                 {stamp(s.at)} ·{" "}
-                {{ "gift-copy": "copy of the gift email", "bonus-copy": "copy of the bonus email", "gift-fix": "gift email corrected", "bonus-fix": "bonus email corrected" }[s.kind as string] ?? "preview to a staff address"}
+                {{ "gift-copy": "copy of the gift email", "bonus-copy": "copy of the bonus email", "gift-fix": "gift email corrected", "bonus-fix": "bonus email corrected", "buyer-fix": "buyer's address corrected, receipt sent again" }[s.kind as string] ?? "preview to a staff address"}
                 {s.to ? <> to <span className="break-all">{s.to}</span></> : ""}
                 {s.mail?.status ? ` · ${STATUS_WORDS[s.mail.status] ?? s.mail.status}` : ""}
               </li>

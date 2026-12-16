@@ -155,10 +155,100 @@ email really bounced, once per address).
   pass on a gift.
 - After the buyer's own resend the gift page says to have the recipient check spam or promotions.
 - `/api/ops/gift-resend/` (the token route, below) still works as before.
-- Tests: `npx tsx scripts/test-gift-delivery.mts` (19 checks, stand-in mail service and bonus database).
+- Tests: `npx tsx scripts/test-gift-delivery.mts` (27 checks, stand-in mail service and bonus database).
 
 Not built, John's call: showing the bonus code on the buyer's receipt or confirmation screen; a bonus for a
-third person; the Mindbody note on the buyer's profile; the Spavia site's card-exists check.
+third person.
+
+## In Mindbody: the website numbers the card, checks it is there, and notes the buyer's profile (12/15/2026)
+
+John, 12/15: "add those as well" (three things the Spavia site does and Sway's port of 10/28 left out).
+Tests for all three: `npx tsx scripts/test-gift-mindbody.mts` (18 checks, a stand-in Mindbody).
+
+**1. The website numbers each new card** (`newBarcode` in `mindbody.ts`; the Spavia site's 940969e, 12/2).
+Mindbody hands out card numbers in order per site, so a number can be guessed from the one before it, and at
+Spavia a sale answered with the number of a card that did not exist. Now, just before the real sale, the
+site picks a random 12-digit number (first digit 1 to 9), looks it up at that Mindbody site and uses it only
+if Mindbody answers "no such card" (up to 3 picks). It is sent as `BarcodeId` on `/sale/purchasegiftcard`;
+nothing else in the sale changed. If the look-up can't tell, or all three picks exist, no number is sent and
+Mindbody numbers the card as before: the sale never waits on this. The no-charge test sale never carries a
+number. The number sent is kept on the order (`sentBarcode`); the card delivered is still the one Mindbody's
+answer (or its sales list, on a late answer) names, checked as before (`checkSale`, `giftSaleSince`).
+Switch: **`GIFT_CARD_NUMBERING=mindbody`** = today's behavior before this change (no look-up, no number sent).
+Not verifiable without a real sale: that Sway's Mindbody sites accept `BarcodeId` (Spavia's do, same API).
+Watch the first real purchase: /ops/ → Gift cards shows "Card numbered by the website" and the card check.
+
+**2. The card is looked up 10 minutes after the sale** (`checkGiftCard` in `delivery.ts`, run by the
+reconcile cron from the `card-checks` list; the Spavia site's 7b9bb8d + 940969e). Read-only
+(`/sale/giftcardbalance`). Mindbody writes `0.0` for a number it doesn't have and `0.00` for a real card
+that is spent, so a card used at the desk within minutes is not called missing. Not there: one alert per
+order ("Mindbody has no card for a website gift"), and the staff lookup shows it. It never changes how a
+payment is settled.
+
+**3. A note on the buyer's Mindbody profile** (`buyerNote.ts`; the Spavia site's 9339e8b, 51a5375, 5a5ac81,
+f9613c2, 4bd1350): who the gift went to, when, the sale number and the gift link as a real link, under
+Contact Logs, so the desk can open or print a gift from the profile. Queued when the gift is delivered and
+written by the cron (about 20 a run), so a slow Mindbody never holds up a purchase or an email. Once per
+order (`buyer-note:<order>`). A failure is retried 10 minutes apart, 6 times, then one alert. The type it is
+filed under is looked up per site by name: "Recommendations" (any spelling Mindbody has), "Guest Requests",
+then "Notes". All four Sway sites (Larimer, RiNo, Central Park, Union Market) have the same six types
+(Orientation, Billing, Upsell, Notes, SalesFollowupTask, LeadNote; read 12/15/2026), so Sway's notes go
+under **Notes**. A site with none of the three gets no note (never filed under Billing or a sales type), one
+alert a week, and "NOT written" in the staff lookup. Switch: **`GIFT_BUYER_NOTE=off`**.
+Not verifiable without a real write: that the website's Mindbody login may add contact logs at each site. A
+refusal shows as "not written yet, trying again (Mindbody refused the note (403))" in the lookup.
+If Mindbody saves a note but its answer is lost, the retry can write it twice (same at Spavia; harmless).
+
+Backfill (orders bought before 12/15, or whose note stopped). Dry run by default: it only counts, and lists
+order references.
+
+    node scripts/ops.mjs --gift-notes          # dry run: how many, which references. Writes nothing.
+    node scripts/ops.mjs --gift-notes --run    # queues them; the 5-minute job writes about 20 a run
+
+## The buyer's own address is bad (12/15/2026)
+
+John, 12/15: "what does spavia do when the receipt one bounces itself???" Neither site did anything, and the
+bounce alert said the buyer had been emailed. Now:
+
+- The buyer's receipt is checked 2 minutes after it goes out (`checkReceiptBounced`, list `receipt-checks`,
+  same cron). Bounced, failed or suppressed: one alert per order, "the buyer's own email address is bad, a
+  person must reach them" (the Mindbody client profile on the sale may have a phone number).
+- While the buyer's address is bad no note is sent to it, and the gift/bonus bounce alert says the buyer
+  could NOT be told.
+- /ops/ → Gift cards shows "Receipt bounced: buyer unreachable" and **Correct the buyer's email**
+  (`correctBuyerEmail`; route action `fix-buyer`; `node scripts/ops.mjs --buyer-fix GIFT-… --email … --confirmed-buyer`).
+  Always needs "the buyer confirmed this address", has the typo check and a preview. It sends the SAME
+  receipt (the stored email, only its address changed, so nothing the first receipt did not hold), and a
+  bonus email that bounced at the buyer's old address (same code). The order keeps the address it was bought
+  under (`email`) and takes the right one as `buyerEmail`; every later note to the buyer goes there. A gift
+  that bounced while the buyer couldn't be told gets its note at the new address a few minutes later.
+
+## Alerts go to website support, not a spa (12/15/2026)
+
+John, 12/15: "why are we sending that to contact??? ... WE SHOULD be the ones getting the email like with
+spavia", then "they can go to websitesupport@spaviadayspa.com same as spavias. but make sure to just have
+sway in the subject and email so i know its sway obviously."
+
+One place decides: `lib/ops/alertEmail.ts`. To `OPS_ALERT_EMAIL` (one address or several, comma-separated),
+else `websitesupport@spaviadayspa.com`. Every alert's subject starts "[Sway site]", the sender is "Sway
+Website", and the last line names the Sway website and links to Sway's /ops/ (no key). The per-sale "Online
+gift card" note is not an alert and still goes to the location's inbox. The mail account (Resend) is shared
+with Spavia: filter by sender swaywellnessspa.com when counting.
+
+## Guest wording: website problems go to website support (12/15/2026)
+
+The Spavia site's rule: a guest with a WEBSITE problem (a code that won't arrive, a purchase still being
+checked, an expired gift link) is pointed to website support, not told to call the front desk, which can't
+see the logs. `WEBSITE_SUPPORT` in `lib/giftCards/support.ts` is the one address (contact@swaywellnessspa.com
+today; change it there). Left with the spa on purpose: the paused-checkout line, "Questions?" footers, the
+receipt email (the Spavia site's does the same) and anything about using the card at the spa.
+
+Also 12/15: a buyer's resend back to an address already tried (A, B, A, then B again) used to send nothing,
+say "sent" and use the last try. It now says that address was already tried, and uses no try.
+Left as they are because the Spavia site does the same: a resend that fails to send still uses one of the
+three tries; the buyer's own resend moves the gift's address but not the bonus email's (the bounce note
+gives the buyer the code, and staff can move it); `/api/ops/gift-resend/` takes its token and address in the
+query string (the newer `/api/ops/gifts/` takes a JSON body); no typo hint on the gift page's resend box.
 
 ## Safety rules (don't remove)
 
@@ -188,7 +278,10 @@ third person; the Mindbody note on the buyer's profile; the Spavia site's card-e
   purchases (open gifts and status checks still work).
 - `GIFT_CHECKOUT_BUTTONS=mindbody` (+ redeploy): the gift card pages' Buy buttons go back to Mindbody's
   store (they open this checkout by default since 10/28).
-- `OPS_ALERT_EMAIL`: where alerts go (default contact@swaywellnessspa.com).
+- `GIFT_CARD_NUMBERING=mindbody`: Mindbody numbers new cards again (the website does by default since 12/15).
+- `GIFT_BUYER_NOTE=off`: no note on the buyer's Mindbody profile.
+- `OPS_ALERT_EMAIL`: where alerts go, one address or several separated by commas (default
+  websitesupport@spaviadayspa.com; `lib/ops/alertEmail.ts`). Never a spa's inbox.
 - `CRON_SECRET`: optional; without it the cron is recognized by Vercel's user agent.
 - Uses the existing `RESEND_API_KEY` (sender contact@swaywellnessspa.com, reply-to the location's address).
 
@@ -245,6 +338,10 @@ carry a content hash: never delete a file a design has used (issued gifts point 
 replaced files to `archivedFiles`.
 
 ## Tracking
+
+12/15/2026: the "still checking after 10 minutes" line's support link is `data-track="gift-support-email"`
+(clicks on /ops/). The card check, buyer note, receipt bounce and buyer correction are staff-side: they show
+in /ops/ → Gift cards per order and as alerts, with no names or addresses in subjects or logs.
 
 Flow `gift` in the first-party analytics (`lib/ops`): steps from the page, the sale written once
 (`count.ts`) after Mindbody confirms. `/ops/` shows the Gift card checkout funnel and gift sales per spa.

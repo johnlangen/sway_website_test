@@ -22,6 +22,7 @@ import GiftStickyActions from "./GiftStickyActions";
 import { fireGiftAdsConversion } from "@/lib/giftCards/ads";
 import { readGclid } from "@/lib/gclid";
 import IssuedGift from "./IssuedGift";
+import { WEBSITE_SUPPORT } from "@/lib/giftCards/support";
 import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 
 export type PublicGiftSite = {
@@ -1273,7 +1274,15 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
                 {result.saleId && <p className="mt-2 text-sm">Order number: {result.saleId}</p>}
                 {waiting && waitedLong && (
                   <p className="mt-4 text-sm" role="status">
-                    Still checking after 10 minutes. Please don’t buy again: {help} with reference {result.reference} and we’ll sort it out.
+                    Still checking after 10 minutes. Please don’t buy again. Email{" "}
+                    <a
+                      data-track="gift-support-email"
+                      className="underline underline-offset-4"
+                      href={`mailto:${WEBSITE_SUPPORT}?subject=${encodeURIComponent(`Gift card check ${result.reference}`)}`}
+                    >
+                      {WEBSITE_SUPPORT}
+                    </a>{" "}
+                    with reference {result.reference} and we’ll sort it out.
                   </p>
                 )}
                 {(result.state === "unconfirmed" || result.state === "pending" || result.deliveryCheckNeeded) && (

@@ -113,6 +113,8 @@ export const giftHelp = (site: Pick<GiftSite, "name" | "phone" | "contactEmail">
 /** The phone number, or the email address where there is no phone line yet */
 export const giftReach = (site: Pick<GiftSite, "phone" | "contactEmail">) => site.phone || site.contactEmail;
 
+export { WEBSITE_SUPPORT } from "./support";
+
 export const giftCheckoutPath = (slug: string) => `/locations/${slug}/gift-cards/checkout/`;
 export const giftPagePath = (slug: string) => `/locations/${slug}/gift-cards/`;
 export const bookPath = (slug: string) => `/locations/${slug}/book/`;

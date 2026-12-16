@@ -19,10 +19,10 @@ import { giftSelection, normalizeGifts, sellableGifts, type GiftBonus, type Gift
 import { giftBonusFor } from "./bonus";
 import { giftScheduledAt as scheduleOrThrow } from "./schedule";
 import { newCardPayment, sampleCardPayment, storedCardPayment, validateGiftCard, type GiftCard } from "./payment";
-import { buyerProfile, giftCardBalance, giftCardRows, giftSaleSince, purchaseGiftCard, purchasesSince } from "./mindbody";
+import { buyerProfile, giftCardBalance, giftCardRows, giftSaleSince, newBarcode, purchaseGiftCard, purchasesSince } from "./mindbody";
 import { alert, clearUncertain, noteRelease, noteUncertain } from "./alerts";
 import type { GiftSession } from "./auth";
-import { giftHelp, type GiftSite } from "./sites";
+import { WEBSITE_SUPPORT, type GiftSite } from "./sites";
 
 export type GiftQuote = GiftDetails & {
   id: string;
@@ -76,6 +76,12 @@ export type PurchaseRecord = {
   token: string;
   /** "one": bought on the one-page checkout (a no-code guest session, 12/10/2026). Absent: the step checkout. */
   look?: "one";
+  /** The number the website gave the card and sent with the sale (12/15/2026; mindbody.ts newBarcode).
+   *  Absent: Mindbody numbered it. For the staff lookup only: the card's number is receipt.barcode. */
+  sentBarcode?: string;
+  /** Where the site writes to the buyer once staff corrected a buyer address that bounced
+   *  (corrections.ts correctBuyerEmail). `email` stays the address the purchase was made under. */
+  buyerEmail?: string;
 };
 
 const RELEASE_AFTER = 3 * 60000;
@@ -123,17 +129,21 @@ export async function giftCatalog(site: GiftSite) {
   return sellableGifts(normalizeGifts(await giftCardRows(site), site));
 }
 
-function salePayload(site: GiftSite, q: GiftQuote, payment: unknown, test: boolean) {
+function salePayload(site: GiftSite, q: GiftQuote, payment: unknown, test: boolean, barcode?: string) {
   return {
     Test: test,
     LocationId: site.locationId,
     PurchaserClientId: q.clientId,
     GiftCardId: q.productId,
     // Mindbody sends nothing itself: no layout, recipient or receipt (we send Sway's own emails,
-    // and Mindbody batches its gift emails to the next morning). Mindbody issues a new barcode.
+    // and Mindbody batches its gift emails to the next morning).
     LayoutId: 0,
     SendEmailReceipt: false,
     PaymentInfo: payment,
+    // The website's own number for the card (mindbody.ts newBarcode: never one this location already
+    // has, since Mindbody reloads an existing card given its number); without one, Mindbody numbers
+    // it. Only ever on the real sale, never the no-charge test. The Spavia site's 940969e.
+    ...(!test && barcode && /^\d{12}$/.test(barcode) ? { BarcodeId: barcode } : {}),
   };
 }
 
@@ -150,7 +160,7 @@ function checkTest(raw: Record<string, unknown>, q: GiftQuote) {
     raw.AmountPaid !== q.amount ||
     (raw.TransactionFee != null && raw.TransactionFee !== 0)
   )
-    throw new GiftError("amount", "The spa's system didn't confirm the exact amount, so nothing was purchased. Please try again or call the spa.", 409);
+    throw new GiftError("amount", `The spa's system didn't confirm the exact amount, so nothing was purchased. Please try again, or email ${WEBSITE_SUPPORT} if it keeps happening.`, 409);
 }
 
 /** The real sale's answer must be a complete, exact receipt, or it's treated as unconfirmed */
@@ -316,7 +326,7 @@ export async function commitGift(
   if (open && open !== order) {
     const other = await store.get<PurchaseRecord>(`purchase:${open}`);
     if (other && !other.receipt && other.result.state !== "purchased")
-      throw new GiftError("purchase", `Your earlier gift purchase is still being confirmed, so please don't buy again yet. Check back in a few minutes, or ${giftHelp(site)}.`, 409);
+      throw new GiftError("purchase", `Your earlier gift purchase is still being confirmed, so please don't buy again yet. Check back in a few minutes, or email ${WEBSITE_SUPPORT} and we'll check it for you.`, 409);
   }
   // One submission per order, across tabs, sessions and quotes. An uncertain charge is never retried.
   if (!(await store.put(`purchase:${order}`, record, RECORD_TTL, true))) return { ...(await giftStatus(store, site, s, order))!, replay: true };
@@ -325,7 +335,10 @@ export async function commitGift(
   await noteUncertain(store, uncertain);
   try {
     const payment = card ? newCardPayment(q.amount, card) : storedCardPayment(q.amount, q.cardLastFour!);
-    record.receipt = checkSale(await purchaseGiftCard(site, salePayload(site, q, payment, false), true), q);
+    // Read-only lookups that never throw; undefined leaves the numbering to Mindbody, as before
+    const barcode = await newBarcode(site);
+    if (barcode) record.sentBarcode = barcode;
+    record.receipt = checkSale(await purchaseGiftCard(site, salePayload(site, q, payment, false, barcode), true), q);
     await store.put(`sale-claim:${site.siteId}:${record.receipt.saleId}`, order, RECORD_TTL, true);
     record.result = { state: "purchased", reference: record.result.reference, saleId: record.receipt.saleId, value: record.receipt.value, amount: record.receipt.amount };
   } catch (error) {
@@ -352,7 +365,7 @@ export async function commitGift(
         "payment",
         declined
           ? `Your card was declined, so nothing was charged. Check the card details and billing address, try a different card, or check with your bank.`
-          : `Nothing was charged: the spa's system couldn't complete this purchase online just now. Please try again, or ${giftHelp(site)}.`,
+          : `Nothing was charged: the spa's system couldn't complete this purchase online just now. Please try again, or email ${WEBSITE_SUPPORT} if it keeps happening.`,
         409,
       );
     }

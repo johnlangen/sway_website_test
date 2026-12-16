@@ -18,7 +18,8 @@ import type { PurchaseRecord } from "./checkout";
 import { giftCheckoutPath, giftSite, giftSites, publicOrigin } from "./sites";
 import { bonusCodeForCard } from "./bonus";
 import { COPY_LIMIT, opsLogFor, type OpsLogEntry } from "./corrections";
-import type { Delivery } from "./delivery";
+import { buyerAddress, type Delivery } from "./delivery";
+import { buyerNoteFor, type BuyerNoteView } from "./buyerNote";
 
 export type MailView = {
   /** "delivered", "bounced", "scheduled", "sent", … as the mail service names it; "" when never sent */
@@ -48,7 +49,14 @@ export type GiftOrderView = {
   day: string;
   saleId?: number;
   look: "one" | "steps";
-  buyer: { name: string; email: string };
+  /** `email`: where the site writes to the buyer now. `emailAtPurchase`: only when staff corrected it. */
+  buyer: { name: string; email: string; emailAtPurchase?: string };
+  /** The buyer's own receipt bounced: nothing the site sends the buyer reaches them. A person must. */
+  buyerUnreachable: boolean;
+  /** The card in Mindbody: who numbered it, and the look-up made 10 minutes after the sale */
+  card: { numberedBy: "website" | "mindbody"; check: "ok" | "missing" | "queued" | "none"; checkedAt?: string; balance?: number };
+  /** The note on the buyer's Mindbody profile (lib/giftCards/buyerNote.ts) */
+  buyerNote: BuyerNoteView;
   recipient: { name: string; email: string };
   delivery: { mode: "now" | "scheduled"; date: string; scheduledAt?: string };
   giftEmail: MailView;
@@ -61,7 +69,7 @@ export type GiftOrderView = {
   /** The gift's private page, for staff to give the buyer to forward. Treat like the card itself. */
   giftUrl?: string;
   /** Which buttons make sense right now */
-  can: { copyGift: boolean; copyBonus: boolean; fixGift: boolean; fixBonus: boolean };
+  can: { copyGift: boolean; copyBonus: boolean; fixGift: boolean; fixBonus: boolean; fixBuyer: boolean };
 };
 
 export type GiftLookupQuery = { q?: string; loc?: string; day?: string; order?: string; sale?: string; live?: boolean; limit?: number };
@@ -83,6 +91,9 @@ async function purchases(start: string) {
     .map(({ key, value }) => ({ order: key.slice("purchase:".length), record: value }))
     .filter((x) => !x.order.includes(":") && x.record && typeof x.record === "object" && x.record.result && x.record.gift);
 }
+
+/** Every website gift order on record, for the buyer-note backfill (read-only) */
+export const allGiftPurchases = () => purchases("");
 
 /** The one order a reference or id stands for: null when none, or more than one, match */
 export async function resolveOrder(raw: unknown): Promise<{ order: string; record: PurchaseRecord } | null> {
@@ -123,7 +134,7 @@ async function view(store: GiftStore, order: string, r: PurchaseRecord, live: bo
   const q = r.gift;
   const site = giftSite(q.slug);
   const bonus = q.giftBonus;
-  const [gift, receipt, bonusMail, buyerResends, giftCopies, bonusCopies, log, code] = await Promise.all([
+  const [gift, receipt, bonusMail, buyerResends, giftCopies, bonusCopies, log, code, cardCheck, buyerNote] = await Promise.all([
     store.get<Delivery>(`delivery:${order}`),
     store.get<Delivery>(`receipt:${order}`),
     bonus ? store.get<Delivery>(`bonusmail:${order}`) : null,
@@ -132,6 +143,8 @@ async function view(store: GiftStore, order: string, r: PurchaseRecord, live: bo
     store.get<number>(`copy-count:${order}:bonus`),
     opsLogFor(store, order).catch(() => [] as OpsLogEntry[]),
     bonus && site && r.receipt ? bonusCodeForCard(store, site, r.receipt.barcode).catch(() => undefined) : undefined,
+    store.get<{ checkedAt?: number; outcome?: "ok" | "missing"; balance?: number }>(`card-check:${order}`).catch(() => null),
+    buyerNoteFor(store, order).catch((): BuyerNoteView => ({ state: "none" })),
   ]);
   const [giftEmail, receiptEmail, bonusEmail] = await Promise.all([mailView(gift, live), mailView(receipt, live), bonus ? mailView(bonusMail, live) : null]);
   const sends = await Promise.all(
@@ -158,7 +171,15 @@ async function view(store: GiftStore, order: string, r: PurchaseRecord, live: bo
     day: new Intl.DateTimeFormat("en-CA", { timeZone: site?.timezone ?? "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(r.startedAt)),
     ...(r.receipt ? { saleId: r.receipt.saleId } : {}),
     look: r.look === "one" ? "one" : "steps",
-    buyer: { name: q.sender, email: r.email },
+    buyer: { name: q.sender, email: buyerAddress(r), ...(r.buyerEmail && buyerAddress(r) !== r.email.trim().toLowerCase() ? { emailAtPurchase: r.email } : {}) },
+    buyerUnreachable: purchased && BOUNCED.includes(receiptEmail.status),
+    card: {
+      numberedBy: r.sentBarcode && r.receipt?.barcode === r.sentBarcode ? "website" : "mindbody",
+      check: cardCheck?.outcome ?? (cardCheck ? "queued" : "none"),
+      ...(cardCheck?.checkedAt ? { checkedAt: new Date(cardCheck.checkedAt).toISOString() } : {}),
+      ...(typeof cardCheck?.balance === "number" ? { balance: cardCheck.balance } : {}),
+    },
+    buyerNote,
     recipient: { name: q.recipient, email: q.recipientEmail },
     delivery: { mode: q.scheduledAt ? "scheduled" : "now", date: q.deliveryDate, ...(q.scheduledAt ? { scheduledAt: q.scheduledAt } : {}) },
     giftEmail,
@@ -172,6 +193,7 @@ async function view(store: GiftStore, order: string, r: PurchaseRecord, live: bo
       copyBonus: purchased && Boolean(bonus) && out(bonusMail, bonusEmail) && (bonusCopies || 0) < COPY_LIMIT,
       fixGift: purchased && fixable(gift, giftEmail),
       fixBonus: purchased && Boolean(bonus) && fixable(bonusMail, bonusEmail),
+      fixBuyer: purchased && Boolean(receipt?.id) && BOUNCED.includes(receiptEmail.status),
     },
   };
 }
@@ -208,7 +230,7 @@ export async function findGiftOrders(store: GiftStore, query: GiftLookupQuery): 
       if (query.day && dayOf(r) !== query.day) return false;
       if (!words.length) return true;
       const q = r.gift;
-      const hay = [q.sender, r.email, q.recipient, q.recipientEmail, q.giftBonus?.name, q.giftBonus?.email, r.result.reference, order.slice(0, 8), r.receipt?.saleId, r.result.saleId]
+      const hay = [q.sender, r.email, r.buyerEmail, q.recipient, q.recipientEmail, q.giftBonus?.name, q.giftBonus?.email, r.result.reference, order.slice(0, 8), r.receipt?.saleId, r.result.saleId]
         .filter((x) => x !== undefined && x !== null)
         .join(" \n ")
         .toLowerCase();

@@ -5,7 +5,8 @@ import { giftSite } from "@/lib/giftCards/sites";
 import { alert, clearUncertain, uncertainGifts } from "@/lib/giftCards/alerts";
 import { recoverGift, releaseOrder, type PurchaseRecord } from "@/lib/giftCards/checkout";
 import { giftSaleSince, purchasesSince } from "@/lib/giftCards/mindbody";
-import { confirmGiftDelivered, dropGiftToConfirm, fulfillGift, giftsToConfirm } from "@/lib/giftCards/delivery";
+import { cardsToCheck, checkGiftCard, checkReceiptBounced, confirmGiftDelivered, dropCardToCheck, dropGiftToConfirm, dropReceiptToCheck, fulfillGift, giftsToConfirm, receiptsToCheck } from "@/lib/giftCards/delivery";
+import { runBuyerNotes } from "@/lib/giftCards/buyerNote";
 import { countSale, liveSiteRequest } from "@/lib/giftCards/count";
 import { recordServerError } from "@/lib/ops/record";
 
@@ -26,6 +27,14 @@ export const maxDuration = 120;
  * Then it retries any purchased gift whose email hasn't gone out, and checks every gift email once
  * it was due: a bounce tells the buyer and alerts the team, a gift sent on a later date gets the
  * buyer their "it was delivered" note, and anything unconfirmed after 2 days alerts.
+ *
+ * Since 12/15/2026 (from the Spavia site; none of it touches how a payment is settled):
+ *   - the buyer's own receipt is checked in the same pass: a bounce means the buyer can't be reached
+ *     by email at all, and alerts the team once (checkReceiptBounced);
+ *   - each new card is looked up in Mindbody 10 minutes after the sale, read-only, and a charged card
+ *     Mindbody doesn't have alerts the team once (checkGiftCard; Spavia 7b9bb8d, 940969e);
+ *   - the note on the buyer's Mindbody profile is written here, never in the guest's request
+ *     (lib/giftCards/buyerNote.ts; Spavia 9339e8b).
  */
 const CONFIRM_GIVE_UP = 2 * 86400000;
 const GIVE_UP = 2 * 3600000;
@@ -124,6 +133,50 @@ export async function GET(req: NextRequest) {
       ]);
     } else if (!open) await dropGiftToConfirm(store, raw);
     results.push({ confirm: item.order.slice(0, 8), slug: item.slug, outcome });
+  }
+
+  // The buyer's own receipt: did it bounce? "unreachable" has alerted the team (once); a receipt
+  // not confirmed either way after 2 days just leaves the list
+  for (const { raw, item } of await receiptsToCheck(store)) {
+    if (Date.now() < item.at) continue;
+    let outcome: string;
+    try {
+      outcome = await checkReceiptBounced(store, item.order);
+    } catch {
+      outcome = "error";
+    }
+    if ((outcome !== "waiting" && outcome !== "error") || Date.now() - item.at > CONFIRM_GIVE_UP) await dropReceiptToCheck(store, raw);
+    results.push({ receipt: item.order.slice(0, 8), slug: item.slug, outcome });
+  }
+
+  // Is each new card there in Mindbody? Looked up 10 minutes after the sale (read-only), a few per run
+  let cardsChecked = 0;
+  for (const { raw, item } of await cardsToCheck(store)) {
+    if (Date.now() < item.at || cardsChecked >= 25) continue;
+    cardsChecked++;
+    let outcome: string;
+    try {
+      const card = await checkGiftCard(store, item.order);
+      outcome = card.outcome;
+      const name = giftSite(item.slug)?.name ?? item.slug;
+      if (card.outcome === "missing")
+        await alert(store, `gift-card-missing:${item.order}`, `Gift card at ${name}: Mindbody has no card for a website gift`, [
+          `A $${card.value} gift card purchased on the website at ${name} (order GIFT-${item.order.slice(0, 8).toUpperCase()}, Mindbody sale #${card.saleId}, card ${card.barcode}) was charged, but 10 minutes later Mindbody has no card under that number: its lookup says "not found or is not activated".`,
+          "Mindbody saved the card with no number (its sale screen shows Gift Card ID blank), or never created it, so the desk can't find the number that is in the guest's email. Send Mindbody support the sale and card number to put the number on the card, and ask the location to honor the value in the meantime. Don't return or void the sale: that refunds the buyer and cancels any holiday bonus.",
+        ]);
+    } catch {
+      outcome = "error: Mindbody could not be read";
+    }
+    // Checked once: only a lookup that failed is tried again, for 2 days at most
+    if (!outcome.startsWith("error") || Date.now() - item.at > CONFIRM_GIVE_UP) await dropCardToCheck(store, raw);
+    results.push({ cardCheck: item.order.slice(0, 8), slug: item.slug, outcome });
+  }
+
+  // The note on the buyer's Mindbody profile (who the gift went to, and the gift link): written here, a few per run
+  try {
+    for (const note of await runBuyerNotes(store)) if (note.outcome !== "wait") results.push({ buyerNote: note.order.slice(0, 8), outcome: note.outcome });
+  } catch {
+    /* next run */
   }
 
   // Released orders (nothing found after 3 minutes): watched for 24 h in case Mindbody lists the sale late

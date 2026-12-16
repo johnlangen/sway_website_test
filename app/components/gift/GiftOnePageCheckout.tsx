@@ -38,6 +38,7 @@ import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSugge
 import GiftDesignPicker from "./GiftDesignPicker";
 import GiftStickyActions from "./GiftStickyActions";
 import IssuedGift from "./IssuedGift";
+import { WEBSITE_SUPPORT } from "@/lib/giftCards/support";
 import GiftCardFields, { checkGiftCardFields, clearGiftCard, readGiftCard } from "./GiftCardFields";
 import useGiftValidation from "./useGiftValidation";
 import type { PublicGiftSite } from "./GiftCheckoutFlow";
@@ -99,7 +100,6 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
   const [customEntry, setCustomEntry] = useState(false);
   const [amountText, setAmountText] = useState<string | null>(null);
   const today = giftDate(site.timezone);
-  const help = site.phone ? `call ${site.name} at ${site.phone}` : `email ${site.name} at ${site.contactEmail}`;
   const [details, setDetails] = useState<GiftDetails>({
     productId: 0,
     amount: 200,
@@ -666,7 +666,15 @@ export default function GiftOnePageCheckout({ site, onFallback }: { site: Public
               {result.saleId && <p className="mt-2 text-sm">Order number: {result.saleId}</p>}
               {waiting && waitedLong && (
                 <p className="mt-4 text-sm" role="status">
-                  Still checking after 10 minutes. Please don’t buy again: {help} with reference {result.reference} and we’ll sort it out.
+                  Still checking after 10 minutes. Please don’t buy again. Email{" "}
+                    <a
+                      data-track="gift-support-email"
+                      className="underline underline-offset-4"
+                      href={`mailto:${WEBSITE_SUPPORT}?subject=${encodeURIComponent(`Gift card check ${result.reference}`)}`}
+                    >
+                      {WEBSITE_SUPPORT}
+                    </a>{" "}
+                    with reference {result.reference} and we’ll sort it out.
                 </p>
               )}
               {(result.state === "unconfirmed" || result.state === "pending" || result.deliveryCheckNeeded) && (

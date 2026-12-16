@@ -13,6 +13,12 @@
 //        { "action": "copy-bonus", … the same … }
 //        { "action": "fix-gift",   "order": "…", "name": "…", "email": "…", "date": "YYYY-MM-DD", "confirmed": "buyer", "typo": "ok", "preview": "…" }
 //        { "action": "fix-bonus",  "order": "…", "email": "…", "confirmed": "buyer", "typo": "ok", "preview": "…" }
+//        { "action": "fix-buyer",  "order": "…", "email": "…", "confirmed": "buyer", "typo": "ok", "preview": "…" }
+//          the BUYER's own address, only after their receipt bounced: the same receipt goes to the right
+//          address, and a bonus that was going to the buyer follows (same code).
+//        { "action": "note-backfill" }                 DRY RUN: counts the orders with no note on the buyer's
+//        { "action": "note-backfill", "run": "yes" }   Mindbody profile and lists their references; with
+//          run "yes" it queues them and the 5-minute job writes the notes (lib/giftCards/buyerNote.ts).
 //        { "action": "bounce-note" | "bonus-bounce-note", "order": "…", "preview": "…" }
 //          with preview: the note the buyer would get, to a staff address only. Without: the same
 //          check the site runs by itself (tells the buyer only if that email really bounced, once).
@@ -25,8 +31,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { OPS_COOKIE, opsKeyMatches } from "@/lib/ops/report";
 import { giftStore, GiftError } from "@/lib/giftCards/store";
 import { giftSite } from "@/lib/giftCards/sites";
-import { findGiftOrders, orderPrefix, resolveOrder } from "@/lib/giftCards/lookup";
-import { correctScheduledBonus, correctScheduledGift, sendBonusCopy, sendGiftCopy, staffAddress, type OpsOutcome, type OpsSendOptions } from "@/lib/giftCards/corrections";
+import { allGiftPurchases, findGiftOrders, orderPrefix, resolveOrder } from "@/lib/giftCards/lookup";
+import { backfillBuyerNotes } from "@/lib/giftCards/buyerNote";
+import { correctBuyerEmail, correctScheduledBonus, correctScheduledGift, sendBonusCopy, sendGiftCopy, staffAddress, type OpsOutcome, type OpsSendOptions } from "@/lib/giftCards/corrections";
 import { checkBonusBounced, confirmGiftDelivered, notifyBuyerBonusBounced, notifyBuyerBounced } from "@/lib/giftCards/delivery";
 
 export const runtime = "nodejs";
@@ -45,6 +52,8 @@ const FIELDS: Record<string, string[]> = {
   "copy-bonus": ["order", "email", ...SEND],
   "fix-gift": ["order", "name", "email", "date", ...SEND],
   "fix-bonus": ["order", "email", ...SEND],
+  "fix-buyer": ["order", "email", ...SEND],
+  "note-backfill": ["run"],
   "bounce-note": ["order", "preview"],
   "bonus-bounce-note": ["order", "preview"],
 };
@@ -106,6 +115,22 @@ export async function POST(req: NextRequest) {
   for (const k of Object.keys(b)) if (k !== "action" && !allowed.includes(k)) return bad(`Unknown field "${k.slice(0, 40)}" for ${action}. Nothing was done.`);
   try {
     if (action === "find") return await find(b);
+    if (action === "note-backfill") {
+      if (b.run !== undefined && b.run !== "yes") return bad(`run can only be "yes" (leave it out for a dry run). Nothing was done.`);
+      const out = await backfillBuyerNotes(giftStore(), await allGiftPurchases(), b.run === "yes");
+      return NextResponse.json(
+        {
+          ok: true,
+          ...out,
+          message: out.off
+            ? "Notes on the buyer's profile are switched off (GIFT_BUYER_NOTE=off). Nothing was queued."
+            : out.dryRun
+              ? `Dry run: ${out.toAdd.length} of ${out.purchased} purchased orders have no note on the buyer's Mindbody profile (${out.alreadyWritten} have one, ${out.waiting} are waiting). Nothing was written. Send run: "yes" to queue them.`
+              : `${out.queued} orders queued. The 5-minute job writes the notes, about 20 per run.`,
+        },
+        { headers },
+      );
+    }
 
     for (const k of allowed) if (b[k] !== undefined && typeof b[k] !== "string") return bad(`"${k}" must be text. Nothing was done.`);
     const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string).trim() : "");
@@ -153,7 +178,10 @@ export async function POST(req: NextRequest) {
     let out: OpsOutcome;
     if (action === "copy-gift") out = await sendGiftCopy(store, order, s("email") || undefined, o);
     else if (action === "copy-bonus") out = await sendBonusCopy(store, order, s("email") || undefined, o);
-    else if (action === "fix-bonus") {
+    else if (action === "fix-buyer") {
+      if (!s("email")) return bad("Give the buyer's corrected email address. Nothing was done.");
+      out = await correctBuyerEmail(store, order, s("email"), o);
+    } else if (action === "fix-bonus") {
       if (!s("email")) return bad("Give the corrected email address. Nothing was done.");
       out = await correctScheduledBonus(store, order, s("email"), o);
     } else {

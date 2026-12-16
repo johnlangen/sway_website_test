@@ -6,9 +6,10 @@
  * again. The real charge waits up to 45 s (Mindbody finished Spavia gift sales 35-45 s after they
  * were sent, 10/19); every other call gives up sooner.
  */
+import { randomInt } from "crypto";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { GiftError } from "./store";
-import type { GiftSite } from "./sites";
+import { WEBSITE_SUPPORT, type GiftSite } from "./sites";
 
 const BASE = "https://api.mindbodyonline.com/public/v6";
 type Row = Record<string, unknown>;
@@ -129,7 +130,7 @@ export async function addBuyer(
   const c = r.Client as Row | undefined;
   // Mindbody can answer 200 with the names dropped (lib add-client-with-card, May 2026)
   if (!c?.Id || !String(c.FirstName ?? "").trim() || !String(c.LastName ?? "").trim())
-    throw new GiftError("profile", "We couldn't save your details. Please try again, or call the spa.", 409);
+    throw new GiftError("profile", `We couldn't save your details. Please try again, or email ${WEBSITE_SUPPORT} if it keeps happening.`, 409);
   return String(c.Id);
 }
 
@@ -180,4 +181,102 @@ export async function giftSaleSince(site: GiftSite, clientId: string, since: num
   const balance = await giftCardBalance(site, cards[0].barcode);
   if (balance !== value) return null;
   return { saleId: cards[0].saleId as number, barcode: cards[0].barcode, value: balance, amount };
+}
+
+// ---------------------------------------------------------------- the card's own number (12/15/2026)
+/**
+ * A staff read kept as Mindbody's own text, for the one answer whose number formatting carries
+ * meaning (the Spavia site's staffText, 940969e). Reads only; never retried here.
+ */
+async function mbText(site: GiftSite, path: string, params: Record<string, string>): Promise<string> {
+  const token = await getMindbodyStaffToken(site.siteId);
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "Api-Key": process.env.MINDBODY_API_KEY!, SiteId: site.siteId, Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  const body = await res.text();
+  if (!res.ok) throw new GiftError("upstream", "The spa's system didn't answer as expected.", 503);
+  return body;
+}
+
+/**
+ * Whether this location's Mindbody has a card under the number (the Spavia site's giftCardExists,
+ * 940969e, 12/2/2026). Its balance lookup answers $0 for a number it doesn't have, but writes it 0.0,
+ * where a real card at $0 reads 0.00: checked there against Mindbody's own lookup ("not found or is
+ * not activated" vs "Balance: $0.00"), and the 0.0 for an unknown number read at all four Sway sites
+ * on 12/15/2026. Undefined when the answer reads neither way. Read-only.
+ */
+export async function giftCardExists(site: GiftSite, barcode: string): Promise<boolean | undefined> {
+  const body = await mbText(site, "/sale/giftcardbalance", { barcodeId: barcode });
+  let r: { BarcodeId?: unknown };
+  try {
+    r = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const amount = body.match(/"RemainingBalance"\s*:\s*(\d+(?:\.\d+)?)/)?.[1];
+  if (!r || r.BarcodeId !== barcode || !amount) return undefined;
+  if (amount === "0.0") return false;
+  return /^\d+\.\d\d$/.test(amount) ? true : undefined;
+}
+
+/** On unless GIFT_CARD_NUMBERING=mindbody in Vercel: then Mindbody numbers every card, as before 12/15/2026 */
+export const cardNumberingOn = () => process.env.GIFT_CARD_NUMBERING !== "mindbody";
+
+/**
+ * The new card's number (the Spavia site's newBarcode, 940969e). A card Mindbody numbers itself is
+ * now and then saved with no number at all, so the guest's card can't be found at the desk: 21 of
+ * ~2,800 website cards at the Spavia spas (10/18 to 12/2), none of ~7,000 numbered at the desk. So
+ * the website numbers it: 12 random digits no card at this location has, checked first, since
+ * Mindbody reloads an existing card given its number. Undefined (Mindbody numbers it, as before)
+ * when the lookup can't tell, after three numbers in use, or with the switch off. Never throws.
+ */
+export async function newBarcode(site: GiftSite): Promise<string | undefined> {
+  if (!cardNumberingOn()) return undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const barcode = String(randomInt(100_000_000_000, 1_000_000_000_000));
+    const exists = await giftCardExists(site, barcode).catch(() => undefined);
+    if (exists === false) return barcode;
+    if (exists === undefined) return undefined;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------- a note on the buyer's profile (12/15/2026)
+const noteTypes = new Map<string, { id: number; at: number }>();
+
+/**
+ * The contact log type a gift note is filed under at this site, or undefined when it has none that
+ * fits. Mindbody requires a type and has none for gifts. The Spavia spas use "Recommendations"
+ * (spelled "Reccomendations" at one site: f9613c2, 56 notes silently never written) or "Guest
+ * Requests". Sway's four gift sites have neither: each has Orientation, Billing, Upsell, Notes,
+ * SalesFollowupTask and LeadNote (read 12/15/2026), so here it is "Notes". Never Billing, Upsell or
+ * the sales and lead types, which feed the desk's follow-up lists. Read-only.
+ */
+export async function contactLogType(site: GiftSite): Promise<number | undefined> {
+  const known = noteTypes.get(site.siteId);
+  if (known && Date.now() - known.at < 3600000) return known.id;
+  const r = await mb(site, "/client/contactlogtypes", { params: { limit: "50" } });
+  const all = (Array.isArray(r.ContactLogTypes) ? r.ContactLogTypes : []) as { Id?: unknown; Name?: unknown }[];
+  const named = (re: RegExp) => all.find((t) => re.test(String(t?.Name ?? "").trim()) && Number.isSafeInteger(t?.Id) && (t.Id as number) > 0);
+  const id = (named(/rec+om+endation/i) || named(/guest request/i) || named(/^notes?$/i))?.Id as number | undefined;
+  if (id) noteTypes.set(site.siteId, { id, at: Date.now() });
+  return id;
+}
+
+/**
+ * A dated entry on the buyer's Contact Logs tab (the Spavia site's logOnBuyer, 9339e8b). The text is
+ * HTML (5a5ac81). GiftError "contact_log" when the site has no type to file it under: nothing is
+ * written. Not retried here (buyerNote.ts decides).
+ */
+export async function logOnBuyer(site: GiftSite, clientId: string, text: string): Promise<number> {
+  const typeId = await contactLogType(site);
+  if (!typeId) throw new GiftError("contact_log", "No contact log type for gift notes.", 409);
+  await mb(site, "/client/addcontactlog", {
+    body: { ClientId: clientId, ContactMethod: "Email", ContactName: "Sway website", Text: text, Types: [{ Id: typeId, SubTypes: [] }], Test: false },
+  });
+  return typeId;
 }

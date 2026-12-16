@@ -31,8 +31,10 @@ import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
 import { bonusCodeForCard, issueBonusCode } from "./bonus";
 import { recordServerError } from "@/lib/ops/record";
 import { alert } from "./alerts";
+import { queueBuyerNote } from "./buyerNote";
+import { giftCardBalance, giftCardExists } from "./mindbody";
 import { RECORD_TTL, type GiftResult, type PurchaseRecord } from "./checkout";
-import { bookPath, giftCheckoutPath, giftReach, giftSite, publicOrigin, type GiftSite } from "./sites";
+import { bookPath, giftCheckoutPath, giftReach, giftSite, publicOrigin, WEBSITE_SUPPORT, type GiftSite } from "./sites";
 
 export type IssuedGift = {
   slug: string;
@@ -64,11 +66,27 @@ export type Delivery = {
 
 export const FROM = "Sway Wellness <contact@swaywellnessspa.com>";
 export const BAD_EVENTS = ["bounced", "failed", "suppressed", "canceled"];
+/** The address itself is bad (a cancelled email is not a bounce) */
+const BOUNCED_EVENTS = ["bounced", "failed", "suppressed"];
 /** Resend events that mean the recipient's mail server has it */
 export const ARRIVED_EVENTS = ["delivered", "opened", "clicked", "complained"];
 
 /** A gift email to check once it has gone out (the reconcile job reads this list) */
 export type GiftToConfirm = { order: string; slug: string; at: number };
+/** A buyer's receipt to check once it has gone out (checkReceiptBounced; its own list, "receipt-checks") */
+export type ReceiptToCheck = { order: string; slug: string; at: number };
+const RECEIPT_CHECKS = "receipt-checks";
+/** A card to look up in Mindbody after the sale (checkGiftCard; its own list, "card-checks") */
+export type CardToCheck = { order: string; slug: string; at: number };
+const CARD_CHECKS = "card-checks";
+/** The card is looked up this long after the sale (the Spavia site's 7b9bb8d) */
+export const CARD_CHECK_AFTER = 10 * 60000;
+
+/**
+ * Where the site writes to the buyer: the address the purchase was made under, unless staff
+ * corrected it after it bounced (corrections.ts correctBuyerEmail).
+ */
+export const buyerAddress = (r: Pick<PurchaseRecord, "email" | "buyerEmail">) => (r.buyerEmail || r.email).trim().toLowerCase();
 const CONFIRM_LIST = "confirm";
 /** A gift sent right away is checked this long after: enough for a bad address to bounce */
 export const CONFIRM_AFTER = 2 * 60000;
@@ -76,7 +94,7 @@ export const CONFIRM_AFTER = 2 * 60000;
 export async function giftAccess(store: GiftStore, token: string): Promise<IssuedGift> {
   if (!/^[a-f0-9]{64}$/.test(token)) throw new GiftError("gift", "This gift link isn't valid.", 404);
   const gift = await store.get<IssuedGift>(`issued:${sha256(token)}`);
-  if (!gift) throw new GiftError("gift", "This gift link isn't available. Please contact the spa and we'll resend it.", 404);
+  if (!gift) throw new GiftError("gift", `This gift link isn't available. Please email ${WEBSITE_SUPPORT} and we'll resend it.`, 404);
   return gift;
 }
 
@@ -266,7 +284,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     sendOnce(store, `receipt:${order}`, {
       from: FROM,
       reply_to: site.contactEmail,
-      to: [r.email],
+      to: [buyerAddress(r)],
       tags: [{ name: "type", value: "gift-receipt" }],
       ...rEmail,
     }),
@@ -289,7 +307,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
   try {
     const lines = [
       `A ${money(r.receipt.value)} gift card was purchased on the website for ${site.name}.`,
-      `From: ${q.sender} (${r.email})`,
+      `From: ${q.sender} (${buyerAddress(r)})`,
       `To: ${q.recipient} (${q.recipientEmail}), ${q.scheduledAt ? `scheduled for ${deliveryLabel}` : "sent right away"}`,
       `Paid: ${money(r.receipt.amount)} · Mindbody sale #${r.receipt.saleId}`,
       ...(bonus ? [`Holiday bonus (free ${HOLIDAY_BONUS.treatment}): to ${bonus.name} (${bonus.email}), ${bonusWhen}${bonusCode ? `. Code ${bonusCode}, look it up in Atlas under Holiday Bonus` : ""}`] : []),
@@ -300,7 +318,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     const deskLine = "View, download or print the gift card (to pass it on if the recipient's email was wrong):";
     const deskNote = await sendOnce(store, `spa-notice:${order}`, {
       from: FROM,
-      reply_to: r.email,
+      reply_to: buyerAddress(r),
       to: [site.contactEmail],
       tags: [{ name: "type", value: "gift-spa-notice" }],
       subject: `Online gift card: ${money(r.receipt.value)} for ${q.recipient}`,
@@ -310,6 +328,29 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
     deskNotePending = !deskNote?.id && deskNote?.state !== "needs_help";
   } catch {
     /* a note for the desk never holds up the guest's gift */
+  }
+  // Who the gift went to, on the buyer's Mindbody profile, with the gift link (buyerNote.ts; the
+  // Spavia site's 9339e8b + 51a5375). Only queued here: the reconcile job writes it, so a slow or
+  // failing Mindbody never holds up the guest or an email.
+  await queueBuyerNote(store, order).catch(() => false);
+  // The card itself is looked up in Mindbody 10 minutes after the sale (checkGiftCard; the Spavia
+  // site's 7b9bb8d: on 11/30 four website cards there were charged and given a number Mindbody had
+  // no card under, and the spa only found out when the guest came in)
+  try {
+    if (await store.put(`card-check:${order}`, { queuedAt: Date.now() }, RECORD_TTL, true))
+      await store.sadd(CARD_CHECKS, JSON.stringify({ order, slug: site.slug, at: Date.now() + CARD_CHECK_AFTER } satisfies CardToCheck));
+  } catch {
+    /* the sale and the gift are not affected */
+  }
+  // The buyer's own receipt is checked too (12/15/2026): if their address is bad, nothing the site
+  // sends them arrives, and a person has to reach them (checkReceiptBounced)
+  if (receipt?.id) {
+    try {
+      if (await store.put(`receipt-check:${order}`, 1, RECORD_TTL, true))
+        await store.sadd(RECEIPT_CHECKS, JSON.stringify({ order, slug: site.slug, at: Date.now() + CONFIRM_AFTER } satisfies ReceiptToCheck));
+    } catch {
+      /* the gift's own delivery check reads the receipt as well */
+    }
   }
   // Once the gift email is with Resend, it goes on the list the reconcile job checks after it's due
   if (delivery?.id) {
@@ -333,7 +374,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
   if (bonusStuck)
     await alert(store, `gift-bonus:${order}`, `Holiday bonus not delivered (${site.name})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${bonusStuck}.`,
-      `The gift card itself is fine. The buyer (${r.email}) was promised a free ${site.name} holiday bonus for ${bonus!.name} (${bonus!.email})${bonusCode ? `, code ${bonusCode}` : ""}. Opening the gift's status retries it; the same card keeps the same code.`,
+      `The gift card itself is fine. The buyer (${buyerAddress(r)}) was promised a free ${site.name} holiday bonus for ${bonus!.name} (${bonus!.email})${bonusCode ? `, code ${bonusCode}` : ""}. Opening the gift's status retries it; the same card keeps the same code.`,
     ]);
   const bonusPending = Boolean(bonus) && (!bonusCode || (!bonusDelivery?.id && bonusDelivery?.state !== "needs_help"));
   // A paid gift whose email can't go out needs a person
@@ -345,7 +386,7 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
   if (stuck.length)
     await alert(store, `gift-email:${order}`, `Gift card email not delivered (${site.name})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${stuck.join("; ")}.`,
-      `The gift card is purchased in Mindbody. Email the buyer (${r.email}) the gift link, or ask for a new recipient address: ${giftUrl}`,
+      `The gift card is purchased in Mindbody. Email the buyer (${buyerAddress(r)}) the gift link, or ask for a new recipient address: ${giftUrl}`,
     ]);
   const deliveryCheckNeeded = (!delivery?.id && delivery?.state !== "needs_help") || (!receipt?.id && receipt?.state !== "needs_help") || bonusPending;
   // An email still not out is retried by the reconcile job even after the guest leaves
@@ -366,24 +407,24 @@ export async function fulfillGift(store: GiftStore, order: string): Promise<Gift
             ? "Your purchase includes a free holiday bonus treatment. Its code is still being prepared: use “Check email delivery” below to check again."
             : bonusDelivery?.id
               ? `Holiday bonus: the code for a free ${site.name} treatment is ${bonusLater ? `scheduled for ${giftDeliveryLabel(bonus.date, true, site.zone)}` : "on its way"} to ${bonus.email}.`
-              : `Holiday bonus: the code for a free ${site.name} treatment hasn't been emailed yet. Use “Check email delivery” below, or contact ${site.name}.`,
+              : `Holiday bonus: the code for a free ${site.name} treatment hasn't been emailed yet. Use “Check email delivery” below, or email ${WEBSITE_SUPPORT} if it keeps happening.`,
         }
       : {}),
     buyerReceipt: receipt?.id
       ? "Your receipt is on its way to your email."
       : receipt?.state === "needs_help"
-        ? `Your receipt email didn't send, but your gift card is purchased. Contact ${site.name} if you need a copy.`
+        ? `Your receipt email didn't send, but your gift card is purchased. Email ${WEBSITE_SUPPORT} if you need a copy.`
         : "Your receipt email is still sending. Use “Check email delivery” below to check again.",
     delivery: delivery?.id
       ? BAD_EVENTS.includes(delivery.lastEvent || "")
-        ? `Your gift is ready, but the email to ${q.recipientEmail} bounced. Download the gift below to share it yourself, or contact ${site.name} and we'll resend it.`
+        ? `Your gift is ready, but the email to ${q.recipientEmail} bounced. Download the gift below to share it yourself, or email ${WEBSITE_SUPPORT} and we'll resend it.`
         : ARRIVED_EVENTS.includes(delivery.lastEvent || "")
           ? `Gift email delivered to ${q.recipientEmail}.`
           : scheduled
             ? `Gift email scheduled for ${deliveryLabel} to ${q.recipientEmail}.`
             : `Gift email on its way to ${q.recipientEmail}.`
       : delivery?.state === "needs_help"
-        ? `Your gift is ready, but its email didn't send. Download it below to share it yourself, or contact ${site.name} and we'll resend it.`
+        ? `Your gift is ready, but its email didn't send. Download it below to share it yourself, or email ${WEBSITE_SUPPORT} and we'll resend it.`
         : "Your gift is ready. Its email isn't confirmed yet: use “Check email delivery” below to check again.",
   };
 }
@@ -399,6 +440,100 @@ export async function giftsToConfirm(store: GiftStore): Promise<{ raw: string; i
   });
 }
 export const dropGiftToConfirm = (store: GiftStore, raw: string) => store.srem(CONFIRM_LIST, raw);
+
+// ---------------------------------------------------------------- is the card there in Mindbody?
+export async function cardsToCheck(store: GiftStore): Promise<{ raw: string; item: CardToCheck }[]> {
+  return (await store.smembers(CARD_CHECKS)).flatMap((raw) => {
+    try {
+      return [{ raw, item: JSON.parse(raw) as CardToCheck }];
+    } catch {
+      return [];
+    }
+  });
+}
+export const dropCardToCheck = (store: GiftStore, raw: string) => store.srem(CARD_CHECKS, raw);
+export type CardCheck = { outcome: "ok" | "missing" | "gone"; saleId?: number; barcode?: string; value?: number; balance?: number };
+
+/**
+ * Is the card there in Mindbody? (the Spavia site's checkGiftCard, 7b9bb8d + 940969e.) Mindbody
+ * answers $0 for a number it has no card for, so a new card reading $0 was never created, or was
+ * saved with no number (its sale screen shows Gift Card ID blank). $0 is also a card already spent
+ * (Pleasant Hill 12/2: at the desk 9 minutes after it was bought): only the first is "missing";
+ * when Mindbody's answer can't tell the two apart it is reported as missing, to be looked at.
+ * Read-only: two lookups, nothing written in Mindbody. The result is kept for the staff lookup.
+ */
+export async function checkGiftCard(store: GiftStore, order: string): Promise<CardCheck> {
+  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
+  const site = r && giftSite(r.gift.slug);
+  if (!r?.receipt?.barcode || r.result.state !== "purchased" || !site) return { outcome: "gone" };
+  const { saleId, barcode, value } = r.receipt;
+  const balance = await giftCardBalance(site, barcode);
+  const missing = balance === 0 && value > 0 && (await giftCardExists(site, barcode).catch(() => undefined)) !== true;
+  const outcome = missing ? "missing" : "ok";
+  await store.put(`card-check:${order}`, { checkedAt: Date.now(), outcome, balance }, RECORD_TTL).catch(() => false);
+  return { outcome, saleId, barcode, value, balance };
+}
+
+// ---------------------------------------------------------------- the buyer's own address
+export async function receiptsToCheck(store: GiftStore): Promise<{ raw: string; item: ReceiptToCheck }[]> {
+  return (await store.smembers(RECEIPT_CHECKS)).flatMap((raw) => {
+    try {
+      return [{ raw, item: JSON.parse(raw) as ReceiptToCheck }];
+    } catch {
+      return [];
+    }
+  });
+}
+export const dropReceiptToCheck = (store: GiftStore, raw: string) => store.srem(RECEIPT_CHECKS, raw);
+/** A receipt sent again to a corrected address is checked a couple of minutes later, like the first */
+export const noteReceiptToCheck = (store: GiftStore, order: string, slug: string) =>
+  store.sadd(RECEIPT_CHECKS, JSON.stringify({ order, slug, at: Date.now() + CONFIRM_AFTER } satisfies ReceiptToCheck));
+/**
+ * The buyer's receipt, as the mail service has it now. With an id on record sendOnce only reads the
+ * status: it never sends.
+ */
+async function receiptStatus(store: GiftStore, order: string): Promise<{ state: "none" | "waiting" | "ok" | "bounced"; event: string; to: string }> {
+  const stored = await store.get<Delivery>(`receipt:${order}`);
+  if (!stored?.id || !stored.payload) return { state: "none", event: "", to: "" };
+  const now = (await sendOnce(store, `receipt:${order}`, stored.payload).catch(() => null)) ?? stored;
+  const event = now.lastEvent || "";
+  const to = String((now.payload?.to as string[] | undefined)?.[0] || "")
+    .trim()
+    .toLowerCase();
+  return { state: BOUNCED_EVENTS.includes(event) ? "bounced" : ARRIVED_EVENTS.includes(event) ? "ok" : "waiting", event, to };
+}
+
+/**
+ * Did the buyer's own receipt bounce? (12/15/2026, John: "what does spavia do when the receipt one
+ * bounces itself???" Neither site checked. The case: a buyer whose own address was bad, so the
+ * receipt and a bonus kept for themselves both bounced, and the alert said "the buyer has been
+ * emailed the gift link, nothing to do".) A bad buyer address means NOTHING the site sends the buyer
+ * arrives, so the team is alerted, once per order and address, to reach the buyer another way.
+ *   "unreachable"  the receipt bounced, failed or was suppressed (alerted)
+ *   "ok"           it reached the buyer's mail server
+ *   "waiting"      not confirmed either way yet
+ *   "none"         no receipt has gone out
+ */
+export async function checkReceiptBounced(store: GiftStore, order: string): Promise<"none" | "waiting" | "ok" | "unreachable"> {
+  const r = await store.get<PurchaseRecord>(`purchase:${order}`);
+  if (!r?.receipt || r.result.state !== "purchased") return "none";
+  const receipt = await receiptStatus(store, order);
+  if (receipt.state !== "bounced") return receipt.state;
+  const site = giftSite(r.gift.slug) as GiftSite;
+  const to = receipt.to || buyerAddress(r);
+  // Once per order and address: a corrected address that bounces too is said again
+  if ((await store.get<string>(`buyer-unreachable:${order}`)) === to) return "unreachable";
+  await store.put(`buyer-unreachable:${order}`, to, RECORD_TTL);
+  const bonus = r.gift.giftBonus;
+  const bonusToBuyer = Boolean(bonus && bonus.email.trim().toLowerCase() === to);
+  await alert(store, `gift-buyer-unreachable:${order}`, `Gift card: the buyer's own email address is bad, a person must reach them (${site.name})`, [
+    `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId} at ${site.name}: the buyer's receipt to ${to} ${receipt.event}.`,
+    `The buyer's own address is bad. Nothing the website sends the buyer reached them: not the receipt, not a "your gift didn't arrive" note${bonusToBuyer ? ", and not the holiday bonus code, which was going to this same address" : ", and not any later note"}. The website can't tell them.`,
+    `A person has to reach the buyer (${r.gift.sender}). Their Mindbody client profile on sale #${r.receipt.saleId} may have a phone number. Ask for the right email address.`,
+    `Then open Gift cards on https://swaywellnessspa.com/ops/, find ${r.result.reference} and use "Correct the buyer's email" (tick that the buyer confirmed it): the same receipt goes to the right address${bonusToBuyer ? ", and so does the holiday bonus email with the same code" : ""}. If the gift email bounced too, correct its address there as well. The gift card itself is purchased in Mindbody and is fine.`,
+  ]);
+  return "unreachable";
+}
 
 /**
  * A gift email, checked after it was due (the reconcile job, every 5 minutes until settled):
@@ -424,22 +559,34 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
   const giftUrl = `${publicOrigin()}${giftCheckoutPath(site.slug)}#gift=${r.token}`;
   const shell = (paragraphs: string[]) => `<div style="max-width:560px;margin:0 auto;padding:32px 24px;font:15px/1.6 Helvetica,Arial,sans-serif;color:#113D33">${paragraphs.map((p) => `<p>${p}</p>`).join("")}</div>`;
 
+  // The buyer's own receipt, in the same pass: a buyer whose address is bad can't be told anything
+  const buyerBad = (await checkReceiptBounced(store, order).catch(() => "none")) === "unreachable";
+
   if (BAD_EVENTS.includes(giftEvent) || BAD_EVENTS.includes(bonusEvent)) {
     const giftBad = BAD_EVENTS.includes(giftEvent);
     const bonusBad = BAD_EVENTS.includes(bonusEvent);
-    // The buyer first (so the alert can say what they already have), then the team
-    const giftTold = giftBad ? await notifyBuyerBounced(store, order).catch(() => false) : false;
+    // The buyer first (so the alert can say what they already have), then the team. A note to a
+    // buyer whose own address bounced would bounce too: none is sent, and the alert says so.
+    const giftTold = giftBad && !buyerBad ? await notifyBuyerBounced(store, order).catch(() => false) : false;
     // The bonus code: in the gift's note when both went to the same address, else in a note of its own
-    const bonusTold = bonusBad ? await notifyBuyerBonusBounced(store, order).catch(() => false) : false;
+    const bonusTold = bonusBad && !buyerBad ? await notifyBuyerBonusBounced(store, order).catch(() => false) : false;
     const what = [giftBad && `the gift email to ${q.recipientEmail} ${giftEvent}`, bonusBad && `the holiday bonus email to ${q.giftBonus?.email} ${bonusEvent}`].filter(Boolean).join("; ");
     const bonusLine = !bonusBad
       ? ""
       : bonusTold
-        ? ` The buyer${giftBad ? "" : ` (${r.email})`} also has the holiday bonus code to forward. To send it to a corrected address yourself, use Gift cards on /ops/.`
-        : ` The buyer does not have the bonus code (it went to their own address, or the note didn't send): ask the buyer (${r.email}) for a working address, then send it from Gift cards on /ops/ or read them the code from Atlas (Holiday Bonus).`;
+        ? ` The buyer${giftBad ? "" : ` (${buyerAddress(r)})`} also has the holiday bonus code to forward. To send it to a corrected address yourself, use Gift cards on /ops/.`
+        : ` The buyer does not have the bonus code (it went to their own address, or the note didn't send): ask the buyer (${buyerAddress(r)}) for a working address, then send it from Gift cards on /ops/ or read them the code from Atlas (Holiday Bonus).`;
+    if (buyerBad) {
+      await alert(store, `gift-bounced:${order}`, `Gift card email not delivered, and the buyer could not be reached (${site.name})`, [
+        `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${what}.`,
+        `The buyer could NOT be told: their own address (${buyerAddress(r)}) bounced as well, so no note from the website reaches them. The buyer has not been emailed the gift link${bonusBad ? " or the bonus code" : ""}.`,
+        `A person has to reach the buyer (their Mindbody client profile on the sale may have a phone number), then correct the addresses from Gift cards on /ops/: the buyer's own first, then the ${giftBad ? "gift" : "bonus"}. The gift card is purchased in Mindbody: ${giftUrl}`,
+      ]);
+      return "failed";
+    }
     await alert(store, `gift-bounced:${order}`, `Gift card email not delivered (${site.name})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: ${what}.`,
-      `The gift card is purchased in Mindbody.${giftBad ? ` The buyer (${r.email}) ${giftTold ? "has been emailed" : "should have been emailed (the note didn't send: check)"} the gift link to forward to the right address, so there is nothing to do unless they reply: ${giftUrl}` : ""}${bonusLine}`,
+      `The gift card is purchased in Mindbody.${giftBad ? ` The buyer (${buyerAddress(r)}) ${giftTold ? "has been emailed" : "should have been emailed (the note didn't send: check)"} the gift link to forward to the right address, so there is nothing to do unless they reply: ${giftUrl}` : ""}${bonusLine}`,
     ]);
     return "failed";
   }
@@ -456,7 +603,7 @@ export async function confirmGiftDelivered(store: GiftStore, order: string): Pro
   const notice = await sendOnce(store, `delivered:${order}`, {
     from: FROM,
     reply_to: site.contactEmail,
-    to: [r.email],
+    to: [buyerAddress(r)],
     tags: [{ name: "type", value: "gift-delivered" }],
     subject: `Your gift to ${q.recipient} was delivered`,
     text: lines.join("\n\n"),
@@ -524,7 +671,7 @@ export async function notifyBuyerBounced(store: GiftStore, order: string, previe
     logoUrl: `${publicOrigin()}/gift-cards/sway-logo-white.png`,
     lateSince: late ? new Date(r.startedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: site.timezone }) : undefined,
   });
-  const payload = { from: FROM, reply_to: site.contactEmail, to: [r.email], tags: [{ name: "type", value: "gift-bounced" }], ...note };
+  const payload = { from: FROM, reply_to: site.contactEmail, to: [buyerAddress(r)], tags: [{ name: "type", value: "gift-bounced" }], ...note };
   if (previewTo) return sendPreview(payload, previewTo);
   await store.put(`resend-token:${sha256(r.token)}`, order, RECORD_TTL);
   // One notice per bounced address: if a corrected address bounces too, the buyer hears again.
@@ -555,7 +702,7 @@ export async function notifyBuyerBonusBounced(store: GiftStore, order: string, p
     .trim()
     .toLowerCase();
   if (!previewTo && (await store.get<string>(`bonus-covered:${order}`)) === to) return true;
-  if (!previewTo && to === r.email.trim().toLowerCase()) return false;
+  if (!previewTo && to === buyerAddress(r)) return false;
   const name = r.gift.giftBonus?.name || r.gift.recipient;
   const lead = `The email with the holiday bonus code for ${name} bounced (${to}). The address may have a typo. Forward this email to ${name} at the right address: the code below is theirs.`;
   const help = "Questions? Just reply to this email.";
@@ -563,7 +710,7 @@ export async function notifyBuyerBonusBounced(store: GiftStore, order: string, p
   const payload = {
     from: FROM,
     reply_to: site.contactEmail,
-    to: [r.email],
+    to: [buyerAddress(r)],
     tags: [{ name: "type", value: "gift-bonus-bounced" }],
     subject: `Your holiday bonus for ${name} didn't reach their inbox`,
     text: `${lead}\n\n${help}\n\n---\n\n${String(sent.payload.text ?? "")}`,
@@ -588,7 +735,7 @@ export async function checkBonusBounced(store: GiftStore, order: string): Promis
 
 // ---------------------------------------------------------------- a bounced gift, sent again
 const RESEND_LIMIT = 3;
-const BOUNCED = ["bounced", "failed", "suppressed"];
+const BOUNCED = BOUNCED_EVENTS;
 
 /**
  * Whether the gift page should offer "send it to a different email" (the Spavia site's 12/9 change,
@@ -624,14 +771,22 @@ export async function resendBouncedGift(store: GiftStore, token: string, rawEmai
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 254) throw new GiftError("email", "Enter a valid email address.");
   if (to === offer.bouncedEmail.trim().toLowerCase()) throw new GiftError("email", "That's the address that bounced. Check it for a typo.");
   const { order, record: r, sent } = offer;
+  // An address this gift was already sent to again, and that bounced too (A, then B, then A, then
+  // B): its send record exists, so nothing would go out and the page would still say "sent"
+  // (12/15/2026, confirmed by test; the Spavia site has the same gap). Say so, and it uses no try.
+  // A record made in the last minute is the same request arriving twice: that one goes on.
+  const fixKey = `delivery:${order}:fix:${sha256(to).slice(0, 16)}`;
+  const earlier = await store.get<Delivery>(fixKey);
+  if (earlier?.id && earlier.id !== sent.id && Date.now() - earlier.firstAttempt > 60000)
+    throw new GiftError("email", "We already sent this gift to that address. Check it for a typo, or use a different address.");
   if ((await store.incr(`resend-count:${order}`, RECORD_TTL)) > RESEND_LIMIT) throw new GiftError("gift", "This gift can't be sent again from here. Reply to the bounce email and we'll help.", 409);
   const { scheduled_at: _was, ...payload } = sent.payload;
-  const again = await sendOnce(store, `delivery:${order}:fix:${sha256(to).slice(0, 16)}`, { ...payload, to: [to] });
+  const again = await sendOnce(store, fixKey, { ...payload, to: [to] });
   if (!again?.id) {
     const site = giftSite(r.gift.slug);
     await alert(store, `gift-resend:${order}`, `Gift card: a resend to a corrected address didn't send (${site?.name ?? r.gift.slug})`, [
       `Order ${r.result.reference}, Mindbody sale #${r.receipt!.saleId}: the ${by === "buyer" ? "buyer" : "team"} asked to send the bounced gift to ${to}, and the email didn't go out.`,
-      `The gift card is purchased in Mindbody. Send the buyer (${r.email}) the gift link to share: ${publicOrigin()}${giftCheckoutPath(r.gift.slug)}#gift=${r.token}`,
+      `The gift card is purchased in Mindbody. Send the buyer (${buyerAddress(r)}) the gift link to share: ${publicOrigin()}${giftCheckoutPath(r.gift.slug)}#gift=${r.token}`,
     ]);
     throw new GiftError("gift", "We couldn't send it just now. Reply to the bounce email and we'll send it for you.", 502);
   }

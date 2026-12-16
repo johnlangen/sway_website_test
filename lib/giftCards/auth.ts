@@ -9,7 +9,7 @@
 import { randomInt, randomUUID, timingSafeEqual } from "crypto";
 import { GiftError, sha256, type GiftStore } from "./store";
 import { isValidEmail, normalizeEmail } from "./catalog";
-import type { GiftSite } from "./sites";
+import { WEBSITE_SUPPORT, type GiftSite } from "./sites";
 
 export type GiftSession = {
   id: string;
@@ -42,7 +42,7 @@ export async function beginVerification(store: GiftStore, site: GiftSite, rawEma
   if (!(await store.put(`code-cooldown:${sha256(site.slug + email)}`, 1, 30, true)))
     throw new GiftError("rate_limit", "Please wait 30 seconds before requesting another code.", 429);
   if ((await limited(store, `email:${sha256(email)}`, 5)) || (await limited(store, `ip:${sha256(ip)}`, 20)))
-    throw new GiftError("rate_limit", "Too many codes requested. Please try again in an hour, or call the spa.", 429);
+    throw new GiftError("rate_limit", `Too many codes requested. Please try again in an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
   const id = randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await store.put(`challenge:${id}`, { email, slug: site.slug, digest: sha256(id + code), expires: Date.now() + CODE_TTL * 1000 } satisfies Challenge, CODE_TTL);

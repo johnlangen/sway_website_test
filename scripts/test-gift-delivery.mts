@@ -8,8 +8,10 @@ process.env.RESEND_API_KEY = "test";
 process.env.OPS_KEY = "test-ops-key-0123456789abcdef0123";
 for (const k of Object.keys(process.env)) if (/^(KV_|UPSTASH_|OPS_KV_|BONUS_|VERCEL)/.test(k)) delete process.env[k];
 const { giftStore, sha256 } = await import("../lib/giftCards/store");
-const { fulfillGift, confirmGiftDelivered, giftsToConfirm } = await import("../lib/giftCards/delivery");
-const { sendGiftCopy, sendBonusCopy, correctScheduledGift, correctScheduledBonus, opsLogFor, COPY_LIMIT } = await import("../lib/giftCards/corrections");
+const { fulfillGift, confirmGiftDelivered, giftsToConfirm, receiptsToCheck, checkReceiptBounced, resendBouncedGift, giftResendFor } = await import("../lib/giftCards/delivery");
+const { sendGiftCopy, sendBonusCopy, correctScheduledGift, correctScheduledBonus, correctBuyerEmail, opsLogFor, COPY_LIMIT } = await import("../lib/giftCards/corrections");
+const { alert } = await import("../lib/giftCards/alerts");
+const { opsAlertRecipients, OPS_ALERT_FALLBACK } = await import("../lib/ops/alertEmail");
 const { findGiftOrders } = await import("../lib/giftCards/lookup");
 const { issueBonusCode } = await import("../lib/giftCards/bonus");
 const { giftBouncedEmail } = await import("../lib/giftCards/emails");
@@ -671,7 +673,7 @@ await ok("find an order by name, email, reference or Mindbody sale number, and s
   assert.deepEqual(o.counts, { buyerResends: 0, giftCopies: 1, bonusCopies: 0, copyLimit: COPY_LIMIT });
   assert.deepEqual(o.sends.map((s) => [s.kind, s.to, s.mail?.status]), [["gift-copy", "zelda.home@example.org", "sent"]]);
   assert.ok(o.giftUrl!.endsWith(`#gift=${(await record(`purchase:${ORDER}`)).token}`), "staff can hand the buyer the gift link to forward");
-  assert.deepEqual(o.can, { copyGift: true, copyBonus: true, fixGift: false, fixBonus: false });
+  assert.deepEqual(o.can, { copyGift: true, copyBonus: true, fixGift: false, fixBonus: false, fixBuyer: false });
 
   // A scheduled gift offers the correction, not the copy; a bounced one too
   const scheduled = (await findGiftOrders(store, { q: "GIFT-ORDER001" })).orders.find((x) => x.order === "order0015")!;
@@ -783,6 +785,266 @@ await ok("the staff route: a 404 without the ops key, a 400 for anything it does
   const fix = await post(keyed, { action: "fix-gift", order: "GIFT-AB12CD34", name: "Zelda Q" });
   assert.equal(fix.status, 409);
   assert.ok(fix.body.message.includes("send a copy"));
+});
+
+// ---------------------------------------------------------------- 12/15/2026: alerts, the buyer's own address, resends
+/** Alert emails as the mail service got them (they carry no idempotency key), while `fn` runs as if on Vercel */
+async function alertsDuring(fn: () => Promise<void>) {
+  const from = sent.length;
+  process.env.VERCEL = "1";
+  try {
+    await fn();
+  } finally {
+    delete process.env.VERCEL;
+  }
+  return sent.slice(from).filter((s) => String(s.subject).startsWith("[Sway site]")) as (Sent & { from: string })[];
+}
+const tokenOf = async (order: string) => (await store.get<{ token: string }>(`purchase:${order}`))!.token;
+
+await ok("alert emails go to website support, never a spa's inbox, and say Sway in the subject, the sender and the body", async () => {
+  delete process.env.OPS_ALERT_EMAIL;
+  assert.equal(OPS_ALERT_FALLBACK, "websitesupport@spaviadayspa.com");
+  const [one] = await alertsDuring(() => alert(store, "test-alert-1", "Gift card email not delivered (Sway RiNo)", ["Order GIFT-TEST0001: something to act on."]));
+  assert.deepEqual(one.to, ["websitesupport@spaviadayspa.com"]);
+  assert.equal(one.subject, "[Sway site] Gift card email not delivered (Sway RiNo)");
+  assert.equal(one.from, "Sway Website <contact@swaywellnessspa.com>");
+  const last = one.text.split("\n\n").pop()!;
+  assert.ok(last.includes("Sway Wellness Spa") && last.includes("https://swaywellnessspa.com/ops/"), "the last line names Sway and links to Sway's /ops/");
+  assert.ok(!/key=|\?k=/.test(one.text), "no key in the link");
+  // OPS_ALERT_EMAIL still decides, one address or several (as on the Spavia site)
+  process.env.OPS_ALERT_EMAIL = "one@example.com, two@example.com ,";
+  assert.deepEqual(opsAlertRecipients(), ["one@example.com", "two@example.com"]);
+  const [two] = await alertsDuring(() => alert(store, "test-alert-2", "Gift card: x (Sway Larimer)", ["y"]));
+  assert.deepEqual(two.to, ["one@example.com", "two@example.com"]);
+  assert.ok(two.subject.startsWith("[Sway site] "));
+  delete process.env.OPS_ALERT_EMAIL;
+  // The same alert again within 30 minutes sends nothing
+  assert.equal((await alertsDuring(() => alert(store, "test-alert-2", "Gift card: x (Sway Larimer)", ["y"]))).length, 0);
+  // The per-sale note for the desk is not an alert: it still goes to the location's own inbox
+  assert.deepEqual(mail("order0001", "spa-notice")!.to, ["contact@swaywellnessspa.com"]);
+});
+
+await ok("the buyer's own receipt bounces: the team is alerted once that a person must reach them, and no alert says the buyer was told", async () => {
+  // The buyer mistyped their own address, kept the bonus for themselves, and the gift's address is wrong too
+  await purchase("ab300000", { recipientEmail: "ana@exampel.com", giftBonus: { who: "self", name: "Sam", email: "sam@exampel.com", date: today() } }, 9030, "sam@exampel.com");
+  await fulfillGift(store, "ab300000");
+  const checks = (await receiptsToCheck(store)).filter((x) => x.item.order === "ab300000");
+  assert.equal(checks.length, 1, "the receipt is checked after it goes out, on its own list");
+  assert.ok(checks[0].item.at > Date.now() && checks[0].item.at <= Date.now() + 2 * 60000);
+  assert.equal(await checkReceiptBounced(store, "ab300000"), "waiting");
+  const code = bonusCodeOf("ab300000");
+  events.set(mail("ab300000", "receipt")!.id, "bounced");
+  events.set(mail("ab300000", "bonusmail")!.id, "bounced");
+  events.set(mail("ab300000", "delivery")!.id, "bounced");
+  await due("receipt:ab300000", "delivery:ab300000", "bonusmail:ab300000");
+  const before = sent.length;
+  let outcome = "";
+  const mails = await alertsDuring(async () => {
+    outcome = await confirmGiftDelivered(store, "ab300000");
+    assert.equal(await checkReceiptBounced(store, "ab300000"), "unreachable");
+    await due("receipt:ab300000", "delivery:ab300000", "bonusmail:ab300000");
+    await confirmGiftDelivered(store, "ab300000");
+  });
+  assert.equal(outcome, "failed");
+  assert.equal(sent.length - before, mails.length, "nothing is sent to the buyer: every note would bounce too");
+  assert.equal(mail("ab300000", "bounced"), undefined);
+  assert.equal(mail("ab300000", "bonus-bounced"), undefined);
+  assert.equal(mails.length, 2, "one alert about the buyer, one about the gift, however often it is checked");
+  const [buyer, gift] = mails;
+  assert.equal(buyer.subject, "[Sway site] Gift card: the buyer's own email address is bad, a person must reach them (Sway Larimer)");
+  assert.ok(buyer.text.includes("GIFT-AB300000") && buyer.text.includes("sale #9030") && buyer.text.includes("sam@exampel.com"));
+  assert.ok(buyer.text.includes("Nothing the website sends the buyer reached them") && buyer.text.includes("may have a phone number") && buyer.text.includes("Correct the buyer's email"));
+  assert.ok(buyer.text.includes("holiday bonus code, which was going to this same address"));
+  assert.equal(gift.subject, "[Sway site] Gift card email not delivered, and the buyer could not be reached (Sway Larimer)");
+  assert.ok(gift.text.includes("The buyer could NOT be told") && gift.text.includes("has not been emailed the gift link or the bonus code"));
+  assert.ok(!gift.text.includes("nothing to do") && !/has been emailed/.test(gift.text.replace("has not been emailed", "")));
+  for (const m of mails) {
+    assert.deepEqual(m.to, ["websitesupport@spaviadayspa.com"]);
+    assert.ok(!/@|\bSam\b|\bAnna\b|\d{3}[-.]\d{4}/.test(m.subject), "no name, address or phone in a subject");
+    assert.ok(!m.text.includes(code), "the bonus code is not put in an alert");
+  }
+  assert.equal(await giftResendFor(store, await tokenOf("ab300000")), null, "no resend offer was made to a buyer who can't be reached");
+  const view = (await findGiftOrders(store, { order: "ab300000", live: false })).orders[0];
+  assert.deepEqual([view.buyerUnreachable, view.can.fixBuyer, view.receiptEmail.status], [true, true, "bounced"]);
+  // A receipt that arrives: nothing
+  const quiet = await alertsDuring(async () => {
+    events.set(mail("order0002", "receipt")!.id, "delivered");
+    await due("receipt:order0002");
+    assert.equal(await checkReceiptBounced(store, "order0002"), "ok");
+  });
+  assert.equal(quiet.length, 0);
+});
+
+await ok("the buyer's address, corrected by staff: the same receipt and the same bonus code go to the right address, and later notes follow it", async () => {
+  const original = mail("ab300000", "receipt")!;
+  const code = bonusCodeOf("ab300000");
+  // Only with the buyer's own word, never on a likely typo, and a preview changes nothing
+  assert.equal((await correctBuyerEmail(store, "ab300000", "sam@example.com", {}, null)).status, 409);
+  assert.equal((await correctBuyerEmail(store, "ab300000", "sam@gmial.com", { confirmed: "buyer" }, null)).status, 409);
+  assert.equal((await correctBuyerEmail(store, "ab300000", "sam@exampel.com", { confirmed: "buyer", typoOk: true }, null)).ok, false, "the address that bounced");
+  let before = sent.length;
+  const preview = await correctBuyerEmail(store, "ab300000", "sam@example.com", { confirmed: "buyer", previewTo: "desk@swaywellnessspa.com" }, null);
+  assert.deepEqual([preview.ok, preview.preview], [true, true]);
+  assert.equal(sent.length - before, 2, "the receipt and the bonus email, to the staff address only");
+  assert.ok(sent.slice(before).every((s) => s.to[0] === "desk@swaywellnessspa.com" && s.subject.startsWith("[Preview] ")));
+  assert.equal((await store.get<{ buyerEmail?: string }>("purchase:ab300000"))!.buyerEmail, undefined);
+  // For real
+  before = sent.length;
+  const fixed = await correctBuyerEmail(store, "ab300000", " Sam@Example.com ", { confirmed: "buyer" }, null);
+  assert.equal(fixed.ok, true, fixed.note);
+  assert.deepEqual([fixed.to, fixed.was], ["sam@example.com", "sam@exampel.com"]);
+  const [receipt, bonus] = sent.slice(before);
+  assert.equal(sent.length - before, 2);
+  assert.deepEqual(receipt.to, ["sam@example.com"]);
+  // The copy holds nothing the first receipt did not: it IS the first receipt
+  assert.deepEqual([receipt.subject, receipt.html, receipt.text, receipt.reply_to], [original.subject, original.html, original.text, original.reply_to]);
+  assert.ok(!receipt.html.includes(code) && !receipt.text.includes(code), "no bonus code on a receipt");
+  const firstBonus = mail("ab300000", "bonusmail")!;
+  assert.deepEqual([bonus.to, bonus.subject, bonus.html, bonus.text], [["sam@example.com"], firstBonus.subject, firstBonus.html, firstBonus.text]);
+  assert.ok(bonus.text.includes(code), "the same code");
+  const r = (await store.get<{ email: string; buyerEmail?: string; gift: { giftBonus: { email: string }; recipientEmail: string } }>("purchase:ab300000"))!;
+  assert.deepEqual([r.email, r.buyerEmail, r.gift.giftBonus.email, r.gift.recipientEmail], ["sam@exampel.com", "sam@example.com", "sam@example.com", "ana@exampel.com"]);
+  const log = await opsLogFor(store, "ab300000");
+  assert.deepEqual(log.map((l) => l.kind), ["buyer-fix-preview", "buyer-fix", "bonus-fix"]);
+  assert.ok(!JSON.stringify(log).includes("@"), "the log holds no addresses");
+  let view = (await findGiftOrders(store, { order: "ab300000", live: false })).orders[0];
+  assert.deepEqual([view.buyer.email, view.buyer.emailAtPurchase, view.buyerUnreachable, view.can.fixBuyer], ["sam@example.com", "sam@exampel.com", false, false]);
+  // Found by either address
+  for (const q of ["sam@exampel.com", "sam@example.com"]) assert.ok((await findGiftOrders(store, { q, live: false })).orders.some((o) => o.order === "ab300000"));
+  // The gift that bounced while the buyer couldn't be told: the buyer hears now, at the right address, once
+  assert.ok((await giftsToConfirm(store)).some((x) => x.item.order === "ab300000"), "the gift is looked at again");
+  assert.ok((await receiptsToCheck(store)).some((x) => x.item.order === "ab300000"), "and so is the new receipt");
+  events.set(receipt.id, "delivered");
+  events.set(bonus.id, "delivered");
+  await due("receipt:ab300000", "delivery:ab300000", "bonusmail:ab300000");
+  assert.equal(await confirmGiftDelivered(store, "ab300000"), "failed");
+  const note = mail("ab300000", "bounced")!;
+  assert.deepEqual(note.to, ["sam@example.com"]);
+  assert.ok(note.text.includes("ana@exampel.com") && note.text.includes("#gift="));
+  assert.equal(await checkReceiptBounced(store, "ab300000"), "ok");
+  // Not twice, and not when the receipt did not bounce
+  const again = await correctBuyerEmail(store, "ab300000", "other@example.com", { confirmed: "buyer" }, null);
+  assert.deepEqual([again.ok, again.status], [false, 409]);
+  assert.ok(again.note.includes("did not bounce"));
+  const none = await correctBuyerEmail(store, "order0002", "other@example.com", { confirmed: "buyer" }, null);
+  assert.equal(none.status, 409);
+  // A corrected address that bounces too is alerted again (once per address)
+  events.set(receipt.id, "bounced");
+  await due("receipt:ab300000");
+  const mails = await alertsDuring(async () => {
+    // (the first alert's 30-minute hold is per kind; a new address is a new thing to act on)
+    await store.remove("alerted:gift-buyer-unreachable:ab300000");
+    assert.equal(await checkReceiptBounced(store, "ab300000"), "unreachable");
+    assert.equal(await checkReceiptBounced(store, "ab300000"), "unreachable");
+  });
+  assert.equal(mails.length, 1);
+  assert.ok(mails[0].text.includes("sam@example.com"));
+  view = (await findGiftOrders(store, { order: "ab300000", live: false })).orders[0];
+  assert.equal(view.can.fixBuyer, true);
+});
+
+await ok("the staff route corrects the buyer's address too, with the same rules", async () => {
+  const { NextRequest } = await import("next/server");
+  const route = await import("../app/api/ops/gifts/route");
+  const post = async (body: unknown) => {
+    const res = await route.POST(new NextRequest(`https://swaywellnessspa.com/api/ops/gifts/?key=${process.env.OPS_KEY}`, { method: "POST", body: JSON.stringify(body) }));
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+  assert.equal((await post({ action: "fix-buyer", order: "GIFT-AB300000" })).status, 400);
+  assert.equal((await post({ action: "fix-buyer", order: "GIFT-AB300000", email: "sam2@example.com" })).status, 409, "needs the buyer's word");
+  assert.equal((await post({ action: "fix-buyer", order: "GIFT-AB300000", email: "sam2@example.com", confirmed: "buyer", extra: 1 })).status, 400, "unknown fields are refused");
+  const before = sent.length;
+  const done = await post({ action: "fix-buyer", order: "GIFT-AB300000", email: "sam2@example.com", confirmed: "buyer" });
+  assert.deepEqual([done.status, done.body.ok, done.body.to], [200, true, "sam2@example.com"]);
+  assert.equal(sent.length - before, 1, "the receipt only: the bonus email at the last address did not bounce");
+  assert.deepEqual(sent[sent.length - 1].to, ["sam2@example.com"]);
+});
+
+await ok("the buyer's own resend of a bounced gift: three tries, and a failed send still uses one (the Spavia site does the same)", async () => {
+  await purchase("ab310000", { recipientEmail: "ana@exampel.com" }, 9031);
+  await fulfillGift(store, "ab310000");
+  events.set(mail("ab310000", "delivery")!.id, "bounced");
+  await due("delivery:ab310000");
+  assert.equal(await confirmGiftDelivered(store, "ab310000"), "failed");
+  const token = await tokenOf("ab310000");
+  assert.ok(await giftResendFor(store, token));
+  await assert.rejects(resendBouncedGift(store, token, "ana@exampel.com", "buyer"), /address that bounced/);
+  assert.equal(await store.get("resend-count:ab310000"), null, "a refused address uses no try");
+  // The mail service is down for one resend
+  failNext = 4;
+  await assert.rejects(resendBouncedGift(store, token, "b@example.com", "buyer"), /couldn't send it just now/);
+  failNext = 0;
+  assert.equal(await store.get("resend-count:ab310000"), 1, "KNOWN, unchanged: the failed send used a try, as on the Spavia site");
+  assert.equal((await store.get<{ gift: { recipientEmail: string } }>("purchase:ab310000"))!.gift.recipientEmail, "ana@exampel.com");
+});
+
+await ok("a resend back to an address that was already tried (A, B, A, B) no longer says \"sent\" when nothing went out", async () => {
+  await purchase("ab320000", { recipientEmail: "a@example.com" }, 9032);
+  await fulfillGift(store, "ab320000");
+  const token = await tokenOf("ab320000");
+  const bounce = async () => {
+    const d = (await store.get<{ id: string }>("delivery:ab320000"))!;
+    events.set(d.id, "bounced");
+    await due("delivery:ab320000");
+    assert.equal(await confirmGiftDelivered(store, "ab320000"), "failed");
+  };
+  /** As if the earlier resend was a while ago (the guard lets a double tap within a minute through) */
+  const age = async (address: string) => {
+    const k = `delivery:ab320000:fix:${sha256(address).slice(0, 16)}`;
+    const d = await store.get<Record<string, unknown>>(k);
+    if (d) await store.put(k, { ...d, firstAttempt: Date.now() - 10 * 60000 }, 3600);
+  };
+  await bounce();
+  let before = sent.length;
+  assert.equal((await resendBouncedGift(store, token, "b@example.com", "buyer")).to, "b@example.com");
+  assert.equal(sent.length - before, 1);
+  // The same tap arriving twice is still one email and still "sent"
+  await bounce();
+  await age("b@example.com");
+  before = sent.length;
+  assert.equal((await resendBouncedGift(store, token, "a@example.com", "buyer")).to, "a@example.com");
+  assert.equal(sent.length - before, 1, "back to A: a new email does go out");
+  await bounce();
+  await age("a@example.com");
+  before = sent.length;
+  const used = await store.get("resend-count:ab320000");
+  assert.equal(used, 2);
+  // B again. Before 12/15/2026 this found B's old send record, sent nothing, said "sent", moved the
+  // order to B's dead email and used the last try.
+  await assert.rejects(resendBouncedGift(store, token, "b@example.com", "buyer"), /already sent this gift to that address/);
+  assert.equal(sent.length - before, 0);
+  assert.equal(await store.get("resend-count:ab320000"), used, "and it uses no try");
+  assert.equal((await store.get<{ gift: { recipientEmail: string } }>("purchase:ab320000"))!.gift.recipientEmail, "a@example.com");
+  // A third, new address still works
+  assert.equal((await resendBouncedGift(store, token, "c@example.com", "buyer")).to, "c@example.com");
+  assert.equal(sent.length - before, 1);
+  assert.deepEqual(sent[sent.length - 1].to, ["c@example.com"]);
+});
+
+await ok("KNOWN, unchanged (same on the Spavia site): the buyer's own resend moves the gift's address only, not the bonus email's", async () => {
+  await purchase("ab330000", { recipientEmail: "ana@exampel.com", giftBonus: { who: "recipient", name: "Anna", email: "ana@exampel.com", date: today() } }, 9033);
+  await fulfillGift(store, "ab330000");
+  const code = bonusCodeOf("ab330000");
+  events.set(mail("ab330000", "delivery")!.id, "bounced");
+  events.set(mail("ab330000", "bonusmail")!.id, "bounced");
+  await due("delivery:ab330000", "bonusmail:ab330000");
+  assert.equal(await confirmGiftDelivered(store, "ab330000"), "failed");
+  // What covers it: the buyer's bounce note carries the bonus code to forward (the Spavia site's f56fbfa)
+  assert.ok(mail("ab330000", "bounced")!.text.includes(code));
+  const before = sent.length;
+  await resendBouncedGift(store, await tokenOf("ab330000"), "anna@example.com", "buyer");
+  assert.equal(sent.length - before, 1, "the gift email only");
+  const r = (await store.get<{ gift: { recipientEmail: string; giftBonus: { email: string } } }>("purchase:ab330000"))!;
+  assert.deepEqual([r.gift.recipientEmail, r.gift.giftBonus.email], ["anna@example.com", "ana@exampel.com"]);
+  // Staff move the bonus with "Send the bonus to a corrected address" (same code)
+  assert.equal((await findGiftOrders(store, { order: "ab330000", live: false })).orders[0].can.fixBonus, true);
+});
+
+await ok("guest wording: a website problem points to website support, not the front desk's phone", async () => {
+  const { WEBSITE_SUPPORT } = await import("../lib/giftCards/sites");
+  assert.equal(WEBSITE_SUPPORT, "contact@swaywellnessspa.com");
+  const { giftAccess } = await import("../lib/giftCards/delivery");
+  await assert.rejects(giftAccess(store, "f".repeat(64)), (e: Error) => e.message.includes(`email ${WEBSITE_SUPPORT}`) && !/call/i.test(e.message));
 });
 
 globalThis.fetch = realFetch;

@@ -17,6 +17,9 @@
  *                                  a13c938, b4089ce)
  *   correctScheduledBonus          the address of a bonus email still scheduled, or one that bounced
  *                                  (the Spavia site's ce80d52)
+ *   correctBuyerEmail              the BUYER's own address, after their receipt bounced (NEW here,
+ *                                  12/15/2026; neither site had it): the same receipt goes to the
+ *                                  right address, and a bonus that was going to the buyer follows
  *
  * THE RULES (don't remove)
  *  - Nothing here creates a card, charges, issues or voids a bonus code, or talks to Mindbody.
@@ -51,7 +54,7 @@ import { giftSite, type GiftSite } from "./sites";
 import { giftScheduledAt } from "./schedule";
 import { giftEmail, holidayBonusEmail, withBonusLine } from "./emails";
 import { bonusCodeForCard, setBonusRecipient, sharedBonusDb, type SharedBonusDb } from "./bonus";
-import { CONFIRM_AFTER, dropGiftToConfirm, giftMailBase, giftsToConfirm, sendOnce, sendPreview, type Delivery, type GiftToConfirm, type IssuedGift } from "./delivery";
+import { buyerAddress, CONFIRM_AFTER, dropGiftToConfirm, giftMailBase, giftsToConfirm, noteReceiptToCheck, sendOnce, sendPreview, type Delivery, type GiftToConfirm, type IssuedGift } from "./delivery";
 
 export const COPY_LIMIT = 5;
 export const COPIES_PER_HOUR = 20;
@@ -59,7 +62,17 @@ const COOLDOWN_SECONDS = 120;
 const BOUNCED = ["bounced", "failed", "suppressed"];
 const SOON = 15 * 60000;
 
-export type OpsSendKind = "gift-copy" | "bonus-copy" | "gift-fix" | "bonus-fix" | "gift-copy-preview" | "bonus-copy-preview" | "gift-fix-preview" | "bonus-fix-preview";
+export type OpsSendKind =
+  | "gift-copy"
+  | "bonus-copy"
+  | "gift-fix"
+  | "bonus-fix"
+  | "buyer-fix"
+  | "gift-copy-preview"
+  | "bonus-copy-preview"
+  | "gift-fix-preview"
+  | "bonus-fix-preview"
+  | "buyer-fix-preview";
 export type OpsLogEntry = { at: number; kind: OpsSendKind; toHash: string; key?: string };
 export type OpsOutcome = {
   ok: boolean;
@@ -175,7 +188,7 @@ async function sendCopy(
   if (BOUNCED.includes(original.lastEvent || ""))
     return refuse(`The ${what} bounced. Use the correction (a new address) instead of a copy, so the delivery check follows the new email.`);
   const wentTo = firstTo(original) || (kind === "gift" ? q.recipientEmail : q.giftBonus!.email);
-  const buyer = r.email.trim().toLowerCase();
+  const buyer = buyerAddress(r);
   const address = checkAddress(rawTo?.trim() ? rawTo : wentTo, [buyer, wentTo], o);
   if ("refusal" in address) return address.refusal;
   const { to } = address;
@@ -571,5 +584,120 @@ async function correctBonus(store: GiftStore, order: string, email: string, o: O
     scheduledAt: later,
     bonusRecord: { local: set.local, shared: set.shared },
     note: `${later ? `Corrected and scheduled again to ${to}` : `Corrected and sent now to ${to}`}, with the same bonus code.${set.shared ? " Atlas shows the new address." : " Atlas still shows the old address (its database couldn't be updated): the code works the same."}`,
+  };
+}
+
+// ---------------------------------------------------------------- the buyer's own address (12/15/2026)
+/**
+ * The buyer's own email address was bad: their receipt bounced, so nothing the site sent them arrived
+ * (John, 12/15/2026: "what does spavia do when the receipt one bounces itself???" Neither site did
+ * anything; the alert even said the buyer had been told). Once a person has reached the buyer and has
+ * the right address:
+ *  - the SAME receipt goes out again to it: the stored email, only its "to" changed, so it holds
+ *    nothing the first receipt did not;
+ *  - a holiday bonus that was going to the buyer's old address and bounced goes out again too, the
+ *    stored email with the same code, and the order and the bonus record (both databases) take the
+ *    new address;
+ *  - the order remembers the address as `buyerEmail`: every later note to the buyer goes there. The
+ *    address the purchase was made under (`email`, the buyer's sign-in and Mindbody profile) is kept.
+ * Only while the receipt has bounced. Always needs `confirmed: "buyer"`: the address is new to the
+ * order. Nothing is charged, issued or written to Mindbody.
+ */
+export async function correctBuyerEmail(store: GiftStore, order: string, email: string, o: OpsSendOptions = {}, shared: SharedBonusDb | null = sharedBonusDb()): Promise<OpsOutcome> {
+  if (o.previewTo) return correctBuyer(store, order, email, o, shared);
+  return withLock(store, order, () => correctBuyer(store, order, email, o, shared), BUSY);
+}
+
+async function correctBuyer(store: GiftStore, order: string, email: string, o: OpsSendOptions, shared: SharedBonusDb | null): Promise<OpsOutcome> {
+  const found = await loadOrder(store, order);
+  if (!found) return refuse("This order is not a confirmed purchase.");
+  const { r, site } = found;
+  const stored = await store.get<Delivery>(`receipt:${order}`);
+  if (!stored?.id || !stored.payload) return refuse("The buyer's receipt has not gone out yet, so there is nothing to correct. The site retries it every 5 minutes.");
+  // With an id on record this only reads the latest status: it never sends
+  const sent = (await sendOnce(store, `receipt:${order}`, stored.payload).catch(() => null)) ?? stored;
+  const was = firstTo(sent) || buyerAddress(r);
+  if (!BOUNCED.includes(sent.lastEvent || ""))
+    return refuse("The buyer's receipt did not bounce, so their address is not known to be bad and nothing was changed. To send the buyer the gift again, use Send the gift again and choose the buyer's address.", 409, { was });
+  const address = checkAddress(email, [], o);
+  if ("refusal" in address) return address.refusal;
+  const { to } = address;
+  if (to === was) return refuse("That's the address that bounced. Check it for a typo.", 400, { was });
+  // The same receipt, word for word: only where it goes changes
+  const payload = { ...sent.payload, to: [to] } as Record<string, unknown>;
+  delete payload.scheduled_at;
+
+  // A bonus that was going to the buyer's old address (kept for themselves, or a gift to themselves)
+  const bonus = r.gift.giftBonus;
+  const bonusToBuyer = Boolean(bonus && bonus.email.trim().toLowerCase() === was);
+  const bonusStored = bonusToBuyer ? await store.get<Delivery>(`bonusmail:${order}`) : null;
+  const bonusSent = bonusStored?.id && bonusStored.payload ? ((await sendOnce(store, `bonusmail:${order}`, bonusStored.payload).catch(() => null)) ?? bonusStored) : bonusStored;
+  const bonusBounced = Boolean(bonusSent?.id && BOUNCED.includes(bonusSent.lastEvent || ""));
+  let bonusPayload: Record<string, unknown> | null = null;
+  if (bonusBounced && bonusSent?.payload) {
+    bonusPayload = { ...bonusSent.payload, to: [to] };
+    delete bonusPayload.scheduled_at;
+  }
+
+  if (o.previewTo) {
+    const staff = staffAddress(o.previewTo);
+    if (!staff) return refuse("A preview goes to a staff address at swaywellnessspa.com or spaviadayspa.com.", 400);
+    const ok = (await sendPreview(payload, staff)) && (!bonusPayload || (await sendPreview(bonusPayload, staff)));
+    if (ok) await opsLog(store, order, { at: Date.now(), kind: "buyer-fix-preview", toHash: key16(staff) });
+    return { ok, status: ok ? 200 : 502, preview: true, to, was, note: ok ? `Preview of the receipt${bonusPayload ? " and the bonus email" : ""} sent to ${staff}. Nothing was changed.` : "The preview didn't send. Nothing was changed." };
+  }
+
+  const n = await store.incr(`fix-count:${order}`, RECORD_TTL);
+  const key = `receipt:${order}:fix:${n}:${key16(to)}`;
+  const again = await sendOnce(store, key, payload).catch(() => null);
+  if (!again?.id) {
+    await alert(store, `gift-buyer-fix:${order}`, `Gift card: a receipt to a corrected buyer address didn't send (${site.name})`, [
+      `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: the team corrected the buyer's own address and the receipt didn't go out. Nothing about the order was changed.`,
+      "Open Gift cards on /ops/, find the order and run the same correction again in a few minutes.",
+    ]);
+    return refuse("The receipt didn't send just now, so nothing was changed. Run the same correction again in a few minutes: the team has been alerted.", 502, { to, was });
+  }
+  const moveBonus = Boolean(bonus && bonusToBuyer && (bonusPayload || !bonusSent?.id));
+  await store.put(`purchase:${order}`, { ...r, buyerEmail: to, gift: moveBonus && bonus ? { ...r.gift, giftBonus: { ...bonus, email: to } } : r.gift } satisfies PurchaseRecord, RECORD_TTL);
+  // The receipt check follows the new email from here on
+  await store.put(`receipt:${order}`, again, RECORD_TTL);
+  await opsLog(store, order, { at: Date.now(), kind: "buyer-fix", toHash: key16(to), key });
+  await noteReceiptToCheck(store, order, site.slug).catch(() => undefined);
+  // The gift's own delivery is looked at again too: a gift or bonus that bounced while the buyer
+  // couldn't be told now gets its note, at the right address (once: the notes are sent under sendOnce)
+  await store.sadd("confirm", JSON.stringify({ order, slug: site.slug, at: Date.now() + CONFIRM_AFTER } satisfies GiftToConfirm)).catch(() => undefined);
+
+  let bonusNote = "";
+  let bonusRecord: OpsOutcome["bonusRecord"];
+  let bonusFailed = false;
+  if (bonus && bonusToBuyer) {
+    if (bonusPayload) {
+      const bonusKey = `bonusmail:${order}:fix:${n}:${key16(to)}`;
+      const bonusAgain = await sendOnce(store, bonusKey, bonusPayload).catch(() => null);
+      if (bonusAgain?.id) {
+        await store.put(`bonusmail:${order}`, bonusAgain, RECORD_TTL);
+        await opsLog(store, order, { at: Date.now(), kind: "bonus-fix", toHash: key16(to), key: bonusKey });
+        const set = await setBonusRecipient(store, site, r.receipt.barcode, { recipient_email: to }, shared).catch(() => ({ local: false, shared: false }));
+        bonusRecord = { local: set.local, shared: set.shared };
+        bonusNote = ` The holiday bonus email went out again to the same address, with the same code.${set.shared ? " Atlas shows the new address." : " Atlas still shows the old address (its database couldn't be updated): the code works the same."}`;
+      } else {
+        bonusFailed = true;
+        await alert(store, `gift-bonus-fix:${order}`, `Gift card: a holiday bonus email to a corrected buyer address didn't send (${site.name})`, [
+          `Order ${r.result.reference}, Mindbody sale #${r.receipt.saleId}: the buyer's address was corrected and the receipt went out, but the holiday bonus email (same code) didn't.`,
+          "Open Gift cards on /ops/, find the order and use Send the bonus to a corrected address with the buyer's new address.",
+        ]);
+        bonusNote = " The holiday bonus email did NOT go out: use Send the bonus to a corrected address (the team has been alerted).";
+      }
+    } else if (bonusSent?.id) bonusNote = " The holiday bonus email to the old address has not bounced (or is still scheduled), so it was left as it is: correct it on its own if needed.";
+    else bonusNote = " The holiday bonus email has not gone out yet: it will go to the new address.";
+  }
+  const giftToo = r.gift.recipientEmail.trim().toLowerCase() === was;
+  return {
+    ok: !bonusFailed,
+    status: bonusFailed ? 502 : 200,
+    to,
+    was,
+    ...(bonusRecord ? { bonusRecord } : {}),
+    note: `The buyer's address is corrected and the same receipt is on its way to ${to}.${bonusNote}${giftToo ? " The gift itself was also going to the old address: if its email bounced, correct the gift's address too." : " If the gift's own email bounced, the buyer is told at the new address within a few minutes."}`,
   };
 }
