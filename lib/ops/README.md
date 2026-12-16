@@ -304,3 +304,31 @@ Same evening, same reason: memberships the site's checkout sold at those three o
 feed too, as `flow: "membership"` rows with `spa`, `siteId`, `clientContractId` (Mindbody's
 ClientContractId at that site), `amount` (monthly), `plan` and `founding: false`. A launch site's
 memberships stay the founding rows they were (one row per sale, never both).
+
+## Union Market pages, first screen and membership switcher (12/15/2026)
+
+John, on his phone: the giveaway took half the location page's first screen with no button in
+view, and choosing a membership on the founding page left the cards cut in half under the header.
+What changed, and what to read:
+
+- Giveaway strip (one line under the header on the location and founding pages while memberships
+  are on sale): clicked = `giveaway-strip`. The big band it replaced had no data-track, so its
+  clicks are listed under its own words ("✦ Giveaway Win a year of wellness at Sway Union Market
+  Enter free →"). Compare that row before 12/15 with `giveaway-strip` after, and the giveaway
+  entries themselves (flow `lead`), to see what the smaller strip costs the giveaway.
+- Location page: the spots card is now on a phone's first screen (`um-hero-founding`, same name as
+  before, so its click rate before and after 12/15 is the measure), and the "Choose your
+  membership" cards moved up under it (`um-loc-pick-spa` / `-aescape` / `-remedy`, same names).
+- Membership page: the same three cards under the intro, `um-mem-pick-spa` / `-aescape` / `-remedy`.
+- Founding page: the photo cards keep `um-pick-spa` / `-aescape` / `-remedy`. New: the pills that
+  stay under the header once a membership is chosen, `um-switch-spa` / `-aescape` / `-remedy`
+  (someone comparing memberships). `um-pick-back` ("All memberships") is now a link at the right
+  of the pills on wide screens only, so its count will drop.
+- Founding page on phones: the three founding rates as a short list above the tier cards, each
+  row straight to the checkout: `founding-quick-essential` / `-premier` / `-ultimate`. The cards'
+  own buttons keep `founding-tier-<tier>`. Both land in the same checkout, so the membership funnel
+  counts them together; the click names say which one was used.
+- Shown = the page view for all of these (they are always on the page while memberships are on sale).
+
+Read: `node scripts/ops.mjs --clicks /locations/union-market/` (every page under it), and
+`node scripts/ops.mjs --funnel membership --loc union-market` for what the clicks turned into.

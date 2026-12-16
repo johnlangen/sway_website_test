@@ -11,6 +11,12 @@
 html {
   scroll-padding-top: 90px;
 }
+/* Union Market's founding page lands a chosen membership exactly under the fixed header (72px at
+   every width): the first thing there is its row of sticky pills, on the header's own green. With
+   the 90px above, an 18px band of whatever came before showed between the two. */
+html:has(#membership-panel) {
+  scroll-padding-top: 72px;
+}
 body {
   background: var(--sway-paper);
   color: var(--sway-ink);

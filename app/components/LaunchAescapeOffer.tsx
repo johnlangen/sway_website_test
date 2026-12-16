@@ -10,9 +10,9 @@
  * will go up, and it claims no scarcity (it is not one of the capped founding spots). Sessions are
  * for the month they are issued and do not roll over (the contract's pricing option and agreement).
  *   - AescapeBox: the small box under the founding card on the location page.
- *   - AescapeSection: the founding page's Aescape card, shown when "Aescape" is chosen in the
- *     "Choose your membership" cards. A cream card on the same dark green as the founding tiers
- *     (John 12/15: "massage has green background while others are creme").
+ *   - AescapeSection: the founding page's Aescape panel, shown when "Aescape" is chosen in the
+ *     "Choose your membership" cards. Built like the founding tiers: the heading on the dark green
+ *     band, a cream card under it (John 12/15: "massage has green background while others are creme").
  * Both link to the website checkout, /locations/<slug>/founding-membership/join/?tier=aescape,
  * which re-reads the price, start date and agreement from Mindbody.
  *
@@ -29,7 +29,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import ArrowMark from "./ArrowMark";
-import { SwayCurve } from "./SwayCurve";
+import { MEMBERSHIP_PANEL_SECTION, MembershipPanelHead } from "./LaunchMembershipPicker";
 
 export type AescapeOffer = { price: number; sessions: number; sessionMinutes: number; visit?: number };
 /** The live answer from /api/membership/founding/ (`aescape`), when it has loaded. */
@@ -100,22 +100,24 @@ export function AescapeBox({ base, offer }: { base: string; offer: AescapeOffer 
   );
 }
 
-/** The section under the Remedy Room one on the founding page. */
+/**
+ * The founding page's Aescape panel ("Aescape" chosen in the "Choose your membership" cards). Same
+ * shape as the founding tiers: the heading on the dark green band, then a cream card with the photo,
+ * the price against single sessions and the Join button. On phones the button comes straight after
+ * the price, before the three session facts.
+ */
 export function AescapeSection({
   base,
   shortName,
   offer,
   live,
   onReserve,
-  dark = false,
 }: {
   base: string;
   shortName: string;
   offer: AescapeOffer;
   live: AescapeLive | null;
   onReserve: () => void;
-  /** On the dark green band the founding tiers use (the founding page's "Choose your membership" zone). */
-  dark?: boolean;
 }) {
   const price = live?.available ? live.price : offer.price;
   const separately = offer.visit !== undefined ? offer.visit * offer.sessions : null;
@@ -125,21 +127,33 @@ export function AescapeSection({
   // "Two hours" only when the sessions add up to whole hours.
   const hours = (offer.sessions * offer.sessionMinutes) % 60 === 0 ? (offer.sessions * offer.sessionMinutes) / 60 : null;
   return (
-    <section id="aescape" className={`club-founding scroll-mt-20 px-5 pb-20 pt-4 text-[#113D33] md:px-6 md:pb-28 ${dark ? "bg-[#113D33]" : "bg-[#F7F4E9]"}`} aria-labelledby="aescape-title">
+    <section id="aescape" className={MEMBERSHIP_PANEL_SECTION} aria-labelledby="aescape-title">
       <div className="mx-auto max-w-6xl">
-        <article className="overflow-hidden rounded-[4px] border border-[#D8CDB0] bg-[#FBF8EE] text-[#113D33] md:grid md:grid-cols-[1fr_1.05fr]">
-          <div className="relative order-first aspect-[16/11] md:order-2 md:aspect-auto md:min-h-[560px]">
+        <MembershipPanelHead
+          id="aescape-title"
+          eyebrow={`Aescape membership · ${shortName}`}
+          title={hours !== null ? `${cap(word(hours))} hour${hours === 1 ? "" : "s"} of robot massage, every month.` : `${cap(word(offer.sessions))} robot massage sessions, every month.`}
+        >
+          {/* Phones keep the one sentence that sells; what a session is follows in the card */}
+          <span className="hidden md:inline">Aescape is the AI-powered massage: two robotic arms that follow a map of your body, at the pressure you choose. Members get </span>
+          <span className="md:hidden">The AI-powered robot massage. Members get </span>
+          {word(offer.sessions)} {offer.sessionMinutes}-minute sessions a month{lessThanOne ? ", for less than the price of one booked on its own." : "."}
+        </MembershipPanelHead>
+
+        <article className="mt-6 overflow-hidden rounded-[4px] bg-[#F7F4E9] text-[#113D33] md:mt-10 md:grid md:grid-cols-[1.05fr_1fr]">
+          <div className="relative aspect-[5/2] bg-[#0B2A23] md:aspect-auto md:min-h-[440px]">
             <Image
               src={AESCAPE_PHOTO.src}
               alt={AESCAPE_PHOTO.alt}
               fill
+              loading="eager"
               sizes="(min-width: 768px) 600px, 100vw"
               className="object-cover"
               style={{ objectPosition: "64% 50%" }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B2A23]/90 via-[#0B2A23]/10 to-transparent" aria-hidden="true" />
-            <p className="absolute left-5 top-5 rounded-full bg-[#F7F4E9] px-3 py-1 text-xs font-semibold text-[#113D33]">Coming to {shortName}</p>
-            <p className="absolute inset-x-6 bottom-5 text-[#F7F4E9]">
+            <p className="absolute left-5 top-5 hidden rounded-full bg-[#F7F4E9] px-3 py-1 text-xs font-semibold text-[#113D33] md:block">Coming to {shortName}</p>
+            <p className="absolute inset-x-5 bottom-4 text-[#F7F4E9] md:inset-x-7 md:bottom-6">
               <span className="flex items-baseline gap-2">
                 <span className="cf-num text-6xl md:text-7xl">{offer.sessions}</span>
                 <span className="text-sm">sessions a month, {offer.sessionMinutes} minutes each</span>
@@ -147,19 +161,11 @@ export function AescapeSection({
             </p>
           </div>
 
-          <div className="flex flex-col p-6 md:order-1 md:p-10">
-            <p className="sway-eyebrow text-[#4A776D]">Aescape robot massage · {shortName}</p>
-            <SwayCurve width={100} strokeWidth={2} className="my-4 block text-[#D8CDB0]" />
-            <h2 id="aescape-title" className="cf-title text-[34px] leading-[1.04] md:text-5xl">
-              {hours !== null ? `${cap(word(hours))} hour${hours === 1 ? "" : "s"} of robot massage, every month.` : `${cap(word(offer.sessions))} robot massage sessions, every month.`}
-            </h2>
-            <p className="mt-4 text-[15px] leading-snug text-[#113D33]/90 md:text-base">
-              Aescape is the AI-powered massage: two robotic arms that follow a map of your body, at the pressure you choose. Members get {word(offer.sessions)}{" "}
-              {offer.sessionMinutes}-minute sessions a month{lessThanOne ? ", for less than the price of one booked on its own." : "."}
-            </p>
+          <div className="flex flex-col px-5 pb-6 pt-4 md:p-10">
+            <p className="sway-eyebrow hidden text-[#4A776D] md:block">Aescape membership · Founding price</p>
 
             {/* What the same two sessions cost one at a time */}
-            <dl className="mt-6 space-y-1.5 border-y border-[#113D33]/15 py-4 text-sm">
+            <dl className="space-y-1.5 border-b border-[#113D33]/15 pb-4 text-sm md:mt-4 md:border-t md:pt-4">
               {separately !== null && (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-[#113D33]/80">
@@ -169,7 +175,7 @@ export function AescapeSection({
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-3 pt-1">
-                <dt className="font-semibold">Aescape membership, founding price</dt>
+                <dt className="font-semibold">Founding price</dt>
                 <dd className="whitespace-nowrap">
                   <span className="cf-num text-5xl">${price}</span>
                   <span className="text-xs text-[#113D33]/80"> a month</span>
@@ -177,7 +183,7 @@ export function AescapeSection({
               </div>
             </dl>
 
-            <ul className="mt-5 grid gap-3 text-sm leading-snug sm:grid-cols-3 sm:gap-4">
+            <ul className="order-3 mt-6 grid gap-3 text-sm leading-snug sm:grid-cols-3 sm:gap-4 md:order-none md:mt-5">
               {SESSION_FACTS.map((f) => (
                 <li key={f.k} className="border-l border-[#D8CDB0] pl-3">
                   <span className="block text-[11px] uppercase tracking-[0.14em] text-[#4A776D]">{f.k}</span>
@@ -186,7 +192,7 @@ export function AescapeSection({
               ))}
             </ul>
 
-            <div className="mt-7 flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
+            <div className="order-2 mt-5 flex flex-col gap-1 md:order-none md:mt-7 md:flex-row md:items-center md:gap-5">
               {available ? (
                 <Link href={joinHref(base, "founding")} data-track="aescape-section-join" className="sway-button w-full md:w-auto">
                   Start my Aescape membership <span aria-hidden="true"><ArrowMark /></span>
@@ -201,7 +207,7 @@ export function AescapeSection({
               </Link>
             </div>
 
-            <p className="mt-5 text-xs leading-relaxed text-[#113D33]/80">
+            <p className="order-4 mt-5 text-xs leading-relaxed text-[#113D33]/80 md:order-none">
               {live?.available && live.fixedStart && live.startLabel
                 ? `Your first month is charged when you join. Your membership starts ${live.startLabel}, and your next charge is ${live.nextChargeLabel}.`
                 : "Your first month is charged when you join."}{" "}

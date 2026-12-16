@@ -5,6 +5,13 @@ type GiveawayBannerProps = {
   location: "knox-henderson" | "union-market";
   /** Set on pages that already clear the fixed nav themselves. */
   offsetNav?: boolean;
+  /**
+   * One slim line (44px) instead of the three-row band. For a page whose first screen has to sell
+   * something else: John 12/15/2026, of Union Market's location page on his phone, "the enter to
+   * win takes up half ... there is literally no CTA or anything in the first view ... enter to win
+   * on top way smaller". The whole strip is the link. Clicked = data-track `giveaway-strip`.
+   */
+  compact?: boolean;
 };
 
 /**
@@ -23,8 +30,29 @@ type GiveawayBannerProps = {
 export default function GiveawayBanner({
   location,
   offsetNav = true,
+  compact = false,
 }: GiveawayBannerProps) {
   const brand = LOCATION_NAMES[location];
+
+  if (compact)
+    return (
+      // The fixed header is 72px at every width, so the strip starts exactly under it.
+      <div className={offsetNav ? "bg-[#113D33] pt-[72px]" : undefined}>
+        <Link
+          href={`/locations/${location}/enter-to-win`}
+          data-track="giveaway-strip"
+          aria-label={`Giveaway: win a year of wellness at ${brand}. Enter free`}
+          className="group flex min-h-11 w-full items-center justify-center gap-x-2.5 bg-[#A9D2C5] px-4 text-[13px] leading-tight text-[#113D33] transition-colors hover:bg-[#9ABFB3] sm:gap-x-3 sm:text-sm"
+        >
+          <span>
+            <span className="font-semibold">Giveaway:</span> win a year of wellness
+          </span>
+          <span className="whitespace-nowrap font-bold underline underline-offset-4">
+            Enter free <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-0.5">&rarr;</span>
+          </span>
+        </Link>
+      </div>
+    );
 
   return (
     <div className={offsetNav ? "bg-[#113D33] pt-20 md:pt-24" : undefined}>

@@ -24,7 +24,7 @@ import GiveawayBanner from "@/app/components/GiveawayBanner";
 import FoundingLiveTiers, { type LiveFoundingPlan } from "@/app/components/FoundingLiveTiers";
 import { RemedyRoomSection, type RemedyRoomLive } from "@/app/components/LaunchRemedyOffer";
 import { AescapeSection, type AescapeLive } from "@/app/components/LaunchAescapeOffer";
-import LaunchMembershipPicker, { launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
+import LaunchMembershipPicker, { LaunchMembershipSwitcher, SITE_HEADER_PX, launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
 import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
 
 // Founding memberships are sold on the site once this is true (lib/launchSites.ts) AND the live
@@ -46,6 +46,24 @@ const REMEDY = LAUNCH.remedyRoom ?? null;
 const AESCAPE = LAUNCH.aescape ?? null;
 // The "Choose your membership" cards under the hero (buttons here: the chosen one shows below them).
 const PICKS = launchMembershipPicks(LAUNCH);
+type Family = "spa" | "aescape" | "remedy";
+/** Bring an element's top to just under the site header. Older Safari rejects "instant": it then scrolls the default way. */
+function scrollToEl(el: Element | null, behavior: ScrollBehavior) {
+  if (!el) return;
+  try {
+    el.scrollIntoView({ behavior, block: "start" });
+  } catch {
+    el.scrollIntoView();
+  }
+}
+// Links that open the page on one membership (the location page's cards, the checkout's back link, /aescape/)
+const HASH_FAMILY: Record<string, Family | undefined> = {
+  "#founding-rates": "spa",
+  "#aescape": AESCAPE ? "aescape" : undefined,
+  "#remedy-room": REMEDY ? "remedy" : undefined,
+};
+// The chosen membership fades out for this long before the next one fades in
+const SWAP_MS = 220;
 const LEAD = LAUNCH.founding.tiers.essential;
 const LEAD_SAVING = LEAD.visit !== undefined ? LEAD.visit - LEAD.price : null;
 
@@ -386,21 +404,127 @@ export default function GeorgetownFoundingMembershipPage() {
   const [liveClosed, setLiveClosed] = useState(false);
   const [liveRemedy, setLiveRemedy] = useState<RemedyRoomLive | null>(null);
   const [liveAescape, setLiveAescape] = useState<AescapeLive | null>(null);
-  // "Choose your membership": which one is shown under the cards. A link to #aescape or
-  // #remedy-room (the location page's cards, the checkout's back link, /aescape/) opens on it.
-  const [family, setFamily] = useState<"spa" | "aescape" | "remedy">("spa");
+  // "Choose your membership": the three photo cards, and under them one zone (#membership-panel)
+  // that shows the chosen membership.
+  //
+  // Where a choice lands (John 12/15/2026: "when i click on a membership the view is horrible. it
+  // is like cut in half. it doesnt scroll all the way down same with desktop"): the zone's top goes
+  // exactly under the site header, every time. Its first row is the sticky pills (the same three
+  // choices), then the membership's heading. The cards are fully above, never sliced.
+  // What cut them in half before: the zone had an 80px scroll margin (96px on desktop) on top of the
+  // site-wide 90px scroll padding (editorial.css), so the page stopped 170px (186px) short and the
+  // cards' lower halves showed under the 72px header. The founding page now sets the scroll padding
+  // to the header's height (editorial.css, html:has(#membership-panel)) and adds no margin of its own.
+  //
+  // `family` is the choice (cards and pills show it at once); `shown` is the panel on screen, which
+  // follows after a short fade. All three panels stay mounted once the page has loaded, so their
+  // photos are already there when chosen (no photo popping in half-loaded).
+  const [family, setFamily] = useState<Family>("spa");
+  const [shown, setShown] = useState<Family>("spa");
+  const [fading, setFading] = useState(false);
+  const [warm, setWarm] = useState(false);
+  const [switcherOn, setSwitcherOn] = useState(false);
+  const shownRef = useRef<Family>("spa");
+  const fadingRef = useRef(false);
+  const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const landOnPanel = (behavior: ScrollBehavior) => scrollToEl(document.getElementById("membership-panel"), behavior);
+  /**
+   * Show a membership and land on it. "tap": a card or pill. "arrive": a link with #aescape,
+   * #remedy-room or #founding-rates (no animation: the page opens already there).
+   */
+  const showFamily = (k: Family, how: "tap" | "arrive") => {
+    setFamily(k);
+    if (swapTimer.current) clearTimeout(swapTimer.current);
+    const swap = () => {
+      shownRef.current = k;
+      fadingRef.current = false;
+      setShown(k);
+      setFading(false);
+    };
+    const panel = document.getElementById("membership-panel");
+    if (!panel) return swap();
+    if (how === "arrive" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      swap();
+      // After the swap has rendered, so the page is measured with the right panel in it
+      requestAnimationFrame(() => landOnPanel("instant"));
+      return;
+    }
+    // Below the landing spot (a card was tapped): glide down to it while the panels change.
+    // Already past it (a pill was tapped mid-panel): change panels first, and jump back to the top
+    // of the zone while nothing is showing, so the page never scrolls through a panel that is leaving.
+    const past = panel.getBoundingClientRect().top < SITE_HEADER_PX - 2;
+    if (!past) landOnPanel("smooth");
+    if (k === shownRef.current && !fadingRef.current) {
+      if (past) landOnPanel("smooth");
+      return;
+    }
+    fadingRef.current = true;
+    setFading(true);
+    swapTimer.current = setTimeout(() => {
+      if (past) landOnPanel("instant");
+      swap();
+      // A scroll that was still gliding when the pill was tapped can finish after the jump and
+      // leave the zone a pixel or two off (measured in WebKit): put it back once the swap has painted.
+      if (past)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const top = document.getElementById("membership-panel")?.getBoundingClientRect().top;
+            if (top !== undefined && Math.abs(top - SITE_HEADER_PX) > 0.5 && Math.abs(top - SITE_HEADER_PX) < 40) landOnPanel("instant");
+          }),
+        );
+    }, SWAP_MS);
+  };
+  useEffect(() => () => void (swapTimer.current && clearTimeout(swapTimer.current)), []);
+  // Arriving by link, or the hash changing on the page
   useEffect(() => {
     const apply = () => {
-      const h = window.location.hash;
-      const k = h === "#aescape" && AESCAPE ? "aescape" : h === "#remedy-room" && REMEDY ? "remedy" : h === "#founding-rates" ? "spa" : null;
-      if (!k) return;
-      setFamily(k);
-      requestAnimationFrame(() => document.getElementById("membership-panel")?.scrollIntoView());
+      const k = HASH_FAMILY[window.location.hash];
+      if (!k) return false;
+      showFamily(k, "arrive");
+      return true;
     };
-    apply();
     window.addEventListener("hashchange", apply);
+    if (apply()) {
+      // The page above the zone can still settle after the first paint (web fonts, the hero).
+      // Land again once it has, unless the guest has already started scrolling.
+      let touched = false;
+      const touch = () => (touched = true);
+      const again = () => {
+        if (!touched) landOnPanel("instant");
+      };
+      for (const ev of ["wheel", "touchstart", "keydown"] as const) window.addEventListener(ev, touch, { passive: true, once: true });
+      document.fonts?.ready.then(again).catch(() => {});
+      if (document.readyState !== "complete") window.addEventListener("load", again, { once: true });
+    }
     return () => window.removeEventListener("hashchange", apply);
+    // showFamily only touches refs and state setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Mount the other two panels once the page has loaded, so their photos are fetched in the
+  // background and not in front of the first screen.
+  useEffect(() => {
+    if (document.readyState === "complete") return setWarm(true);
+    const on = () => setWarm(true);
+    window.addEventListener("load", on, { once: true });
+    const t = setTimeout(on, 4000);
+    return () => {
+      window.removeEventListener("load", on);
+      clearTimeout(t);
+    };
+  }, []);
+  // The pills show once the photo cards have gone up under the header
+  useEffect(() => {
+    const el = cardsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setSwitcherOn(!e.isIntersecting && e.boundingClientRect.bottom <= SITE_HEADER_PX + 1), {
+      rootMargin: `-${SITE_HEADER_PX}px 0px 0px 0px`,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+    // (re-attach when the live check opens or closes the zone)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveClosed]);
   useEffect(() => {
     if (!SALES_OPEN) return;
     fetch("/api/membership/founding/?location=union-market")
@@ -524,19 +648,20 @@ export default function GeorgetownFoundingMembershipPage() {
       .getElementById("reserve")
       ?.scrollIntoView({ behavior: "smooth" });
   };
-  // On sale: the page's main buttons go to the founding rates (the interest form if they
-  // haven't loaded).
-  // Choosing a card: show that membership and bring it up under the header. The zone it lands in
-  // keeps a minimum height, so the scroll has somewhere to go while the panels crossfade.
-  const pickFamily = (k: string) => {
-    setFamily(k as "spa" | "aescape" | "remedy");
-    requestAnimationFrame(() => document.getElementById("membership-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-  const backToPicker = () => document.getElementById("memberships")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // On sale: the page's main buttons go to the "Choose your membership" cards (the interest form
+  // if they haven't loaded).
+  const pickFamily = (k: string) => showFamily(k as Family, "tap");
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const backToPicker = () => scrollToEl(document.getElementById("memberships"), reducedMotion() ? "instant" : "smooth");
   const scrollToRates = () => {
+    // "Founding rates" are the massage and facial tiers: show them, whatever was chosen before
+    if (swapTimer.current) clearTimeout(swapTimer.current);
+    shownRef.current = "spa";
+    fadingRef.current = false;
     setFamily("spa");
-    (document.getElementById("memberships") ?? document.getElementById("founding-rates") ?? document.getElementById("reserve"))
-      ?.scrollIntoView({ behavior: "smooth" });
+    setShown("spa");
+    setFading(false);
+    scrollToEl(document.getElementById("memberships") ?? document.getElementById("founding-rates") ?? document.getElementById("reserve"), reducedMotion() ? "instant" : "smooth");
   };
 
   return (
@@ -548,14 +673,17 @@ export default function GeorgetownFoundingMembershipPage() {
       />
 
       {/* ====== ENTER TO WIN BANNER (sticky-feel above hero) ====== */}
-      <GiveawayBanner location="union-market" />
+      {/* On sale the giveaway is one slim line, as on the location page (John 12/15/2026). */}
+      <GiveawayBanner location="union-market" compact={SALES_OPEN} />
 
       {/* ========================================================
           SECTION 1 — HERO
       ======================================================== */}
       {/* The giveaway banner above already clears the fixed nav, so the hero fills what is left
-          of the screen and centers in it (it used to be a full screen pushed down by the banner). */}
-      <section className="relative min-h-[calc(100svh-10.5rem)] flex items-center justify-center overflow-hidden">
+          of the screen and centers in it (it used to be a full screen pushed down by the banner).
+          On sale the strip is 44px under the 72px header, and the hero stops a little short of the
+          screen's end so the "Choose your membership" cards show there is more below. */}
+      <section className={`relative flex items-center justify-center overflow-hidden ${SALES_OPEN ? "min-h-[calc(100svh-7.25rem-4.5rem)]" : "min-h-[calc(100svh-10.5rem)]"}`}>
         {/* Poster image for instant LCP */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -663,8 +791,10 @@ export default function GeorgetownFoundingMembershipPage() {
           FOUNDING RATES — straight under the hero while memberships are on sale
       ======================================================== */}
       {selling && PICKS.length > 1 && (
-        <section id="memberships" className="scroll-mt-20 bg-[#113D33] px-4 pb-4 pt-10 sm:px-6 md:pt-14">
-          <LaunchMembershipPicker items={PICKS} track="um-pick" active={family} onSelect={pickFamily} dark />
+        <section id="memberships" className="bg-[#113D33] px-4 pb-3 pt-9 sm:px-6 md:pb-5 md:pt-12">
+          <div ref={cardsRef}>
+            <LaunchMembershipPicker items={PICKS} track="um-pick" active={family} onSelect={pickFamily} dark />
+          </div>
         </section>
       )}
       {selling && PICKS.length < 2 && (
@@ -677,29 +807,19 @@ export default function GeorgetownFoundingMembershipPage() {
           onReserve={scrollToReserve}
         />
       )}
-      {/* The chosen membership. One dark green zone for all three, so the page does not change
-          color between them; the panels crossfade (opacity and a small rise, nothing else). */}
+      {/* The chosen membership. One dark green zone for all three, built the same way (heading on
+          the green, cream cards under it). It is at least a screen tall, so there is always room to
+          land on it. Changing membership is a short fade out and a slower fade in: opacity and a
+          few pixels of rise on one wrapper, nothing else animates. */}
       {selling && PICKS.length > 1 && (
-        <div id="membership-panel" className="min-h-[90vh] scroll-mt-20 bg-[#113D33] md:scroll-mt-24">
-          <div className="flex justify-center px-5 pt-6 md:pt-8">
-            <button
-              type="button"
-              onClick={backToPicker}
-              data-track="um-pick-back"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#F7F4E9]/35 px-5 text-sm text-[#F7F4E9] transition-colors duration-300 hover:bg-[#F7F4E9]/10"
-            >
-              <ArrowDown className="h-4 w-4 rotate-180" aria-hidden="true" /> All memberships
-            </button>
-          </div>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={family}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
-            >
-              {family === "spa" && (
+        <div id="membership-panel" className="min-h-[calc(100svh-72px)] bg-[#113D33]">
+          <LaunchMembershipSwitcher items={PICKS} track="um-switch" active={family} onSelect={pickFamily} visible={switcherOn} onBack={backToPicker} backTrack="um-pick-back" />
+          <div
+            aria-busy={fading}
+            className={`transition-[opacity,transform] ease-out motion-reduce:transition-none ${fading ? "translate-y-1 opacity-0 duration-200" : "translate-y-0 opacity-100 duration-500"}`}
+          >
+            {(shown === "spa" || warm) && (
+              <div hidden={shown !== "spa"}>
                 <FoundingLiveTiers
                   base="/locations/union-market"
                   shortName={LAUNCH.shortName}
@@ -709,15 +829,19 @@ export default function GeorgetownFoundingMembershipPage() {
                   onReserve={scrollToReserve}
                   compactTop
                 />
-              )}
-              {family === "aescape" && AESCAPE && (
-                <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} dark />
-              )}
-              {family === "remedy" && REMEDY && (
-                <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} dark />
-              )}
-            </motion.div>
-          </AnimatePresence>
+              </div>
+            )}
+            {AESCAPE && (shown === "aescape" || warm) && (
+              <div hidden={shown !== "aescape"}>
+                <AescapeSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
+              </div>
+            )}
+            {REMEDY && (shown === "remedy" || warm) && (
+              <div hidden={shown !== "remedy"}>
+                <RemedyRoomSection base="/locations/union-market" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1012,7 +1136,7 @@ export default function GeorgetownFoundingMembershipPage() {
                 href={logo.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block"
+                className="flex min-h-11 min-w-11 items-center justify-center"
               >
                 <Image
                   src={logo.src}

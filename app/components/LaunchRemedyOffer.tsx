@@ -9,8 +9,9 @@
  * cream box (John 11/23/2026: "maybe it gets a creme color or gold or something to differentiate.
  * in a box below actually since its not founding"):
  *   - RemedyRoomBox: the small box under the founding card on the location page.
- *   - RemedyRoomSection: the section under the founding tiers on the founding page (it replaces
- *     the old "Pricing announced closer to opening" card).
+ *   - RemedyRoomSection: the founding page's Remedy Room panel, shown when "Remedy Room" is chosen
+ *     in the "Choose your membership" cards: the heading on the dark green band and a cream card
+ *     under it, the same shape as the founding tiers and the Aescape panel.
  *
  * What it sells on: four visits a month, each a 40-minute circuit, and what those four visits
  * would cost one at a time (the spa's own single-visit price). No scarcity is claimed: there is
@@ -27,7 +28,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import ArrowMark from "./ArrowMark";
-import { SwayCurve } from "./SwayCurve";
+import { MEMBERSHIP_PANEL_SECTION, MembershipPanelHead } from "./LaunchMembershipPicker";
 import { REMEDY_ROOM_CIRCUIT } from "@/lib/membershipOffers";
 
 export type RemedyRoomOffer = { price: number; visits: number; visitMinutes: number; visit?: number };
@@ -95,22 +96,24 @@ export function RemedyRoomBox({ base, offer }: { base: string; offer: RemedyRoom
   );
 }
 
-/** The section under the founding tiers on the founding page. */
+/**
+ * The founding page's Remedy Room panel ("Remedy Room" chosen in the "Choose your membership"
+ * cards). Same shape as the founding tiers and the Aescape panel: the heading on the dark green
+ * band, then a cream card with the photo, the price against single visits and the Join button. On
+ * phones the button comes straight after the price, before what a visit includes.
+ */
 export function RemedyRoomSection({
   base,
   shortName,
   offer,
   live,
   onReserve,
-  dark = false,
 }: {
   base: string;
   shortName: string;
   offer: RemedyRoomOffer;
   live: RemedyRoomLive | null;
   onReserve: () => void;
-  /** On the dark green band the founding tiers use (the founding page's "Choose your membership" zone). */
-  dark?: boolean;
 }) {
   const price = live?.available ? live.price : offer.price;
   const separately = offer.visit !== undefined ? offer.visit * offer.visits : null;
@@ -118,13 +121,18 @@ export function RemedyRoomSection({
   const available = live ? live.available : true;
   const against = againstSingleVisits(price, offer.visit, offer.visits);
   return (
-    <section id="remedy-room" className={`club-founding scroll-mt-20 px-5 pb-20 pt-4 text-[#113D33] md:px-6 md:pb-28 ${dark ? "bg-[#113D33]" : "bg-[#F7F4E9]"}`} aria-labelledby="remedy-room-title">
+    <section id="remedy-room" className={MEMBERSHIP_PANEL_SECTION} aria-labelledby="remedy-room-title">
       <div className="mx-auto max-w-6xl">
-        <article className="overflow-hidden rounded-[4px] border border-[#D8CDB0] bg-[#FBF8EE] md:grid md:grid-cols-[1.05fr_1fr]">
-          <div className="relative aspect-[16/10] md:aspect-auto md:min-h-[440px]">
-            <Image src={PHOTO.src} alt={PHOTO.alt} fill sizes="(min-width: 768px) 560px, 100vw" className="object-cover" />
+        <MembershipPanelHead id="remedy-room-title" eyebrow={`Remedy Room membership · ${shortName}`} title={`${visitWord(offer.visits)} recovery visits, every month.`}>
+          {circuitSentence()}, in one {offer.visitMinutes}-minute circuit. Come {word(offer.visits)} times a month
+          {against ? `, ${against}.` : "."}
+        </MembershipPanelHead>
+
+        <article className="mt-6 overflow-hidden rounded-[4px] bg-[#F7F4E9] text-[#113D33] md:mt-10 md:grid md:grid-cols-[1.05fr_1fr]">
+          <div className="relative aspect-[5/2] bg-[#0B2A23] md:aspect-auto md:min-h-[440px]">
+            <Image src={PHOTO.src} alt={PHOTO.alt} fill loading="eager" sizes="(min-width: 768px) 600px, 100vw" className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B2A23]/85 via-[#0B2A23]/15 to-transparent" aria-hidden="true" />
-            <p className="absolute inset-x-6 bottom-5 text-[#F7F4E9]">
+            <p className="absolute inset-x-5 bottom-4 text-[#F7F4E9] md:inset-x-7 md:bottom-6">
               <span className="flex items-baseline gap-2">
                 <span className="cf-num text-6xl md:text-7xl">{offer.visits}</span>
                 <span className="text-sm">visits a month, {offer.visitMinutes} minutes each</span>
@@ -132,19 +140,11 @@ export function RemedyRoomSection({
             </p>
           </div>
 
-          <div className="flex flex-col p-6 md:p-10">
-            <p className="sway-eyebrow text-[#4A776D]">Remedy Room membership · {shortName}</p>
-            <SwayCurve width={100} strokeWidth={2} className="my-4 block text-[#D8CDB0]" />
-            <h2 id="remedy-room-title" className="cf-title text-[34px] leading-[1.04] md:text-5xl">
-              {visitWord(offer.visits)} recovery visits, every month.
-            </h2>
-            <p className="mt-4 text-[15px] leading-snug text-[#113D33]/90 md:text-base">
-              {circuitSentence()}, in one {offer.visitMinutes}-minute circuit. Come {word(offer.visits)} times a month
-              {against ? `, ${against}.` : "."}
-            </p>
+          <div className="flex flex-col px-5 pb-6 pt-4 md:p-10">
+            <p className="sway-eyebrow hidden text-[#4A776D] md:block">Remedy Room membership · Regular rate</p>
 
             {/* What the same four visits cost one at a time */}
-            <dl className="mt-6 space-y-1.5 border-y border-[#113D33]/15 py-4 text-sm">
+            <dl className="space-y-1.5 border-b border-[#113D33]/15 pb-4 text-sm md:mt-4 md:border-t md:pt-4">
               {separately !== null && (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-[#113D33]/80">
@@ -154,35 +154,41 @@ export function RemedyRoomSection({
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-3 pt-1">
-                <dt className="font-semibold">Remedy Room membership</dt>
-                <dd>
+                <dt className="font-semibold">Membership</dt>
+                <dd className="whitespace-nowrap">
                   <span className="cf-num text-5xl">${price}</span>
                   <span className="text-xs text-[#113D33]/80"> a month</span>
                 </dd>
               </div>
             </dl>
 
-            <p className="mt-5 text-[11px] uppercase tracking-[0.16em] text-[#4A776D]">Every visit</p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm leading-snug">
-              {REMEDY_ROOM_CIRCUIT.map((c) => (
-                <li key={c} className="flex gap-2.5">
-                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[#4A776D]" aria-hidden="true" />
-                  {c}
-                </li>
-              ))}
-            </ul>
+            <div className="order-3 md:order-none">
+              <p className="mt-6 text-[11px] uppercase tracking-[0.16em] text-[#4A776D] md:mt-5">Every visit</p>
+              <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm leading-snug">
+                {REMEDY_ROOM_CIRCUIT.map((c) => (
+                  <li key={c} className="flex gap-2.5">
+                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[#4A776D]" aria-hidden="true" />
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-            {available ? (
-              <Link href={joinHref(base, "founding")} data-track="remedy-section-join" className="sway-button mt-7 w-full md:w-auto md:self-start">
-                Start my Remedy Room membership <span aria-hidden="true"><ArrowMark /></span>
-              </Link>
-            ) : (
-              <button type="button" onClick={onReserve} data-track="remedy-section-reserve" className="sway-button mt-7 w-full !bg-transparent !text-[#113D33] md:w-auto md:self-start">
-                Reserve this membership <span aria-hidden="true"><ArrowMark direction="down" /></span>
-              </button>
-            )}
+            <div className="order-2 mt-5 md:order-none md:mt-7">
+              {available ? (
+                <Link href={joinHref(base, "founding")} data-track="remedy-section-join" className="sway-button w-full md:w-auto">
+                  {/* The full label wraps on a phone */}
+                  <span className="!text-[13px] md:hidden">Join the Remedy Room</span>
+                  <span className="hidden !text-[13px] md:inline">Start my Remedy Room membership</span> <span aria-hidden="true"><ArrowMark /></span>
+                </Link>
+              ) : (
+                <button type="button" onClick={onReserve} data-track="remedy-section-reserve" className="sway-button w-full !bg-transparent !text-[#113D33] md:w-auto">
+                  Reserve this membership <span aria-hidden="true"><ArrowMark direction="down" /></span>
+                </button>
+              )}
+            </div>
 
-            <p className="mt-5 text-xs leading-relaxed text-[#113D33]/80">
+            <p className="order-4 mt-5 text-xs leading-relaxed text-[#113D33]/80 md:order-none">
               {live?.available && live.fixedStart && live.startLabel
                 ? `Your first month is charged when you join. Your membership starts ${live.startLabel}, and your next charge is ${live.nextChargeLabel}.`
                 : "Your first month is charged when you join."}{" "}
