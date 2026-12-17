@@ -88,7 +88,7 @@ ${eyebrow("Private Remedy Room")}
 </td></tr>
 <tr><td style="padding:20px 32px 0;font-size:16px;line-height:1.65;color:${FOREST};">
 ${esc(hi)}<br><br>
-Your private Remedy Room is booked. The room is yours, and a friend comes at no extra charge. Send them an invite so the front desk has their name when you arrive.
+Your private Remedy Room is booked. The room is yours, and up to two friends come at no extra charge. Send them an invite so the front desk has their names when you arrive.
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.hostUrl, "Invite your friend")}</td></tr>
 ${visitBlock(i.when)}
@@ -96,7 +96,7 @@ ${footerLine()}`;
   const text = [
     hi,
     "",
-    "Your private Remedy Room is booked. The room is yours, and a friend comes at no extra charge. Send them an invite so the front desk has their name when you arrive.",
+    "Your private Remedy Room is booked. The room is yours, and up to two friends come at no extra charge. Send them an invite so the front desk has their names when you arrive.",
     "",
     `Invite your friend: ${i.hostUrl}`,
     "",
@@ -104,7 +104,7 @@ ${footerLine()}`;
     "",
     `Questions? Call us at ${SPA.phone}.`,
   ].join("\n");
-  return { subject, html: shell(subject, `Your private Remedy Room on ${i.when}. Bring a friend at no extra charge.`, i.logoUrl, body), text };
+  return { subject, html: shell(subject, `Your private Remedy Room on ${i.when}. Bring up to two friends at no extra charge.`, i.logoUrl, body), text };
 }
 
 export type FriendInviteInput = { hostFirstName: string; friendFirstName: string; when: string; acceptUrl: string; logoUrl: string };
@@ -121,7 +121,7 @@ ${eyebrow("You're invited")}
 </td></tr>
 <tr><td style="padding:20px 32px 0;font-size:16px;line-height:1.65;color:${FOREST};">
 ${esc(hi)}<br><br>
-${esc(host)} booked the Remedy Room at Sway just for the two of you: cold plunge and sauna recovery with no other guests, at no extra charge for you. Accept the invite so the front desk has your name.
+${esc(host)} booked the Remedy Room at Sway privately: cold plunge and sauna recovery with no other guests, at no extra charge for you. Accept the invite so the front desk has your name.
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.acceptUrl, "Accept the invite")}</td></tr>
 ${visitBlock(i.when)}
@@ -129,7 +129,7 @@ ${footerLine()}`;
   const text = [
     hi,
     "",
-    `${host} booked the Remedy Room at Sway just for the two of you: cold plunge and sauna recovery with no other guests, at no extra charge for you. Accept the invite so the front desk has your name.`,
+    `${host} booked the Remedy Room at Sway privately: cold plunge and sauna recovery with no other guests, at no extra charge for you. Accept the invite so the front desk has your name.`,
     "",
     `Accept the invite: ${i.acceptUrl}`,
     "",
@@ -154,11 +154,11 @@ ${eyebrow("Private Remedy Room")}
 </td></tr>
 <tr><td style="padding:20px 32px 0;font-size:16px;line-height:1.65;color:${FOREST};">
 ${esc(hi)}<br><br>
-${esc(friend)} accepted your invite. See you both soon.
+${esc(friend)} accepted your invite. See you soon.
 </td></tr>
 ${visitBlock(i.when)}
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.hostUrl, "See your booking")}</td></tr>
 ${footerLine()}`;
-  const text = [hi, "", `${friend} accepted your invite. See you both soon.`, "", ...visitText(i.when), "", `Your booking: ${i.hostUrl}`, "", `Questions? Call us at ${SPA.phone}.`].join("\n");
+  const text = [hi, "", `${friend} accepted your invite. See you soon.`, "", ...visitText(i.when), "", `Your booking: ${i.hostUrl}`, "", `Questions? Call us at ${SPA.phone}.`].join("\n");
   return { subject, html: shell(subject, `${friend} accepted your invite for ${i.when}.`, i.logoUrl, body), text };
 }

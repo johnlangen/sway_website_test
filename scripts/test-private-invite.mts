@@ -222,16 +222,27 @@ const a1again = await acceptInvite(store, friendToken, { firstName: "Jamie", las
 assert.equal(a1again.already, true);
 assert.equal(writes.length, 0);
 assert.equal(tagged("rr-private-accepted").length, 1, "host notified once");
-// Anyone else: refused (one friend per booking), on any of this booking's links
+// A second friend (12/16/2026: up to two): accepted on their own invite, noted, host told again
 const otherToken = new URL(tagged("rr-private-invite")[1].text.match(/https:\/\/\S+/)![0]).hash.replace("#t=", "");
-await rejects(acceptInvite(store, otherToken, { firstName: "Pat", lastName: "Other", email: "pat@example.com", mobilePhone: "720-555-0122" }), "used", 409);
-assert.equal(writes.length, 0);
-assert.equal((await inviteView(store, otherToken)).state, "used");
+assert.equal((await hostPage(store, s1.hostToken)).spotsLeft, 1);
+const a2 = await acceptInvite(store, otherToken, { firstName: "Pat", lastName: "Other", email: "pat@example.com", mobilePhone: "720-555-0122" });
+assert.equal(a2.already, false);
+assert.equal(writes.filter((w) => w.path === "/appointment/updateappointment").length, 1, "second friend noted once");
+assert.equal(tagged("rr-private-accepted").length, 2, "host told about each friend");
+assert.equal((await inviteView(store, otherToken)).state, "accepted");
 assert.equal((await inviteView(store, friendToken)).state, "accepted");
+// Room full: a third person, new invites and the share link are refused
+writes.length = 0;
+const thirdToken = new URL(tagged("rr-private-invite")[0].text.match(/https:\/\/\S+/)![0]).hash.replace("#t=", "");
+await rejects(acceptInvite(store, thirdToken, { firstName: "Lee", lastName: "Third", email: "lee@example.com", mobilePhone: "720-555-0133" }), "used", 409);
+assert.equal(writes.length, 0);
 await rejects(sendInvite(store, s1.hostToken, "", "late@example.com"), "accepted", 409);
 await rejects(shareLink(store, s1.hostToken), "accepted", 409);
-assert.deepEqual((await hostPage(store, s1.hostToken)).accepted, { firstName: "Jamie" });
-ok("second accept refused; same friend again is a no-op; host page shows who's coming");
+const hp = await hostPage(store, s1.hostToken);
+assert.deepEqual(hp.accepted, { firstName: "Jamie" });
+assert.deepEqual(hp.guests, [{ firstName: "Jamie" }, { firstName: "Pat" }]);
+assert.equal(hp.spotsLeft, 0);
+ok("two friends accepted and noted; a third refused; same friend again is a no-op; host page shows both");
 
 // ---------------------------------------------------------------- existing client, via the shared link; Mindbody 500 after writing
 const s6 = await setupHost(store, "506", "1001");

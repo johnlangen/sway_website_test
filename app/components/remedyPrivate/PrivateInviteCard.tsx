@@ -23,6 +23,9 @@ export type HostBooking = {
   expired: boolean;
   invites: { firstName: string; to: string }[];
   accepted: { firstName: string } | null;
+  /** Up to two friends (12/16/2026); older answers only carry `accepted` */
+  guests?: { firstName: string }[];
+  spotsLeft?: number;
 };
 
 const API = "/api/remedy-room/private";
@@ -182,9 +185,9 @@ export default function PrivateInviteCard({
     return (
       <div className={shell}>
         <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
-        <h2 className="mt-2 text-xl font-semibold text-[#113D33]">Bringing a friend?</h2>
+        <h2 className="mt-2 text-xl font-semibold text-[#113D33]">Bringing friends?</h2>
         <p className="mt-2 text-sm leading-relaxed text-[#113D33]/80">
-          {setupError || FALLBACK_ERROR} You can also just bring them along: the room is booked for two.
+          {setupError || FALLBACK_ERROR} You can also just bring them along: the room is yours, for you and up to two friends.
         </p>
         <a href="tel:3034766150" className="mt-4 inline-block text-sm font-semibold text-[#113D33] underline underline-offset-4" data-track="rr-invite-call">
           Call (303) 476-6150
@@ -192,13 +195,22 @@ export default function PrivateInviteCard({
       </div>
     );
 
-  if (booking?.accepted)
+  const guests = booking?.guests ?? (booking?.accepted ? [booking.accepted] : []);
+  const spotsLeft = booking?.spotsLeft ?? (guests.length ? 0 : 2);
+  const coming = guests.map((g) => g.firstName || "Your friend").join(" and ");
+  const comingLine = guests.length ? (
+    <div role="status" className="mt-4 rounded-xl bg-[#D7E5DD]/70 px-4 py-3 text-sm text-[#113D33]">
+      <span className="font-semibold">{coming}</span> {guests.length > 1 ? "are" : "is"} coming.
+    </div>
+  ) : null;
+
+  if (booking && guests.length && spotsLeft <= 0)
     return (
       <div className={shell}>
         <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
-        <h2 className="mt-2 text-xl font-semibold text-[#113D33]">{booking.accepted.firstName || "Your friend"} is coming</h2>
+        <h2 className="mt-2 text-xl font-semibold text-[#113D33]">{coming} {guests.length > 1 ? "are" : "is"} coming</h2>
         <p className="mt-2 text-sm leading-relaxed text-[#113D33]/80">
-          They accepted your invite. See you both {booking.date} at {booking.time}. Please arrive 15 minutes early.
+          Your private room is full. See you {booking.date} at {booking.time}. Please arrive 15 minutes early.
         </p>
       </div>
     );
@@ -215,10 +227,13 @@ export default function PrivateInviteCard({
   return (
     <div className={shell}>
       <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
-      <h2 className="mt-2 text-xl font-semibold text-[#113D33]">Invite your friend</h2>
+      <h2 className="mt-2 text-xl font-semibold text-[#113D33]">{guests.length ? "Invite one more friend" : "Invite your friends"}</h2>
       <p className="mt-2 text-sm leading-relaxed text-[#113D33]/80">
-        Your friend comes at no extra charge. Send them an invite so the front desk has their name when you arrive.
+        {guests.length
+          ? "There's room for one more, at no extra charge."
+          : "Bring up to two friends at no extra charge. Invite them so the front desk has their names when you arrive."}
       </p>
+      {comingLine}
 
       {sentTo && (
         <div role="status" className="mt-4 rounded-xl bg-[#113D33] px-4 py-3 text-sm text-white">
@@ -233,7 +248,7 @@ export default function PrivateInviteCard({
           onClick={() => setSentTo(null)}
           className="mt-3 text-sm font-semibold text-[#113D33] underline underline-offset-4"
         >
-          Send to a different email
+          {spotsLeft > 1 || !guests.length ? "Invite another friend" : "Send to a different email"}
         </button>
       ) : (
         <form onSubmit={send} noValidate className="mt-4 space-y-3">

@@ -77,10 +77,21 @@ export type PrivateRecord = {
   hostToken: string;
   shareToken?: string;
   invites: InviteSent[];
+  /** The first friend to accept. Records made before 12/16/2026 (one friend only) have just this. */
   accepted?: Accepted;
+  /** Every friend who accepted, in order (up to MAX_GUESTS; John 12/16/2026: "you and up to two friends") */
+  guests?: Accepted[];
   createdAt: number;
 };
 type TokenRecord = { appointmentId: string; via: "email" | "link" };
+
+/** Friends per Private booking: the room holds three, so the guest and up to two friends */
+export const MAX_GUESTS = 2;
+export const guestsOf = (rec: Pick<PrivateRecord, "accepted" | "guests">): Accepted[] => rec.guests ?? (rec.accepted ? [rec.accepted] : []);
+const fullMessage = (rec: PrivateRecord) => {
+  const names = guestsOf(rec).map((g) => g.firstName || "A friend");
+  return `${names.join(" and ")} already accepted. That's two friends, the most a private room holds.`;
+};
 
 const newToken = () => randomBytes(24).toString("base64url");
 const validToken = (t: unknown): t is string => typeof t === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(t);
@@ -141,7 +152,9 @@ export function hostView(rec: PrivateRecord) {
     minutes: rec.minutes,
     expired: expired(rec),
     invites: rec.invites.map((i) => ({ firstName: i.firstName, to: maskEmail(i.to) })),
-    accepted: rec.accepted ? { firstName: rec.accepted.firstName } : null,
+    accepted: guestsOf(rec)[0] ? { firstName: guestsOf(rec)[0].firstName } : null,
+    guests: guestsOf(rec).map((g) => ({ firstName: g.firstName })),
+    spotsLeft: Math.max(0, MAX_GUESTS - guestsOf(rec).length),
   };
 }
 export type HostView = ReturnType<typeof hostView>;
@@ -227,7 +240,7 @@ export async function hostPage(store: GiftStore, hostToken: unknown) {
 export async function sendInvite(store: GiftStore, hostToken: unknown, friendNameRaw: unknown, friendEmailRaw: unknown) {
   const rec = await recordForHost(store, hostToken);
   if (expired(rec)) throw new InviteError("expired", "This booking has already started, so invites are closed.", 410);
-  if (rec.accepted) throw new InviteError("accepted", `${rec.accepted.firstName || "Your friend"} already accepted. One friend per private booking.`, 409);
+  if (guestsOf(rec).length >= MAX_GUESTS) throw new InviteError("accepted", fullMessage(rec), 409);
   const email = normalizeEmail(friendEmailRaw);
   if (!isEmail(email)) throw new InviteError("email", "Enter your friend's email address.");
   if (rec.hostEmail && email === rec.hostEmail) throw new InviteError("email", "That's your own email. Enter your friend's email address.");
@@ -281,7 +294,7 @@ export async function sendInvite(store: GiftStore, hostToken: unknown, friendNam
 export async function shareLink(store: GiftStore, hostToken: unknown) {
   const rec = await recordForHost(store, hostToken);
   if (expired(rec)) throw new InviteError("expired", "This booking has already started, so invites are closed.", 410);
-  if (rec.accepted) throw new InviteError("accepted", `${rec.accepted.firstName || "Your friend"} already accepted. One friend per private booking.`, 409);
+  if (guestsOf(rec).length >= MAX_GUESTS) throw new InviteError("accepted", fullMessage(rec), 409);
   if (!rec.shareToken) {
     const token = newToken();
     await store.put(`invite:${token}`, { appointmentId: rec.appointmentId, via: "link" } satisfies TokenRecord, ttlFor(rec));
@@ -312,9 +325,13 @@ export async function inviteView(store: GiftStore, inviteToken: unknown) {
   const { rec, token } = found;
   const w = when(rec.start);
   const base = { hostFirstName: rec.hostFirstName, date: w.date, time: w.time, minutes: rec.minutes };
-  if (rec.accepted) return rec.accepted.token === token ? { state: "accepted" as InviteState, ...base, firstName: rec.accepted.firstName } : { state: "used" as InviteState, ...base };
-  if (expired(rec)) return { state: "expired" as InviteState, ...base };
   const invited = rec.invites.find((i) => i.token === token);
+  const guests = guestsOf(rec);
+  // An emailed invite is one person's; the shared link can be accepted by each friend
+  const mine = invited ? guests.find((g) => g.token === token) : undefined;
+  if (mine) return { state: "accepted" as InviteState, ...base, firstName: mine.firstName };
+  if (guests.length >= MAX_GUESTS) return { state: "used" as InviteState, ...base };
+  if (expired(rec)) return { state: "expired" as InviteState, ...base };
   return { state: "open" as InviteState, ...base, friendFirstName: invited?.firstName ?? "" };
 }
 
@@ -357,12 +374,15 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     throw new InviteError("busy", "This invite is being accepted right now. Please try again in a minute.", 409);
   try {
     const rec = (await store.get<PrivateRecord>(`appt:${id}`)) ?? found.rec;
-    if (rec.accepted) {
-      // The same person again (a reload, a second tap): they're in. Anyone else: it's taken.
-      if (rec.accepted.emailHash === emailHash)
-        return { firstName: rec.accepted.firstName, date: w.date, time: w.time, newClient: rec.accepted.newClient, daysBefore: daysBefore(), noted: rec.accepted.noted === "ok", already: true, appointmentId: id };
+    const guests = guestsOf(rec);
+    // The same person again (a reload, a second tap): they're in
+    const again = guests.find((g) => g.emailHash === emailHash);
+    if (again)
+      return { firstName: again.firstName, date: w.date, time: w.time, newClient: again.newClient, daysBefore: daysBefore(), noted: again.noted === "ok", already: true, appointmentId: id };
+    // An emailed invite someone else already used, or both spots taken
+    const emailed = rec.invites.some((i) => i.token === found.token);
+    if ((emailed && guests.some((g) => g.token === found.token)) || guests.length >= MAX_GUESTS)
       throw new InviteError("used", `This invite has already been accepted. Questions? Call us at ${SPA_PHONE}.`, 409);
-    }
     if (expired(rec)) throw new InviteError("expired", `This invite has expired. Questions? Call us at ${SPA_PHONE}.`, 410);
     if (rec.hostEmail && d.email === rec.hostEmail)
       throw new InviteError("details", "That's the email the booking is under. Please enter your own email.");
@@ -374,20 +394,25 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     if (friend.clientId === rec.clientId) throw new InviteError("details", "That's the email the booking is under. Please enter your own email.");
 
     // On record BEFORE the note is written, so nothing ever writes it twice
-    rec.accepted = { token: found.token, firstName: d.firstName, lastName: d.lastName, clientId: friend.clientId, newClient: friend.newClient, emailHash, at: Date.now(), noted: "pending" };
+    if (guests.some((g) => g.clientId === friend.clientId))
+      throw new InviteError("details", "That person is already on this booking.");
+    const guest: Accepted = { token: found.token, firstName: d.firstName, lastName: d.lastName, clientId: friend.clientId, newClient: friend.newClient, emailHash, at: Date.now(), noted: "pending" };
+    rec.guests = [...guests, guest];
+    if (!rec.accepted) rec.accepted = guest;
     await save(store, rec);
 
     const line = `PRIVATE GUEST: ${d.firstName} ${d.lastName} (Mindbody client ${friend.clientId})`;
     let noted: { ok: boolean; status: number | null };
     if (appt.notes.includes(`(Mindbody client ${friend.clientId})`)) noted = { ok: true, status: null };
     else noted = await appendAppointmentNote(appt, line).catch(() => ({ ok: false, status: null }));
-    rec.accepted.noted = noted.ok ? "ok" : "failed";
+    guest.noted = noted.ok ? "ok" : "failed";
+    if (rec.accepted && rec.accepted.emailHash === guest.emailHash) rec.accepted = guest;
     await save(store, rec);
 
     if (!noted.ok)
       await alertOps(
         store,
-        `rr-private-note:${id}`,
+        `rr-private-note:${id}:${friend.clientId}`,
         "Private Remedy Room guest not on the booking: add by hand",
         [
           `A friend accepted a private Remedy Room invite, but their name couldn't be added to the host's appointment notes in Mindbody (Larimer).`,
@@ -400,7 +425,7 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     if (rec.hostEmail)
       await sendMail(
         store,
-        `mail:accepted:${id}`,
+        guests.length ? `mail:accepted:${id}:${emailHash}` : `mail:accepted:${id}`,
         rec.hostEmail,
         friendAcceptedEmail({ hostFirstName: rec.hostFirstName, friendFirstName: d.firstName, when: w.full, hostUrl: hostUrl(rec.hostToken), logoUrl: logoUrl() }),
         "rr-private-accepted",

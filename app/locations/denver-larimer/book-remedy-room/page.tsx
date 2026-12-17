@@ -36,7 +36,7 @@ const REMEDY_OPTIONS = [
   },
   // Private (John 12/16/2026): Mindbody session type 97, same staff (100000014) and the same
   // availability + book routes as 96. Mindbody only offers 97 when the room is empty, and a 97
-  // booking blocks 96 around it. $99 for the guest and one friend; members pay their member
+  // booking blocks 96 around it. $99 for the guest and up to two friends; members pay their member
   // price + $50.
   {
     id: 97,
@@ -44,7 +44,7 @@ const REMEDY_OPTIONS = [
     price: "$99",
     image: "/assets/remedy-room3.jpg",
     minutes: 40,
-    bestFor: "Private room for you and a friend",
+    bestFor: "Private room for you and up to two friends",
   },
 ] as const;
 
@@ -575,11 +575,11 @@ export default function BookRemedyRoomPage() {
 
   // Member pricing: $25 for any spa member, $49 for non-members
   const memberPrice = isMember || hasRemedyMembership ? "$25" : "$49";
-  // Private: $99 for the guest + one friend. Members pay their price + $50: a spa club member
+  // Private: $99 for the guest + up to two friends. Members pay their price + $50: a spa club member
   // $25 + $50 = $75; a Remedy Room member one session + $50 (John 12/16: show the real number).
   const privatePrice = hasRemedyMembership ? "$50" : isMember ? "$75" : "$99";
-  const privatePriceNote = hasRemedyMembership ? "1 session + $50" : isMember ? "Member $25 + $50" : "For you and a friend";
-  const privatePriceLabel = hasRemedyMembership ? "1 session + $50" : isMember ? "$75 (member $25 + $50)" : "$99 for you and a friend";
+  const privatePriceNote = hasRemedyMembership ? "1 session + $50" : isMember ? "Member $25 + $50" : "For you and up to two friends";
+  const privatePriceLabel = hasRemedyMembership ? "1 session + $50" : isMember ? "$75 (member $25 + $50)" : "$99 for you and up to two friends";
   // A remembered guest's member status loads after the first paint. Until it answers, prices show
   // a quiet placeholder instead of the drop-in price, so they never flash $49 then $25.
   const [pricePending, setPricePending] = useState(true);
@@ -977,7 +977,7 @@ export default function BookRemedyRoomPage() {
     });
     // Private (session 97): a desk line first so the room is never shared and the right price is
     // charged, then the usual "Booked:" line. Shared notes are unchanged.
-    const privateDeskLine = `PRIVATE REMEDY ROOM (guest + 1 friend). Price: ${
+    const privateDeskLine = `PRIVATE REMEDY ROOM (guest + up to 2 friends). Price: ${
       hasRemedyMembership
         ? "1 session + $50 (Remedy Room member)"
         : isMember
@@ -1542,7 +1542,7 @@ export default function BookRemedyRoomPage() {
                 </h1>
                 {isPrivate ? (
                   <p className="mb-3 hidden text-base leading-normal text-[#113D33]/85 sm:block">
-                    Science-backed recovery with the room to yourself, for you and a friend. Cold plunge, sauna, LED therapy, and lymphatic compression, all in one 40-minute session.
+                    Science-backed recovery with the room to yourself, for you and up to two friends. Cold plunge, sauna, LED therapy, and lymphatic compression, all in one 40-minute session.
                   </p>
                 ) : (
                 <p className="mb-3 hidden text-base leading-normal text-[#113D33]/85 sm:block">
@@ -1560,7 +1560,7 @@ export default function BookRemedyRoomPage() {
                 >
                   <span className="inline-flex items-center gap-2 rounded-[2px] bg-[#113D33] px-3 py-1.5 text-[#F7F4E9]">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#F7F4E9]/75">Reserved</span>
-                    <span className="text-xs font-semibold">For you and a friend</span>
+                    <span className="text-xs font-semibold">For you and up to two friends</span>
                   </span>
                 </div>
                 {/* Compact mobile price line (replaces the photo card below). */}
@@ -1589,7 +1589,7 @@ export default function BookRemedyRoomPage() {
                     }`}
                   >
                     <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#F7F4E9]/75">Reserved</div>
-                    <div className="mt-0.5 text-sm font-semibold">For you and a friend</div>
+                    <div className="mt-0.5 text-sm font-semibold">For you and up to two friends</div>
                   </div>
                   <ImageCarousel
                     images={[
@@ -1658,7 +1658,7 @@ export default function BookRemedyRoomPage() {
                     {
                       id: 97 as const,
                       title: "Private",
-                      desc: "The room to yourself, for you and a friend.",
+                      desc: "The room to yourself, for you and up to two friends.",
                       price: privatePrice,
                     },
                   ]).map((m) => {
@@ -2295,7 +2295,7 @@ export default function BookRemedyRoomPage() {
                       {isPrivate ? (
                         <div className="text-right text-[#113D33]">
                           <div className="text-sm font-semibold">{confirmDetails?.price}</div>
-                          <div className="text-xs opacity-80">{isMember || hasRemedyMembership ? "Private" : "For you and a friend"}</div>
+                          <div className="text-xs opacity-80">{isMember || hasRemedyMembership ? "Private" : "For you and up to two friends"}</div>
                         </div>
                       ) : (
                       <div className="text-right text-[#113D33]">
@@ -2311,7 +2311,7 @@ export default function BookRemedyRoomPage() {
                     </div>
                     {isPrivate && (
                       <p className="mt-3 rounded-xl border border-[#113D33]/15 bg-[#F7F4E9] px-3 py-2 text-sm text-[#113D33]">
-                        <span className="font-semibold">Private Remedy Room.</span> No other guests join you. Bring a friend at no extra charge.
+                        <span className="font-semibold">Private Remedy Room.</span> No other guests join you. Bring up to two friends at no extra charge.
                       </p>
                     )}
                   </div>
@@ -2487,7 +2487,7 @@ export default function BookRemedyRoomPage() {
 
               {isPrivate ? (
                 <p className="text-[#113D33]/75 text-sm mt-4 mb-4 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
-                  Private Remedy Room: the room is yours, for you and a friend. Please both arrive 15 minutes early and bring a swimsuit or athleisure. Check your email for confirmation details.
+                  Private Remedy Room: the room is yours, for you and up to two friends. Please all arrive 15 minutes early and bring a swimsuit or athleisure. Check your email for confirmation details.
                 </p>
               ) : (
               <p className="text-[#113D33]/75 text-sm mt-4 mb-4 animate-fade-in-up" style={{ animationDelay: "200ms" }}>

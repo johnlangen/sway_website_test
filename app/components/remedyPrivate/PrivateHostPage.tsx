@@ -65,7 +65,7 @@ export default function PrivateHostPage() {
                 {booking.date} at {booking.time}
               </p>
               <p className="mt-1 text-sm text-white/85">
-                {booking.minutes} min · Private session for you and a friend
+                {booking.minutes} min · Private session for you and up to two friends
               </p>
               <p className="mt-3 text-sm text-white/85">1428 Larimer St., Denver, CO 80202</p>
               <p className="mt-1 text-sm text-white/85">Please arrive 15 minutes early and bring a swimsuit or athleisure.</p>
