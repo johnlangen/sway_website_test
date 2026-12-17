@@ -209,7 +209,7 @@ const upd = writes.filter((w) => w.path === "/appointment/updateappointment");
 assert.equal(upd.length, 1, "notes written once");
 assert.deepEqual(Object.keys(upd[0].body).sort(), ["AppointmentId", "Notes", "SendEmail", "Test"]);
 assert.equal(upd[0].body.SendEmail, false);
-assert.equal(upd[0].body.Notes, `${notesBefore} | PRIVATE GUEST: Jamie Friend (Mindbody client ${add.body && clients.at(-1)!.Id})`, "appended, never replaced");
+assert.equal(upd[0].body.Notes, `${notesBefore} | Guest: Jamie F. #${add.body && clients.at(-1)!.Id}`, "appended, never replaced");
 assert.equal(tagged("rr-private-accepted").length, 1);
 const acceptedMail = tagged("rr-private-accepted")[0];
 assert.deepEqual(acceptedMail.to, ["sam.host@example.com"]);
@@ -225,8 +225,10 @@ assert.equal(tagged("rr-private-accepted").length, 1, "host notified once");
 // A second friend (12/16/2026: up to two): accepted on their own invite, noted, host told again
 const otherToken = new URL(tagged("rr-private-invite")[1].text.match(/https:\/\/\S+/)![0]).hash.replace("#t=", "");
 assert.equal((await hostPage(store, s1.hostToken)).spotsLeft, 1);
-const a2 = await acceptInvite(store, otherToken, { firstName: "Pat", lastName: "Other", email: "pat@example.com", mobilePhone: "720-555-0122" });
+const a2 = await acceptInvite(store, otherToken, { firstName: "pat", lastName: "o'neil", email: "pat@example.com", mobilePhone: "720-555-0122" });
 assert.equal(a2.already, false);
+assert.equal(a2.firstName, "Pat", "a name typed all lowercase gets capitals");
+assert.ok(clients.some((c: any) => c.FirstName === "Pat" && c.LastName === "O'Neil"));
 assert.equal(writes.filter((w) => w.path === "/appointment/updateappointment").length, 1, "second friend noted once");
 assert.equal(tagged("rr-private-accepted").length, 2, "host told about each friend");
 assert.equal((await inviteView(store, otherToken)).state, "accepted");
@@ -256,7 +258,7 @@ assert.equal(a6.newClient, false);
 assert.equal(writes.filter((w) => w.path === "/client/addclient").length, 0, "existing profile reused");
 assert.equal(writes.filter((w) => w.path === "/appointment/updateappointment").length, 1, "never retried after a 500");
 assert.equal(a6.noted, true, "read back: the 500 had written");
-assert.ok(appts.get(506)!.Notes.endsWith("| PRIVATE GUEST: Riley Existing (Mindbody client 2002)"));
+assert.ok(appts.get(506)!.Notes.endsWith("| Guest: Riley E. #2002"));
 ok("accept: existing profile; a 500 that wrote is read back as written, no retry");
 
 // ---------------------------------------------------------------- Mindbody 500 without writing
@@ -281,6 +283,7 @@ appts.get(508)!.Status = "Cancelled";
 writes.length = 0;
 await rejects(acceptInvite(store, link8, { firstName: "Dana", lastName: "Late", email: "dana@example.com", mobilePhone: "720-555-0144" }), "not_eligible", 410);
 assert.equal(writes.length, 0);
+assert.equal((await hostPage(store, s8.hostToken)).cancelled, true, "host page says cancelled");
 // The visit's time passes: every link closes
 const rec = (await store.get<any>("appt:508"))!;
 rec.startMs = Date.now() - 60000;
@@ -291,7 +294,7 @@ assert.equal((await inviteView(store, link8)).state, "expired");
 await rejects(sendInvite(store, s8.hostToken, "", "x@example.com"), "expired", 410);
 assert.equal((await hostPage(store, s8.hostToken)).expired, true);
 assert.equal(writes.length, 0);
-ok("cancelled booking and expired invites refused, nothing written");
+ok("cancelled booking (host page says so) and expired invites refused, nothing written");
 
 // ---------------------------------------------------------------- copy rules
 for (const m of sent) {

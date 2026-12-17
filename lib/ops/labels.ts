@@ -37,7 +37,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // invite-accepted (variant ok, or again = the same person a second time). invite-failed = a
     // message shown (variant setup / send / link / accept). The server-confirmed outcome is the lead
     // ledger item rr-private-guest (node scripts/ops.mjs --private-invites).
-    "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed"],
+    "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed",
+    // invite-accept-bar = the friend tapped the bottom "Accept invite" bar (shown on phones until the
+    // form's own button is on screen; 12/16/2026). invite-link-shared also has variant copy-button.
+    "invite-accept-bar"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
   // late-call-shown / late-call-tap = the "closer to closing? call us" line under the times (variant = club)

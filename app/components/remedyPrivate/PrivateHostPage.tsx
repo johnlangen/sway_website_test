@@ -60,7 +60,7 @@ export default function PrivateHostPage() {
         {state === "ready" && booking && token && (
           <>
             <div className="mt-6 rounded-2xl bg-[#113D33] p-5 text-left text-white">
-              <p className="text-xs uppercase tracking-[0.3em] text-[#A9D2C5]">Booked</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-[#A9D2C5]">{booking.cancelled ? "Cancelled" : "Booked"}</p>
               <p className="mt-2 text-lg font-semibold">
                 {booking.date} at {booking.time}
               </p>

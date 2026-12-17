@@ -51,6 +51,24 @@ export default function PrivateJoinPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ firstName: string; date: string; time: string } | null>(null);
   const doneRef = useRef<HTMLDivElement>(null);
+  // The Accept button in view on a phone (John 12/16: Emily had to scroll to find it): the form comes
+  // first, and until its button is on screen a bar at the bottom takes them to it.
+  const formRef = useRef<HTMLFormElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const [submitVisible, setSubmitVisible] = useState(true);
+  useEffect(() => {
+    const el = submitRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setSubmitVisible(e.isIntersecting), { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [view?.state, done]);
+  const goToForm = () => {
+    trackStep("remedy_room", "invite-accept-bar");
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const inputs = Array.from(formRef.current?.querySelectorAll<HTMLInputElement>("input:not([type=checkbox])") ?? []);
+    (inputs.find((i) => !i.value) ?? inputs[0])?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.hash.slice(1)).get("t");
@@ -122,11 +140,11 @@ export default function PrivateJoinPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F7F4E9] px-4 pt-28 pb-20 font-vance text-[#113D33]">
+    <main className="min-h-screen bg-[#F7F4E9] px-4 pt-20 pb-28 font-vance text-[#113D33] sm:pt-28 sm:pb-20">
       <HideFloatingWidgets />
       <div className="mx-auto max-w-md text-center">
         <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Sway Larimer</p>
-        <SwayCurve width={150} strokeWidth={2.2} animate className="mx-auto mt-3 mb-5 block text-[#4A776D]/85" />
+        <SwayCurve width={150} strokeWidth={2.2} animate className="mx-auto mt-2 mb-3 block text-[#4A776D]/85 sm:mt-3 sm:mb-5" />
 
         {!view && !loadError && <p className="text-sm text-[#113D33]/70" aria-busy="true">Loading your invite…</p>}
 
@@ -170,24 +188,23 @@ export default function PrivateJoinPage() {
 
         {view?.state === "open" && (
           <>
-            <h1 className="text-3xl font-semibold tracking-tight">{host} invited you to a private Remedy Room</h1>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
             {done ? (
               youreIn(done)
             ) : (
               <>
-                <div className="relative mt-6 h-40 w-full overflow-hidden rounded-2xl">
+                <div className="relative mt-6 hidden h-40 w-full overflow-hidden rounded-2xl sm:block">
                   <Image src="/assets/remedy-room3.jpg" alt="The Remedy Room at Sway Larimer" fill sizes="(max-width: 480px) 100vw, 448px" className="object-cover" priority />
                 </div>
-                <div className="mt-4 rounded-2xl bg-[#113D33] p-5 text-left text-white">
+                <div className="mt-4 rounded-2xl bg-[#113D33] p-4 text-left text-white sm:p-5">
                   <p className="text-lg font-semibold">{when}</p>
                   <p className="mt-1 text-sm text-white/85">
                     {view.minutes ?? 40} min · Cold plunge and sauna recovery, no other guests
                   </p>
-                  <p className="mt-3 text-sm text-white/85">Sway Wellness Spa, 1428 Larimer St., Denver, CO 80202</p>
-                  <p className="mt-1 text-sm text-white/85">Please arrive 15 minutes early and bring a swimsuit or athleisure.</p>
+                  <p className="mt-2 text-sm text-white/85 sm:mt-3">1428 Larimer St., Denver · arrive 15 minutes early, bring a swimsuit or athleisure.</p>
                 </div>
 
-                <form onSubmit={accept} noValidate className={`${card} mt-5 space-y-3`}>
+                <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-4 scroll-mt-24 space-y-3 sm:mt-5`}>
                   <h2 className="text-xl font-semibold">Accept the invite</h2>
                   <p className="text-sm leading-relaxed text-[#113D33]/80">
                     You&apos;re {host === "Your friend" ? "their" : `${host}'s`} guest, at no extra charge. Your details go on the booking so the front desk knows you&apos;re coming. No card needed.
@@ -237,6 +254,7 @@ export default function PrivateJoinPage() {
                     </p>
                   )}
                   <button
+                    ref={submitRef}
                     type="submit"
                     data-track="rr-join-accept"
                     disabled={submitting}
@@ -246,6 +264,18 @@ export default function PrivateJoinPage() {
                     {submitting ? "Accepting…" : "Accept invite"}
                   </button>
                 </form>
+                {!submitVisible && (
+                  <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#113D33]/10 bg-[#F7F4E9]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+                    <button
+                      type="button"
+                      data-track="rr-join-accept-bar"
+                      onClick={goToForm}
+                      className="w-full rounded-full bg-[#113D33] py-3.5 text-base font-semibold text-white"
+                    >
+                      Accept invite
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </>

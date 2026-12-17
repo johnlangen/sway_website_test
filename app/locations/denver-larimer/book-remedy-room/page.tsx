@@ -977,15 +977,10 @@ export default function BookRemedyRoomPage() {
     });
     // Private (session 97): a desk line first so the room is never shared and the right price is
     // charged, then the usual "Booked:" line. Shared notes are unchanged.
-    const privateDeskLine = `PRIVATE REMEDY ROOM (guest + up to 2 friends). Price: ${
-      hasRemedyMembership
-        ? "1 session + $50 (Remedy Room member)"
-        : isMember
-          ? `$75, member $25 + $50 (${memberTier ?? "spa"} member)`
-          : "$99"
-    }`;
+    // Kept short so it reads in Mindbody's notes box (John 12/16): who pays what, nothing else.
+    const privateDeskLine = `PRIVATE, up to 3 · ${hasRemedyMembership ? "1 session + $50" : isMember ? "$75 member" : "$99"}`;
     const noteParts: string[] = isPrivate
-      ? [privateDeskLine, `Booked: ${bookerLabel} · ${bookedAt} MT — Remedy Room Private`]
+      ? [privateDeskLine, `Booked: ${bookerLabel} · ${bookedAt} MT`]
       : [
       `Booked: ${bookerLabel} · ${bookedAt} MT — Remedy Room`,
     ];

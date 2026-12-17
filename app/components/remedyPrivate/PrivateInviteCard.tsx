@@ -21,6 +21,8 @@ export type HostBooking = {
   time: string;
   minutes: number;
   expired: boolean;
+  /** Cancelled in Mindbody (12/16/2026): invites closed */
+  cancelled?: boolean;
   invites: { firstName: string; to: string }[];
   accepted: { firstName: string } | null;
   /** Up to two friends (12/16/2026); older answers only carry `accepted` */
@@ -169,6 +171,30 @@ export default function PrivateInviteCard({
     }
   }
 
+  // Copy the link itself (John 12/16: "a link to copy too"), for any app, not only the share sheet
+  async function copyTheLink() {
+    if (!token || sharing) return;
+    setShareNote(null);
+    setSharing(true);
+    try {
+      const r = await privateApi<{ url: string }>("link", { hostToken: token });
+      try {
+        await navigator.clipboard.writeText(r.url);
+        setShareNote("Link copied. Paste it anywhere to send it to your friends.");
+      } catch {
+        setShareUrl(r.url);
+        setShareNote("Copy this link and send it to your friends.");
+      }
+      trackStep("remedy_room", "invite-link-shared", "copy-button");
+    } catch (err) {
+      const msg = (err as Error).message || FALLBACK_ERROR;
+      setShareNote(msg);
+      trackStep("remedy_room", "invite-failed", "link", { error: msg });
+    } finally {
+      setSharing(false);
+    }
+  }
+
   const shell = `w-full rounded-2xl bg-white p-6 text-left shadow-[0_10px_30px_-18px_rgba(17,61,51,0.18)] ${className}`;
 
   if (status === "loading")
@@ -211,6 +237,21 @@ export default function PrivateInviteCard({
         <h2 className="mt-2 text-xl font-semibold text-[#113D33]">{coming} {guests.length > 1 ? "are" : "is"} coming</h2>
         <p className="mt-2 text-sm leading-relaxed text-[#113D33]/80">
           Your private room is full. See you {booking.date} at {booking.time}. Please arrive 15 minutes early.
+        </p>
+      </div>
+    );
+
+  if (booking?.cancelled)
+    return (
+      <div className={shell}>
+        <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
+        <h2 className="mt-2 text-xl font-semibold text-[#113D33]">This booking was cancelled</h2>
+        <p className="mt-2 text-sm leading-relaxed text-[#113D33]/80">
+          Invites are closed.{guests.length ? ` Please let ${coming} know.` : ""} To book again, visit the{" "}
+          <a href="/locations/denver-larimer/book-remedy-room/" className="font-semibold underline underline-offset-4" data-track="rr-invite-cancelled-rebook">
+            Remedy Room booking page
+          </a>{" "}
+          or call us at (303) 476-6150.
         </p>
       </div>
     );
@@ -313,6 +354,15 @@ export default function PrivateInviteCard({
           className="w-full rounded-full border-2 border-[#113D33] py-3 text-base font-semibold text-[#113D33] transition hover:bg-[#113D33] hover:text-white active:scale-[0.98] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30"
         >
           Text them the link instead
+        </button>
+        <button
+          type="button"
+          data-track="rr-invite-copy-link"
+          onClick={copyTheLink}
+          disabled={sharing}
+          className="mt-2 w-full py-2 text-sm font-semibold text-[#113D33] underline underline-offset-4 disabled:opacity-60"
+        >
+          Copy the invite link
         </button>
         <div aria-live="polite">
           {shareNote && <p className="mt-2 text-sm text-[#113D33]/80">{shareNote}</p>}

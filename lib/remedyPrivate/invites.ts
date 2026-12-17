@@ -233,7 +233,15 @@ async function recordForHost(store: GiftStore, hostToken: unknown) {
 }
 
 export async function hostPage(store: GiftStore, hostToken: unknown) {
-  return hostView(await recordForHost(store, hostToken));
+  const rec = await recordForHost(store, hostToken);
+  // Cancelled in Mindbody (desk or guest)? Then invites are closed. Mindbody not answering leaves
+  // the page as it was; sending and accepting check again anyway.
+  let cancelled = false;
+  if (!expired(rec)) {
+    const appt = await readAppointment(rec.appointmentId).catch(() => undefined);
+    cancelled = appt !== undefined && !eligible(appt, rec.clientId);
+  }
+  return { ...hostView(rec), cancelled };
 }
 
 // ---------------------------------------------------------------- invite by email
@@ -347,8 +355,10 @@ export type AcceptResult = {
 };
 
 function readDetails(raw: Record<string, unknown>): FriendDetails {
-  const firstName = clean(raw.firstName, 40);
-  const lastName = clean(raw.lastName, 40);
+  // "emily" → "Emily" (typed all lowercase); a name typed with capitals is kept as typed
+  const tidy = (n: string) => (n && n === n.toLowerCase() ? n.replace(/(^|[\s'-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()) : n);
+  const firstName = tidy(clean(raw.firstName, 40));
+  const lastName = tidy(clean(raw.lastName, 40));
   const email = normalizeEmail(raw.email);
   const mobilePhone = clean(raw.mobilePhone, 20).replace(/[^\d+()\-. ]/g, "");
   if (!firstName || !lastName) throw new InviteError("details", "Please enter your first and last name.");
@@ -401,9 +411,9 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     if (!rec.accepted) rec.accepted = guest;
     await save(store, rec);
 
-    const line = `PRIVATE GUEST: ${d.firstName} ${d.lastName} (Mindbody client ${friend.clientId})`;
+    const line = `Guest: ${d.firstName} ${d.lastName.slice(0, 1)}. #${friend.clientId}`;
     let noted: { ok: boolean; status: number | null };
-    if (appt.notes.includes(`(Mindbody client ${friend.clientId})`)) noted = { ok: true, status: null };
+    if (appt.notes.includes(`#${friend.clientId}`) || appt.notes.includes(`(Mindbody client ${friend.clientId})`)) noted = { ok: true, status: null };
     else noted = await appendAppointmentNote(appt, line).catch(() => ({ ok: false, status: null }));
     guest.noted = noted.ok ? "ok" : "failed";
     if (rec.accepted && rec.accepted.emailHash === guest.emailHash) rec.accepted = guest;
@@ -419,7 +429,7 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
           `Appointment ${id}, ${w.full} (Mindbody status ${noted.status ?? "no answer"}).`,
           `Please add this line to the appointment's notes: ${line}`,
         ],
-        [`Appointment ${id}, ${w.full}: the PRIVATE GUEST line wasn't saved (Mindbody status ${noted.status ?? "no answer"}). The email to website support has the line to add.`],
+        [`Appointment ${id}, ${w.full}: the guest line wasn't saved (Mindbody status ${noted.status ?? "no answer"}). The email to website support has the line to add.`],
       );
 
     if (rec.hostEmail)
