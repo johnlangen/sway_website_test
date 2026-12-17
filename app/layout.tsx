@@ -209,7 +209,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               }}
             />
 
-            {/* Attentive — sign-up units & data tag */}
+            {/* Attentive: where a page hides its sign-up pop-up (HideFloatingWidgets), it must not open at
+                all. Opening locks page scroll (overflow hidden + position absolute on html/body, touchmove
+                blocked) until it's closed, and a hidden pop-up can't be closed: guests got a frozen page
+                (Emily + Nikaya, 12/16/2026; reproduced on the live site). Attentive's tag asks
+                CUSTOM_DISABLE_OPEN_CREATIVE() before opening. A held open is counted as lead attentive-held. */}
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `window.__attentive_client_cfg=Object.assign(window.__attentive_client_cfg||{},{CUSTOM_DISABLE_OPEN_CREATIVE:function(){var h=!!document.querySelector('style[data-hide-floating-widgets]');if(h){try{window.dispatchEvent(new Event('sway:attentive-held'))}catch(e){}}return h}});`,
+              }}
+            />
             <script async src="https://cdn.attn.tv/swlasq/dtag.js"></script>
           </>
         )}

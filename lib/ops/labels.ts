@@ -79,7 +79,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
   // another location selected (variant = that location; lib/locationPopups.ts)
   // launch-seen = a section of a coming-soon location page scrolled into view, once per page view
   // (variant = um|kh + -circuit | -founding | -map | -ticket; app/components/LaunchLocationPage.tsx)
-  lead: ["popup-hidden", "launch-seen"],
+  // attentive-held = Attentive tried to open its sign-up pop-up on a page that hides it, and was
+  // stopped before it could lock scrolling (12/16/2026; variant = page path). Before the fix each of
+  // these was a guest with a frozen page.
+  lead: ["popup-hidden", "launch-seen", "attentive-held"],
   // account-name = the account chosen on the email has no name on it, and the screen asking for it
   // showed (12/16/2026, the Spavia site's 59623b8). Not every checkout passes it.
   gift: ["loading", "gift", "delivery", "email", "code", "profiles", "profile", "account-name", "payment", "review", "done",

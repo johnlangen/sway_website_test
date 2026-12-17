@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { trackStep } from "@/lib/ops/client";
 
 /**
  * Hides third-party floating widgets while a booking flow is mounted:
@@ -24,7 +25,17 @@ export function HideFloatingWidgets({ attentiveOnly = false }: { attentiveOnly?:
       ${attentiveOnly ? "" : "#bowtie-widget-container { display: none !important; }"}
     `;
     document.head.appendChild(style);
+    // app/layout.tsx stops Attentive opening while this style is on the page (an open would lock
+    // scroll behind a hidden pop-up). Count each held open, once per page view.
+    let counted = false;
+    const onHeld = () => {
+      if (counted) return;
+      counted = true;
+      trackStep("lead", "attentive-held", window.location.pathname.split("/").filter(Boolean).slice(0, 3).join("-") || "home");
+    };
+    window.addEventListener("sway:attentive-held", onHeld);
     return () => {
+      window.removeEventListener("sway:attentive-held", onHeld);
       style.remove();
     };
   }, [attentiveOnly]);
