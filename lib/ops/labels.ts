@@ -52,7 +52,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
   // from-founding / founding-joined = launch sites (the Launch Board reads them), from-booking /
   // joined-from-booking = came from the booking flow's "Become a member".
   membership: ["opened", "plan", "email", "code", "already", "member", "details", "payment", "confirm", "review", "done", "joined",
-    "from-founding", "founding-joined", "from-booking", "joined-from-booking"],
+    "from-founding", "founding-joined", "from-booking", "joined-from-booking",
+    // family-pick = tapped a membership card at the top of Larimer's membership page (variant spa |
+    // aescape | remedy); the page then scrolls to that section (12/16/2026)
+    "family-pick"],
   // Detail events from the checkout page, in the order they can happen. Variant = the plan unless
   // noted. from-* = the button that opened it. time-<screen> / left-<screen>: variant = time bucket.
   checkout: [

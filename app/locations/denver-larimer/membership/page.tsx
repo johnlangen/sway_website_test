@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { trackStep } from "@/lib/ops/client";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Phone } from "lucide-react";
@@ -329,7 +330,23 @@ export default function MembershipPage() {
     if (h === "#aescape") setFamily("aescape");
     else if (h === "#remedy") setFamily("remedy");
   }, []);
+  // A tap on a card brings its section into view and lights it up briefly (John 12/16, after the
+  // Spavia site's membership page): the section swapped below the fold before, out of sight.
+  const familyRef = useRef<HTMLDivElement>(null);
+  const scrollPending = useRef(false);
+  const [flash, setFlash] = useState(false);
+  const revealFamily = () => {
+    if (!scrollPending.current) return;
+    scrollPending.current = false;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    familyRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 1600);
+  };
   const selectFamily = (k: FamilyKey) => {
+    scrollPending.current = true;
+    trackStep("membership", "family-pick", k);
+    if (k === family) revealFamily();
     setFamily(k);
     try {
       history.replaceState(null, "", `#${FAMILIES[k].hash}`);
@@ -607,11 +624,16 @@ export default function MembershipPage() {
         <AnimatePresence mode="wait">
         <motion.div
           key={family}
+          ref={familyRef}
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="relative"
+          // Only once the NEW section has finished coming in (y back to 0), never on the old one's exit
+          onAnimationComplete={(d) => {
+            if (d && typeof d === "object" && (d as { y?: number }).y === 0) revealFamily();
+          }}
+          className={`relative scroll-mt-24 transition-[background-color,box-shadow] duration-700 ease-out sm:scroll-mt-28 ${flash ? "bg-[#D7E5DD]/45 shadow-[inset_0_0_0_2px_rgba(74,119,109,0.35)]" : "bg-transparent"}`}
         >
         {family === "spa" && (
       <section id="spa-memberships" className="scroll-mt-28 px-4 sm:px-6 pt-12 md:pt-16 pb-6">
