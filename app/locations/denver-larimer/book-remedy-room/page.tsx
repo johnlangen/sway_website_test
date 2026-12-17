@@ -575,8 +575,14 @@ export default function BookRemedyRoomPage() {
 
   // Member pricing: $25 for any spa member, $49 for non-members
   const memberPrice = isMember || hasRemedyMembership ? "$25" : "$49";
-  // Private: $99 for the guest + one friend; any member (spa club or Remedy Room) pays member price + $50.
-  const privatePriceLabel = isMember || hasRemedyMembership ? "Your member price + $50" : "$99 for you and a friend";
+  // Private: $99 for the guest + one friend. Members pay their price + $50: a spa club member
+  // $25 + $50 = $75; a Remedy Room member one session + $50 (John 12/16: show the real number).
+  const privatePrice = hasRemedyMembership ? "$50" : isMember ? "$75" : "$99";
+  const privatePriceNote = hasRemedyMembership ? "1 session + $50" : isMember ? "Member $25 + $50" : "For you and a friend";
+  const privatePriceLabel = hasRemedyMembership ? "1 session + $50" : isMember ? "$75 (member $25 + $50)" : "$99 for you and a friend";
+  // A remembered guest's member status loads after the first paint. Until it answers, prices show
+  // a quiet placeholder instead of the drop-in price, so they never flash $49 then $25.
+  const [pricePending, setPricePending] = useState(true);
 
   // Remedy room capacity + existing appointments for overlap filtering
   const REMEDY_MAX_CAPACITY = 3;
@@ -701,7 +707,7 @@ export default function BookRemedyRoomPage() {
   /* Auto-check saved email on mount */
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem(SAVED_EMAIL_KEY) : null;
-    if (!saved || autoCheckDone) return;
+    if (!saved || autoCheckDone) { setPricePending(false); return; }
     setAutoCheckDone(true);
     setEmail(saved);
     setLoading(true);
@@ -735,7 +741,7 @@ export default function BookRemedyRoomPage() {
         }
       })
       .catch(() => { clearSavedEmail(); setEmail(""); })
-      .finally(() => setLoading(false));
+      .finally(() => { setLoading(false); setPricePending(false); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stepContentRef = useRef<HTMLDivElement>(null);
@@ -972,9 +978,11 @@ export default function BookRemedyRoomPage() {
     // Private (session 97): a desk line first so the room is never shared and the right price is
     // charged, then the usual "Booked:" line. Shared notes are unchanged.
     const privateDeskLine = `PRIVATE REMEDY ROOM (guest + 1 friend). Price: ${
-      isMember || hasRemedyMembership
-        ? `member price + $50 (${hasRemedyMembership ? "Remedy Room member" : `${memberTier ?? "spa"} member`})`
-        : "$99"
+      hasRemedyMembership
+        ? "1 session + $50 (Remedy Room member)"
+        : isMember
+          ? `$75, member $25 + $50 (${memberTier ?? "spa"} member)`
+          : "$99"
     }`;
     const noteParts: string[] = isPrivate
       ? [privateDeskLine, `Booked: ${bookerLabel} · ${bookedAt} MT — Remedy Room Private`]
@@ -1420,14 +1428,14 @@ export default function BookRemedyRoomPage() {
     if (!selectedTime) return null;
     return {
       session: selectedOption.label,
-      price: isPrivate ? (isMember || hasRemedyMembership ? "Member price + $50" : "$99") : memberPrice,
+      price: isPrivate ? privatePrice : memberPrice,
       minutes: selectedOption.minutes,
       bestFor: selectedOption.bestFor,
       image: selectedOption.image,
       dateLabel: formatDayLabel(new Date(selectedDate + "T00:00:00")),
       timeLabel: formatTimeRange(selectedTime, selectedOption.minutes),
     };
-  }, [selectedOption, selectedDate, selectedTime, memberPrice, isPrivate, isMember, hasRemedyMembership]);
+  }, [selectedOption, selectedDate, selectedTime, memberPrice, isPrivate, privatePrice]);
 
   const emailNormalized = useMemo(() => normalizeEmail(email), [email]);
 
@@ -1520,7 +1528,18 @@ export default function BookRemedyRoomPage() {
             <div className="club-founding text-left text-[#113D33] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-14">
               <div className="mb-6 lg:sticky lg:top-[172px] lg:mb-0">
                 <p className="sway-eyebrow text-[#4A776D]">Sway Larimer · {selectedOption.minutes}-minute recovery circuit</p>
-                <h1 className="mt-2 mb-2 md:mb-3">The Remedy Room</h1>
+                <h1 className="mt-2 mb-2 md:mb-3">
+                  The Remedy Room
+                  {/* Private: "all yours" settles in beside the name (slow, no motion when reduced) */}
+                  <span
+                    aria-hidden={!isPrivate}
+                    className={`rr-yours block text-[0.55em] italic leading-tight text-[#4A776D] transition-all duration-700 ease-out motion-reduce:transition-none ${
+                      isPrivate ? "max-h-16 translate-y-0 opacity-100" : "max-h-0 -translate-y-1 opacity-0"
+                    }`}
+                  >
+                    all yours
+                  </span>
+                </h1>
                 {isPrivate ? (
                   <p className="mb-3 hidden text-base leading-normal text-[#113D33]/85 sm:block">
                     Science-backed recovery with the room to yourself, for you and a friend. Cold plunge, sauna, LED therapy, and lymphatic compression, all in one 40-minute session.
@@ -1534,20 +1553,44 @@ export default function BookRemedyRoomPage() {
                   <ReviewBadge />
                   <span className="hidden sm:block"><ClassPassBadge /></span>
                 </div>
+                {/* Private on phones: the same Reserved plaque, small, under the badges */}
+                <div
+                  aria-hidden={!isPrivate}
+                  className={`overflow-hidden transition-all duration-700 ease-out motion-reduce:transition-none sm:hidden ${isPrivate ? "mb-2 max-h-12 opacity-100" : "max-h-0 opacity-0"}`}
+                >
+                  <span className="inline-flex items-center gap-2 rounded-[2px] bg-[#113D33] px-3 py-1.5 text-[#F7F4E9]">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#F7F4E9]/75">Reserved</span>
+                    <span className="text-xs font-semibold">For you and a friend</span>
+                  </span>
+                </div>
                 {/* Compact mobile price line (replaces the photo card below). */}
                 {isPrivate ? (
                   <p className="text-sm text-[#113D33]/85 sm:hidden">
-                    {selectedOption.minutes} min · Private session · <span className="font-semibold text-[#113D33]">{privatePriceLabel}</span>
+                    {selectedOption.minutes} min · Private session · <span className="font-semibold text-[#113D33]">{pricePending ? <span aria-label="Loading your price" className="inline-block h-[0.9em] w-10 animate-pulse rounded bg-current opacity-20 align-middle" /> : privatePriceLabel}</span>
                   </p>
                 ) : (
                 <p className="text-sm text-[#113D33]/85 sm:hidden">
-                  {selectedOption.minutes} min · Shared session · <span className="font-semibold text-[#113D33]">{memberPrice}</span>
-                  {!(isMember || hasRemedyMembership) && <span> · Members $25</span>}
+                  {selectedOption.minutes} min · Shared session · <span className="font-semibold text-[#113D33]">{pricePending ? <span aria-label="Loading your price" className="inline-block h-[0.9em] w-10 animate-pulse rounded bg-current opacity-20 align-middle" /> : memberPrice}</span>
+                  {!pricePending && !(isMember || hasRemedyMembership) && <span> · Members $25</span>}
                 </p>
                 )}
 
                 {/* Session photos + pricing */}
                 <div className="relative hidden aspect-[16/9] w-full overflow-hidden rounded-[2px] sm:block">
+                  {/* Private: the lights come down and a Reserved plaque is set out (12/16/2026) */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,rgba(17,61,51,0.05)_0%,rgba(17,61,51,0.55)_100%)] transition-opacity duration-1000 ease-out motion-reduce:transition-none ${isPrivate ? "opacity-100" : "opacity-0"}`}
+                  />
+                  <div
+                    aria-hidden={!isPrivate}
+                    className={`pointer-events-none absolute bottom-4 left-4 z-20 rounded-[2px] border border-[#F7F4E9]/60 bg-[#113D33]/85 px-4 py-2.5 text-[#F7F4E9] shadow-[0_8px_30px_rgba(0,0,0,0.25)] backdrop-blur-sm transition-all delay-300 duration-700 ease-out motion-reduce:transition-none ${
+                      isPrivate ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
+                    }`}
+                  >
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#F7F4E9]/75">Reserved</div>
+                    <div className="mt-0.5 text-sm font-semibold">For you and a friend</div>
+                  </div>
                   <ImageCarousel
                     images={[
                       "/assets/remedy-room.jpg",
@@ -1563,18 +1606,16 @@ export default function BookRemedyRoomPage() {
                   </div>
                   {isPrivate ? (
                     <div className="shrink-0 text-right">
-                      <div className="cf-num text-4xl">{isMember || hasRemedyMembership ? "+$50" : "$99"}</div>
-                      <div className="mt-1 text-xs text-[#113D33]/80">
-                        {isMember || hasRemedyMembership ? "Your member price + $50" : "For you and a friend"}
-                      </div>
+                      <div className="cf-num text-4xl">{pricePending ? <span aria-label="Loading your price" className="inline-block h-[0.9em] w-10 animate-pulse rounded bg-current opacity-20 align-middle" /> : privatePrice}</div>
+                      <div className="mt-1 text-xs text-[#113D33]/80">{pricePending ? "\u00a0" : privatePriceNote}</div>
                     </div>
                   ) : (
                   <div className="shrink-0 text-right">
-                    <div className="cf-num text-4xl">{memberPrice}</div>
-                    {!(isMember || hasRemedyMembership) && (
+                    <div className="cf-num text-4xl">{pricePending ? <span aria-label="Loading your price" className="inline-block h-[0.9em] w-10 animate-pulse rounded bg-current opacity-20 align-middle" /> : memberPrice}</div>
+                    {!pricePending && !(isMember || hasRemedyMembership) && (
                       <div className="mt-1 text-xs text-[#113D33]/80">Members $25</div>
                     )}
-                    {(isMember || hasRemedyMembership) && (
+                    {!pricePending && (isMember || hasRemedyMembership) && (
                       <div className="mt-1 text-xs font-semibold text-[#2F5D50]">Member price</div>
                     )}
                   </div>
@@ -1618,7 +1659,7 @@ export default function BookRemedyRoomPage() {
                       id: 97 as const,
                       title: "Private",
                       desc: "The room to yourself, for you and a friend.",
-                      price: isMember || hasRemedyMembership ? "Member price + $50" : "$99",
+                      price: privatePrice,
                     },
                   ]).map((m) => {
                     const checked = sessionTypeId === m.id;
@@ -1630,9 +1671,9 @@ export default function BookRemedyRoomPage() {
                         aria-checked={checked}
                         data-track={m.id === PRIVATE_SESSION_ID ? "remedy-mode-private" : "remedy-mode-shared"}
                         onClick={() => chooseSessionType(m.id)}
-                        className={`flex flex-col rounded-2xl border p-3.5 text-left transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30 ${
+                        className={`flex flex-col rounded-2xl border p-3.5 text-left transition-all duration-500 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30 ${
                           checked
-                            ? "border-[#113D33] bg-[#113D33] text-white"
+                            ? `border-[#113D33] bg-[#113D33] text-white ${m.id === PRIVATE_SESSION_ID ? "shadow-[0_0_0_4px_rgba(215,229,221,0.9),0_18px_40px_-12px_rgba(17,61,51,0.55)]" : ""}`
                             : "border-[#113D33]/20 bg-white text-[#113D33] hover:border-[#113D33]"
                         }`}
                       >
@@ -1647,7 +1688,12 @@ export default function BookRemedyRoomPage() {
                           </span>
                         </span>
                         <span className={`mt-1 text-[13px] leading-snug ${checked ? "text-white/85" : "text-[#113D33]/80"}`}>{m.desc}</span>
-                        <span className="mt-auto pt-2 text-sm font-semibold">{m.price}</span>
+                        <span className="mt-auto pt-2 text-sm font-semibold">
+                          {pricePending ? <span aria-label="Loading your price" className="inline-block h-[0.9em] w-10 animate-pulse rounded bg-current opacity-20 align-middle" /> : m.price}
+                          {!pricePending && m.id === PRIVATE_SESSION_ID && privatePrice !== "$99" && (
+                            <span className={`ml-1.5 text-xs font-normal ${checked ? "text-white/75" : "text-[#113D33]/70"}`}>{privatePriceNote}</span>
+                          )}
+                        </span>
                       </button>
                     );
                   })}
