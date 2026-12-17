@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { SwayCurve } from "../../../components/SwayCurve";
+import AwardLine from "@/app/components/AwardLine";
 
 const TREATMENTS = [
   {
@@ -108,6 +109,8 @@ export default function LarimerMassagePage() {
           >
             From $99/mo · $139 drop-in
           </motion.p>
+          {/* TZR 2027 #1: the High Intent massage ad says it, so this landing page backs it up (John 12/17) */}
+          <AwardLine where="massage-landing" className="mt-2 text-white/90" />
           <motion.div
             initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
