@@ -223,7 +223,12 @@ const ENTRY_POINTS: { page: string; label: string; what: string; offSaleOnly?: b
   { page: "/membership/", label: "um-membership-page-founding", what: "Membership page: founding button" },
   { page: "/aescape/", label: "aescape-union-market", what: "Aescape page: Union Market membership line" },
   // Drawn INSTEAD of a Join button when the live check says a plan is off sale. Any click means a guest saw that.
-  { page: "/founding-membership/", label: "founding-tier-reserve", what: "Founding page: Reserve, shown in place of a tier's Join", offSaleOnly: true },
+  // founding-tier-reserve is the "Not ready today? Leave your name" link under the tiers, drawn ALWAYS
+  // (fixed 12/16/2026: it was listed as off-sale only, so a normal click raised a false CHECK).
+  { page: "/founding-membership/", label: "founding-tier-reserve", what: "Founding page: Not ready today? Leave your name" },
+  { page: "/founding-membership/", label: "founding-tier-essential-unavailable", what: "Founding page: Reserve, shown in place of Join Essential", offSaleOnly: true },
+  { page: "/founding-membership/", label: "founding-tier-premier-unavailable", what: "Founding page: Reserve, shown in place of Join Premier", offSaleOnly: true },
+  { page: "/founding-membership/", label: "founding-tier-ultimate-unavailable", what: "Founding page: Reserve, shown in place of Join Ultimate", offSaleOnly: true },
   { page: "/founding-membership/", label: "remedy-section-reserve", what: "Founding page: Reserve, shown in place of the Remedy Room Join", offSaleOnly: true },
   { page: "/founding-membership/", label: "aescape-section-reserve", what: "Founding page: Reserve, shown in place of the Aescape Join", offSaleOnly: true },
 ];
