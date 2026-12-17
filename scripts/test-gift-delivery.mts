@@ -1302,7 +1302,7 @@ await ok("the day-before check: every gift and bonus email due that day, a stale
 
 await ok("guest wording: a website problem points to website support, not the front desk's phone", async () => {
   const { WEBSITE_SUPPORT } = await import("../lib/giftCards/sites");
-  assert.equal(WEBSITE_SUPPORT, "contact@swaywellnessspa.com");
+  assert.equal(WEBSITE_SUPPORT, "websitesupport@swaywellnessspa.com");
   const { giftAccess } = await import("../lib/giftCards/delivery");
   await assert.rejects(giftAccess(store, "f".repeat(64)), (e: Error) => e.message.includes(`email ${WEBSITE_SUPPORT}`) && !/call/i.test(e.message));
 });

@@ -178,7 +178,7 @@ export function giftBouncedEmail(i: {
 </table>
 </td></tr>`
     : "";
-  const bonusShare = i.bonus ? ` The bonus code above goes with it: they call ${i.spa.name} to book and bring the code.` : "";
+  const bonusShare = i.bonus ? ` The bonus code above goes with it: they call ${i.spa.name} and give the code to book, then bring it to the visit.` : "";
   const lateLine = i.lateSince
     ? `We're following up on your purchase from ${i.lateSince}. If you've already shared your gift with ${i.recipientName}, you're all set.`
     : "";
@@ -232,7 +232,7 @@ Questions? Just reply to this email.<br>
     ...(i.bonus
       ? [
           `\nHoliday bonus code: ${i.bonus.code}`,
-          `One complimentary ${HOLIDAY_BONUS.treatment}, valid ${HOLIDAY_BONUS.windowLabel}, only at ${i.spa.name}. It went to the same address, so it's here too. They call ${i.spa.name} to book and bring the code.`,
+          `One complimentary ${HOLIDAY_BONUS.treatment}, valid ${HOLIDAY_BONUS.windowLabel}, only at ${i.spa.name}. It went to the same address, so it's here too. They call ${i.spa.name} and give the code to book, then bring it to the visit.`,
         ]
       : []),
     ...(i.resendUrl
@@ -326,7 +326,7 @@ export function holidayBonusEmail(i: HolidayBonusEmailInput): RenderedEmail {
 </td></tr>
 <tr><td style="padding:26px 32px 0;font-size:15px;line-height:1.65;color:${FOREST};">
 <strong>How to use it</strong><br>
-Call ${esc(i.spa.name)} to book and mention your holiday bonus. You choose a facial or a massage when you book. Bring this code to your visit, and the front desk will take care of the rest.<br><br>
+Call ${esc(i.spa.name)} to book and give the front desk this code on the call. They need it to book your bonus, and it can&#39;t be booked online. You choose a facial or a massage when you book. Bring the code to your visit too.<br><br>
 This bonus is redeemable only at ${esc(i.spa.name)}, from ${HOLIDAY_BONUS.validFromLabel} through ${HOLIDAY_BONUS.expiresLabel}.
 </td></tr>
 <tr><td style="padding:22px 32px 0;text-align:center;">${button(tel, `Call ${i.spa.phone} to book`)}</td></tr>
@@ -340,7 +340,7 @@ ${esc(i.spa.address)}<br>
     `${i.recipientName}, ${i.senderName ? `${i.senderName} sent you` : "here is your"} a free ${t}.`,
     `\nBonus code: ${i.code}`,
     `One complimentary ${t}. Valid ${HOLIDAY_BONUS.windowLabel}. Only at ${i.spa.name}.`,
-    `\nHow to use it: call ${i.spa.name} at ${i.spa.phone} to book and mention your holiday bonus. You choose a facial or a massage when you book. Bring this code to your visit.`,
+    `\nHow to use it: call ${i.spa.name} at ${i.spa.phone} to book and give the front desk this code on the call. They need it to book your bonus, and it can't be booked online. You choose a facial or a massage when you book. Bring the code to your visit too.`,
     `\n${i.spa.name}\n${i.spa.address}\n${i.spa.phone}\n${i.spa.pageUrl}`,
     `\nKeep this email: the code is your bonus.`,
     `\nHoliday bonus terms: ${bonusTerms(i.spa.name)}`,

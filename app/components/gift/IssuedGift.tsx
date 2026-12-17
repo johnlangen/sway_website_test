@@ -194,7 +194,7 @@ export default function IssuedGift({ slug, token }: { slug: string; token: strin
                 <p className="mt-4 text-sm text-[#113D33]/80">This bonus has been used.</p>
               ) : (
                 <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-[#113D33]/80">
-                  Valid {bonus.window}, only at {bonus.spa}. Call the spa to book and mention your holiday bonus, then bring this code to your visit. It came in its own
+                  Valid {bonus.window}, only at {bonus.spa}. Call the spa and give this code to book (it can&apos;t be booked online), then bring it to your visit. It came in its own
                   email too.
                 </p>
               )}
