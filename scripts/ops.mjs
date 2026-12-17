@@ -10,6 +10,7 @@
 //   node scripts/ops.mjs --launch [union-market] [--fresh]   # pre-opening memberships health: on sale right now? checkout per plan, entry buttons, flags
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
+//   node scripts/ops.mjs --private-invites --days 30   # private Remedy Room friend invites: sent, shared, opened, accepted (no names)
 //   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
 //   node scripts/ops.mjs --partner maven --days 28    # the Maven Hotel guest page: offers seen, Book taps per offer, bookings that started there and their menu value
 //   node scripts/ops.mjs --gift "name, email, GIFT-1A2B3C4D or sale number" [--loc denver-larimer] [--day 2026-12-08]
@@ -306,6 +307,26 @@ if (arg("source") && arg("source") !== true) {
   for (const x of rows.slice(0, 40)) console.log(String(x.n).padStart(5), x.page);
   console.log("\ncompleted:");
   for (const x of (r.bySource ?? []).filter((x) => x.source.toLowerCase().includes(want))) console.log(String(x.n).padStart(5), x.flow, x.value ? `$${x.value}` : "");
+  process.exit(0);
+}
+
+if (args.includes("--private-invites")) {
+  // Private Remedy Room friend invites (lib/remedyPrivate). Browser steps from the remedy_room funnel,
+  // accepted friends from the server ledger (lead item rr-private-guest, written after the friend's
+  // profile was found or made). ref = the host's Mindbody appointment.
+  const f = (r.funnels ?? []).find((x) => x.flow === "remedy_room");
+  const steps = new Map((f?.steps ?? []).map((s) => [s.step, s]));
+  console.log(`${r.range.from} → ${r.range.to} · private Remedy Room invites`);
+  for (const name of ["pick-private", "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed"]) {
+    const s = steps.get(name);
+    console.log(`  ${name.padEnd(20)} ${String(s?.visitors ?? 0).padStart(5)} visitors  ${String(s?.reports ?? 0).padStart(5)} times`);
+  }
+  const rows = r.ledger.filter((row) => row.flow === "lead" && row.item === "rr-private-guest");
+  console.log(`\naccepted (server) ${rows.length}`);
+  for (const row of rows) {
+    const x = row.extra || {};
+    console.log(`  ${row.at.slice(0, 16)}  appointment ${row.ref ?? "?"}  ${x.newClient ? "new profile" : "existing profile"}  ${x.daysBefore ?? "?"}d before  ${x.noted ? "on the booking notes" : "NOT on the notes (alert sent)"}`);
+  }
   process.exit(0);
 }
 

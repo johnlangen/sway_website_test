@@ -28,7 +28,16 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // Shared vs Private chooser on the time step (12/16/2026): private-shown = the chooser was on
     // screen (once a page view), pick-private / pick-shared = tapped that option. Private bookings'
     // funnel steps carry variant 97, and the confirmed booking is completion item 97.
-    "private-shown", "pick-private", "pick-shared"],
+    "private-shown", "pick-private", "pick-shared",
+    // Private friend invites (lib/remedyPrivate, 12/16/2026). Host side: invite-shown = the "Invite
+    // your friend" card on screen, invite-sent = an email invite went out (variant done = the booking's
+    // done screen, hostpage = the invite page from the host's email), invite-link-shared = the accept
+    // link was shared (variant share = share sheet, copy = copied). Friend side: invite-opened = the
+    // accept page loaded (variant = what it showed: open / accepted / used / expired / invalid),
+    // invite-accepted (variant ok, or again = the same person a second time). invite-failed = a
+    // message shown (variant setup / send / link / accept). The server-confirmed outcome is the lead
+    // ledger item rr-private-guest (node scripts/ops.mjs --private-invites).
+    "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
   // late-call-shown / late-call-tap = the "closer to closing? call us" line under the times (variant = club)

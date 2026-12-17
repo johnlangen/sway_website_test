@@ -19,6 +19,7 @@ import ArrowMark from "@/app/components/ArrowMark";
 import { groupByPartOfDay, PartOfDayHeading } from "@/app/components/sessionGroups";
 import { readGclid } from "@/lib/gclid";
 import { readPartner, partnerParam } from "@/lib/partner";
+import PrivateInviteCard from "@/app/components/remedyPrivate/PrivateInviteCard";
 
 /* ---------------------------------------------
    REMEDY ROOM SESSION OPTIONS
@@ -521,6 +522,9 @@ export default function BookRemedyRoomPage() {
 
   const [cardContext, setCardContext] = useState<CardContext>(null);
   const [clientId, setClientId] = useState<string | null>(null);
+  // Private only: the appointment just booked, for the done screen's "Invite your friend" card
+  // (lib/remedyPrivate). Set after Mindbody confirmed the booking; changes nothing before it.
+  const [privateBooked, setPrivateBooked] = useState<{ appointmentId: string; clientId: string } | null>(null);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -1006,6 +1010,8 @@ export default function BookRemedyRoomPage() {
     }
 
     reportPurchaseConversion();
+    const bookedId = bookData?.appointment?.Id;
+    if (isPrivate && bookedId != null) setPrivateBooked({ appointmentId: String(bookedId), clientId: String(resolvedClientId) });
     setStep("done");
   }
 
@@ -2441,6 +2447,10 @@ export default function BookRemedyRoomPage() {
               <p className="text-[#113D33]/75 text-sm mt-4 mb-4 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
                 Please arrive 15 minutes early and bring a swimsuit or athleisure. Check your email for confirmation details.
               </p>
+              )}
+
+              {isPrivate && privateBooked && (
+                <PrivateInviteCard variant="done" setup={privateBooked} className="mb-6 animate-fade-in-up" />
               )}
 
               <LarimerParkingNote className="mb-8 animate-fade-in-up" />
