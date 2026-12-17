@@ -385,12 +385,13 @@ export default function MembershipPage() {
       : a
   );
 
-  // Card body for one tier (price + treatments + CTA). Rendered once for the
-  // active tier and once invisibly for the tallest tier (the height spacer).
-  const tierBody = (tier: MembershipTier) => (
+  // Tier card halves. The price + Join half sits beside the treatment list on
+  // desktop and directly above it on phones, so the Join button is right under
+  // the price (John 12/16). The treatment half also renders once invisibly for
+  // the tallest tier (the height spacer) so flipping never jumps.
+  const tierPrice = (tier: MembershipTier) => (
     <>
-      {/* Price + what you get */}
-      <div className="mt-6 text-center">
+      <div className="mt-6 lg:mt-8 text-center">
         <p className="text-[11px] uppercase tracking-[0.15em] text-[#4A776D]">
           {tier.tagline}
         </p>
@@ -411,8 +412,34 @@ export default function MembershipPage() {
         </p>
       </div>
 
-      {/* Treatments */}
-      <div className="mt-5 grid gap-x-6 gap-y-5 border-t border-[#113D33]/10 pt-5 sm:grid-cols-2">
+      {/* CTA — price lives on the card; button states the action */}
+      {nativeJoin ? (
+        <button
+          onClick={() => openJoin(tier.key, "tier")}
+          className="mt-5 block w-full rounded-full bg-[#113D33] py-3 text-center text-sm font-semibold text-white transition hover:bg-[#0e3029]"
+        >
+          Become a {tier.name} Member
+        </button>
+      ) : (
+        <a
+          href={MINDBODY_JOIN_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 block w-full rounded-full bg-[#113D33] py-3 text-center text-sm font-semibold text-white transition hover:bg-[#0e3029]"
+        >
+          Become a {tier.name} Member <span className="sr-only">(opens in new tab)</span>
+        </a>
+      )}
+      <p className="mt-3 text-center text-[11px] text-gray-400">
+        No enrollment fee &middot; Unused treatments roll over &middot; Pause up
+        to 3 months a year
+      </p>
+    </>
+  );
+
+  const tierTreatments = (tier: MembershipTier) => (
+    <>
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
         <div>
           <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#4A776D]">
             Facials ({tier.facials.length})
@@ -450,36 +477,28 @@ export default function MembershipPage() {
           </ul>
         </div>
       </div>
-
-      {/* CTA — price lives on the card; button states the action */}
-      {nativeJoin ? (
-        <button
-          onClick={() => openJoin(tier.key, "tier")}
-          className="mt-6 block w-full rounded-full bg-[#113D33] py-3 text-center text-sm font-semibold text-white transition hover:bg-[#0e3029]"
-        >
-          Become a {tier.name} Member
-        </button>
-      ) : (
-        <a
-          href={MINDBODY_JOIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 block w-full rounded-full bg-[#113D33] py-3 text-center text-sm font-semibold text-white transition hover:bg-[#0e3029]"
-        >
-          Become a {tier.name} Member <span className="sr-only">(opens in new tab)</span>
-        </a>
-      )}
-      <p className="mt-3 text-center text-[11px] text-gray-400">
-        No enrollment fee &middot; Unused treatments roll over &middot; Pause up
-        to 3 months a year
-      </p>
     </>
   );
+
+  // Same swipe + slide for both halves of the tier card.
+  const tierSwipe = {
+    drag: "x" as const,
+    dragConstraints: { left: 0, right: 0 },
+    dragElastic: 0.18,
+    onDragEnd: (_: unknown, info: { offset: { x: number } }) => {
+      if (info.offset.x < -60) goNextTier();
+      else if (info.offset.x > 60) goPrevTier();
+    },
+    initial: { opacity: 0, x: 40 },
+    animate: { opacity: 1, x: 0 },
+    exit: { opacity: 0, x: -40 },
+    transition: { duration: 0.25 },
+  };
 
   return (
     <div className="min-h-screen font-vance bg-[#F7F4E9] text-[#113D33]">
       {/* HERO — club-style: text left, clean photo right (no overlay fade) */}
-      <section className="sway-page-hero px-6 pt-24 sm:pt-28 md:pt-36 pb-7 md:pb-14">
+      <section className="sway-page-hero px-4 sm:px-6 pt-24 sm:pt-28 md:pt-36 pb-7 md:pb-14">
         <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 md:gap-14 items-center">
         <div>
         <motion.p
@@ -572,7 +591,7 @@ export default function MembershipPage() {
         <p className="text-center text-xs uppercase tracking-[0.3em] text-[#4A776D] mb-5">
           Choose Your Membership
         </p>
-        <div className="max-w-5xl mx-auto grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="max-w-6xl mx-auto grid grid-cols-3 gap-2.5 sm:gap-4 lg:gap-6">
           {(Object.keys(FAMILIES) as FamilyKey[]).map((k) => {
             const f = FAMILIES[k];
             const active = family === k;
@@ -650,8 +669,8 @@ export default function MembershipPage() {
           className={`relative scroll-mt-24 transition-[background-color,box-shadow] duration-700 ease-out sm:scroll-mt-28 ${flash ? "bg-[#D7E5DD]/45 shadow-[inset_0_0_0_2px_rgba(74,119,109,0.35)]" : "bg-transparent"}`}
         >
         {family === "spa" && (
-      <section id="spa-memberships" className="scroll-mt-28 px-4 sm:px-6 pt-12 md:pt-16 pb-6">
-        <div className="text-center mb-8">
+      <section id="spa-memberships" className="scroll-mt-28 px-4 sm:px-6 pt-12 md:pt-16 pb-10">
+        <div className="text-center mb-7 md:mb-10">
           <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D] mb-3">
             Choose Your Tier
           </p>
@@ -672,22 +691,26 @@ export default function MembershipPage() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.4 }}
-          className="max-w-3xl mx-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
+          className="max-w-6xl mx-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
           style={{ willChange: "transform, opacity" }}
         >
-          {/* Tier carousel: arrows flank the card on desktop, swipe on mobile */}
-          <div className="flex items-stretch gap-2 md:gap-3">
+          {/* One full-width card, same edges as the selector cards above: tier
+              switcher + price + Join on the left, the treatment menu on the
+              right (stacked on phones, Join first). Arrows live inside the card
+              beside the switcher; swipe on mobile. */}
+          <div className="bg-white text-[#113D33] rounded-3xl shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-5 sm:p-7 lg:p-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
+          <div className="max-w-md mx-auto w-full lg:max-w-none">
+          <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={goPrevTier}
             aria-label="Previous membership"
-            className="hidden sm:flex shrink-0 self-center h-11 w-11 items-center justify-center rounded-full bg-white text-[#113D33] shadow-sm hover:bg-[#113D33] hover:text-white transition"
+            className="hidden sm:flex shrink-0 h-10 w-10 items-center justify-center rounded-full bg-[#113D33]/[0.06] text-[#113D33] hover:bg-[#113D33] hover:text-white transition"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <div className="flex-1 min-w-0 bg-white text-[#113D33] rounded-2xl shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-5 md:p-7">
             {/* Tier switcher with prices (comparison) */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#113D33]/10 p-1.5">
+            <div className="flex-1 min-w-0 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#113D33]/10 p-1.5">
               {tiers.map((tier) => {
                 const isSel = selectedTier === tier.key;
                 return (
@@ -723,45 +746,45 @@ export default function MembershipPage() {
               })}
             </div>
 
-            {/* Height locked to the tallest tier on desktop (invisible spacer)
-                so flipping never jumps; natural height on mobile to avoid big
-                empty gaps under shorter tiers. */}
-            <div className="relative">
-              <div
-                aria-hidden
-                className="hidden sm:block invisible pointer-events-none"
-              >
-                {tierBody(tallestTier)}
-              </div>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={selectedTier}
-                  drag="x"
-                  dragConstraints={{ left: 0, right: 0 }}
-                  dragElastic={0.18}
-                  onDragEnd={(_, info) => {
-                    if (info.offset.x < -60) goNextTier();
-                    else if (info.offset.x > 60) goPrevTier();
-                  }}
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ duration: 0.25 }}
-                  className="touch-pan-y sm:absolute sm:inset-0"
-                >
-                  {tierBody(activeTier)}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </div>
           <button
             type="button"
             onClick={goNextTier}
             aria-label="Next membership"
-            className="hidden sm:flex shrink-0 self-center h-11 w-11 items-center justify-center rounded-full bg-white text-[#113D33] shadow-sm hover:bg-[#113D33] hover:text-white transition"
+            className="hidden sm:flex shrink-0 h-10 w-10 items-center justify-center rounded-full bg-[#113D33]/[0.06] text-[#113D33] hover:bg-[#113D33] hover:text-white transition"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
+          </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div key={selectedTier} {...tierSwipe} className="touch-pan-y">
+                {tierPrice(activeTier)}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+            {/* Treatment menu. Height locked to the tallest tier from sm up
+                (invisible spacer) so flipping never jumps; natural height on
+                phones to avoid big empty gaps under shorter tiers. */}
+            <div className="mt-6 lg:mt-0 rounded-2xl bg-[#F7F4E9]/70 p-5 sm:p-6">
+              <div className="relative">
+                <div
+                  aria-hidden
+                  className="hidden sm:block invisible pointer-events-none"
+                >
+                  {tierTreatments(tallestTier)}
+                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={selectedTier}
+                    {...tierSwipe}
+                    className="touch-pan-y sm:absolute sm:inset-0"
+                  >
+                    {tierTreatments(activeTier)}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
           </div>
 
           {/* Mobile swipe hint */}
@@ -779,7 +802,7 @@ export default function MembershipPage() {
 
         {family === "aescape" && (
       <section id="aescape" className="scroll-mt-28 px-4 sm:px-6 pt-12 md:pt-16 pb-10">
-        <div className="text-center mb-10">
+        <div className="text-center mb-7 md:mb-10">
           <p className="text-xs uppercase tracking-[0.3em] text-[#44576D] mb-3">
             Recovery &amp; Tech
           </p>
@@ -787,22 +810,24 @@ export default function MembershipPage() {
           <SwayCurve width={140} strokeWidth={2.4} animate className="text-[#44576D] mx-auto block mt-4" />
         </div>
 
-        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+        {/* Same edges as the selector cards. Phones: price + Join first, then
+            what you get, photos last (John 12/16: the Join sat below the photos). */}
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-center">
           {/* Photo collage */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="relative col-span-2 h-48 sm:h-64 rounded-3xl overflow-hidden shadow-lg">
-              <Image src="/assets/aescapeblog7.jpg" alt="Aescape robot massage session at Sway" fill sizes="(max-width: 768px) 100vw, 480px" className="object-cover" />
+          <div className="order-2 md:order-1 grid grid-cols-2 gap-3">
+            <div className="relative col-span-2 h-40 sm:h-64 lg:h-72 rounded-3xl overflow-hidden shadow-lg">
+              <Image src="/assets/aescapeblog7.jpg" alt="Aescape robot massage session at Sway" fill sizes="(max-width: 768px) 100vw, 560px" className="object-cover" />
             </div>
-            <div className="relative h-32 sm:h-44 rounded-2xl overflow-hidden shadow-md">
-              <Image src="/assets/aescape-treatment.jpg" alt="Aescape precision robotic arms" fill sizes="240px" className="object-cover" />
+            <div className="relative h-28 sm:h-44 rounded-2xl overflow-hidden shadow-md">
+              <Image src="/assets/aescape-treatment.jpg" alt="Aescape precision robotic arms" fill sizes="280px" className="object-cover" />
             </div>
-            <div className="relative h-32 sm:h-44 rounded-2xl overflow-hidden shadow-md">
-              <Image src="/assets/aescapeMobile.jpg" alt="Aescape session room at Sway Larimer" fill sizes="240px" className="object-cover" />
+            <div className="relative h-28 sm:h-44 rounded-2xl overflow-hidden shadow-md">
+              <Image src="/assets/aescapeMobile.jpg" alt="Aescape session room at Sway Larimer" fill sizes="280px" className="object-cover" />
             </div>
           </div>
 
           {/* Details + join */}
-          <div>
+          <div className="order-1 md:order-2">
             <div className="mb-4">
               <span className="text-4xl font-bold">$99</span>
               <span className="text-sm text-[#113D33]/75 ml-1">/ month</span>
@@ -810,24 +835,6 @@ export default function MembershipPage() {
                 Under $25 per session
               </span>
             </div>
-            <p className="text-base text-[#113D33]/75 leading-relaxed mb-4 max-w-md">
-              AI-powered robot massage with real-time muscle mapping and
-              personalized pressure zones. Book on your schedule: early,
-              late, or between meetings.
-            </p>
-            <ul className="space-y-2 mb-5">
-              {[
-                "Real-time muscle mapping",
-                "Personalized pressure, saved between visits",
-                "Zero-gravity positioning",
-                "All member perks: 50% off boosts, lounge access & more",
-              ].map((h) => (
-                <li key={h} className="flex items-center gap-2.5 text-sm text-[#113D33]/75">
-                  <Check className="w-4 h-4 shrink-0 text-[#44576D]" />
-                  {h}
-                </li>
-              ))}
-            </ul>
             <p className="text-[11px] uppercase tracking-wider text-[#44576D] mb-3">
               Pick your monthly format · same price
             </p>
@@ -848,9 +855,29 @@ export default function MembershipPage() {
             <p className="mt-3 text-xs text-[#113D33]/75">
               No enrollment fee &middot; Pause up to 3 months a year
             </p>
+            <div className="mt-6 pt-6 border-t border-[#113D33]/10 max-w-md">
+              <p className="text-base text-[#113D33]/75 leading-relaxed mb-4">
+                AI-powered robot massage with real-time muscle mapping and
+                personalized pressure zones. Book on your schedule: early,
+                late, or between meetings.
+              </p>
+              <ul className="space-y-2">
+                {[
+                  "Real-time muscle mapping",
+                  "Personalized pressure, saved between visits",
+                  "Zero-gravity positioning",
+                  "All member perks: 50% off boosts, lounge access & more",
+                ].map((h) => (
+                  <li key={h} className="flex items-center gap-2.5 text-sm text-[#113D33]/75">
+                    <Check className="w-4 h-4 shrink-0 text-[#44576D]" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            </div>
             <Link
               href="/locations/denver-larimer/book-aescape"
-              className="mt-3 inline-block text-sm font-semibold text-[#44576D] underline underline-offset-4 hover:text-[#113D33] transition"
+              className="mt-5 inline-block text-sm font-semibold text-[#44576D] underline underline-offset-4 hover:text-[#113D33] transition"
             >
               Not ready? Book a one-time session from $49
             </Link>
@@ -861,7 +888,7 @@ export default function MembershipPage() {
 
         {family === "remedy" && (
       <section id="remedy" className="scroll-mt-28 px-4 sm:px-6 pt-12 md:pt-16 pb-10">
-        <div className="text-center mb-10">
+        <div className="text-center mb-7 md:mb-10">
           <p className="text-xs uppercase tracking-[0.3em] text-[#B0713F] mb-3">
             Recovery &amp; Tech
           </p>
@@ -869,9 +896,11 @@ export default function MembershipPage() {
           <SwayCurve width={140} strokeWidth={2.4} animate className="text-[#B0713F] mx-auto block mt-4" />
         </div>
 
-        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+        {/* Same edges as the selector cards. Phones: price + Join first, then
+            what you get, photos last (John 12/16). */}
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-center">
           {/* Details + join (left on desktop so the two panels feel distinct) */}
-          <div className="order-2 md:order-1">
+          <div>
             <div className="mb-4">
               <span className="text-4xl font-bold">$99</span>
               <span className="text-sm text-[#113D33]/75 ml-1">/ month</span>
@@ -879,23 +908,6 @@ export default function MembershipPage() {
                 Under $25 per visit &middot; 4 visits per month
               </span>
             </div>
-            <p className="text-base text-[#113D33]/75 leading-relaxed mb-4 max-w-md">
-              Our full recovery circuit, four times a month. Forty guided
-              minutes through heat, cold, compression, and light.
-            </p>
-            <ul className="space-y-2 mb-5">
-              {[
-                "Traditional sauna",
-                "Cold plunge",
-                "Lymphatic compression boots",
-                "LED light therapy",
-              ].map((h) => (
-                <li key={h} className="flex items-center gap-2.5 text-sm text-[#113D33]/75">
-                  <Check className="w-4 h-4 shrink-0 text-[#B0713F]" />
-                  {h}
-                </li>
-              ))}
-            </ul>
             <div className="max-w-sm">
               <button
                 onClick={() => openJoin("remedy", "card")}
@@ -907,24 +919,43 @@ export default function MembershipPage() {
             <p className="mt-3 text-xs text-[#113D33]/75">
               No enrollment fee &middot; Pause up to 3 months a year
             </p>
+            <div className="mt-6 pt-6 border-t border-[#113D33]/10 max-w-md">
+              <p className="text-base text-[#113D33]/75 leading-relaxed mb-4">
+                Our full recovery circuit, four times a month. Forty guided
+                minutes through heat, cold, compression, and light.
+              </p>
+              <ul className="space-y-2">
+                {[
+                  "Traditional sauna",
+                  "Cold plunge",
+                  "Lymphatic compression boots",
+                  "LED light therapy",
+                ].map((h) => (
+                  <li key={h} className="flex items-center gap-2.5 text-sm text-[#113D33]/75">
+                    <Check className="w-4 h-4 shrink-0 text-[#B0713F]" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            </div>
             <Link
               href="/locations/denver-larimer/book-remedy-room"
-              className="mt-3 inline-block text-sm font-semibold text-[#B0713F] underline underline-offset-4 hover:text-[#113D33] transition"
+              className="mt-5 inline-block text-sm font-semibold text-[#B0713F] underline underline-offset-4 hover:text-[#113D33] transition"
             >
               Not ready? Drop in for $49
             </Link>
           </div>
 
           {/* Photo collage */}
-          <div className="order-1 md:order-2 grid grid-cols-2 gap-3">
-            <div className="relative col-span-2 h-48 sm:h-64 rounded-3xl overflow-hidden shadow-lg">
-              <Image src="/assets/remedy-room2.jpg" alt="The Remedy Room recovery circuit at Sway" fill sizes="(max-width: 768px) 100vw, 480px" className="object-cover" />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="relative col-span-2 h-40 sm:h-64 lg:h-72 rounded-3xl overflow-hidden shadow-lg">
+              <Image src="/assets/remedy-room2.jpg" alt="The Remedy Room recovery circuit at Sway" fill sizes="(max-width: 768px) 100vw, 560px" className="object-cover" />
             </div>
-            <div className="relative h-32 sm:h-44 rounded-2xl overflow-hidden shadow-md">
-              <Image src="/assets/remedy-room.jpg" alt="Cold plunge in the Remedy Room" fill sizes="240px" className="object-cover" />
+            <div className="relative h-28 sm:h-44 rounded-2xl overflow-hidden shadow-md">
+              <Image src="/assets/remedy-room.jpg" alt="Cold plunge in the Remedy Room" fill sizes="280px" className="object-cover" />
             </div>
-            <div className="relative h-32 sm:h-44 rounded-2xl overflow-hidden shadow-md">
-              <Image src="/assets/remedy-room3.jpg" alt="LED light therapy in the Remedy Room" fill sizes="240px" className="object-cover" />
+            <div className="relative h-28 sm:h-44 rounded-2xl overflow-hidden shadow-md">
+              <Image src="/assets/remedy-room3.jpg" alt="LED light therapy in the Remedy Room" fill sizes="280px" className="object-cover" />
             </div>
           </div>
         </div>
@@ -936,11 +967,11 @@ export default function MembershipPage() {
 
       {/* ALL-MEMBER PERKS: always visible */}
       <section className="px-4 sm:px-6 py-8 md:py-10">
-        <div className="max-w-2xl mx-auto rounded-2xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] px-6 py-7 md:px-8">
+        <div className="max-w-6xl mx-auto rounded-3xl bg-white shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] px-6 py-7 md:px-10 md:py-9">
           <p className="text-center text-xs uppercase tracking-[0.3em] text-[#4A776D] mb-5">
             Every Member Gets
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-3 lg:max-w-4xl lg:mx-auto">
             {(family === "spa"
               ? [...memberPerks, "Rollover credits"]
               : memberPerks
@@ -964,7 +995,7 @@ export default function MembershipPage() {
           BOOSTS: COLLAPSED
       ============================================================ */}
       <section className="px-4 sm:px-6 py-1">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <button
             aria-expanded={boostsOpen}
             onClick={() => setBoostsOpen(!boostsOpen)}
@@ -1055,7 +1086,9 @@ export default function MembershipPage() {
           MEMBERSHIP FAQ — objection handling, terms stated plainly
       ============================================================ */}
       <section className="px-4 sm:px-6 pt-12 md:pt-16 pb-6">
-        <div className="text-center mb-7">
+        {/* Same 1:2 split as the spa tier card above on desktop: heading left, questions right */}
+        <div className="max-w-6xl mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10 lg:items-start">
+        <div className="text-center lg:text-left mb-7 lg:mb-0 lg:sticky lg:top-28">
           <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D] mb-3">
             The Fine Print, Minus the Fine Print
           </p>
@@ -1066,11 +1099,11 @@ export default function MembershipPage() {
             width={140}
             strokeWidth={2.4}
             animate
-            className="text-[#4A776D] mx-auto block mt-4"
+            className="text-[#4A776D] mx-auto lg:mx-0 block mt-4"
           />
         </div>
 
-        <div className="max-w-2xl mx-auto space-y-2.5">
+        <div className="max-w-2xl mx-auto w-full lg:max-w-none space-y-2.5">
           {membershipFaqs
             .filter((faq) => family === "spa" || !faq.spaOnly)
             .map((faq) => {
@@ -1115,14 +1148,20 @@ export default function MembershipPage() {
             );
           })}
         </div>
+        </div>
       </section>
 
       {/* PHONE CTA BAR */}
       <section className="px-4 sm:px-6 py-10 md:py-12">
-        <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-6 md:p-8 text-center">
-          <p className="text-sm text-[#4A776D] uppercase tracking-widest mb-2">
-            Prefer to talk?
-          </p>
+        <div className="max-w-6xl mx-auto bg-white rounded-3xl shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] p-6 md:px-10 md:py-8 text-center md:flex md:items-center md:justify-between md:gap-8 md:text-left">
+          <div>
+            <p className="text-sm text-[#4A776D] uppercase tracking-widest mb-2">
+              Prefer to talk?
+            </p>
+            <p className="hidden md:block text-sm text-[#113D33]/75">
+              Call to learn more or sign up over the phone
+            </p>
+          </div>
           <a
             href="tel:+13034766150"
             className="text-2xl md:text-3xl font-bold text-[#113D33] hover:text-[#4A776D] transition inline-flex items-center gap-3"
@@ -1130,7 +1169,7 @@ export default function MembershipPage() {
             <Phone className="w-6 h-6" />
             (303) 476-6150
           </a>
-          <p className="text-sm text-[#113D33]/75 mt-2">
+          <p className="md:hidden text-sm text-[#113D33]/75 mt-2">
             Call to learn more or sign up over the phone
           </p>
         </div>
