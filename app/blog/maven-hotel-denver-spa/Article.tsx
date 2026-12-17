@@ -392,8 +392,8 @@ export default function MavenHotelBlogLayout() {
           >
             Maven Hotel guest page
           </Link>{" "}
-          has the experiences the hotel is sharing with guests right now: the
-          Brady Protocol, Salt Stone Massage, and the Remedy Room, each with
+          has the experiences the hotel is sharing with guests right now: Salt
+          Stone Massage and the Remedy Room, each with
           its own Book button.
         </p>
 
@@ -514,7 +514,7 @@ export default function MavenHotelBlogLayout() {
                   name: "Is there a spa near The Maven Hotel in Denver?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Yes. Sway Wellness Spa is just 0.6 miles from The Maven Hotel at Dairy Block. Located at 1428 Larimer Street on Larimer Square, Sway offers AI-powered Aescape robot massage, traditional massage therapy, facials, sauna, cold plunge, and more. A 60-minute Aescape session is $139, and Maven Hotel guests can book the Brady Protocol, Salt Stone Massage, or the Remedy Room from swaywellnessspa.com/themavenhotel.",
+                    text: "Yes. Sway Wellness Spa is just 0.6 miles from The Maven Hotel at Dairy Block. Located at 1428 Larimer Street on Larimer Square, Sway offers AI-powered Aescape robot massage, traditional massage therapy, facials, sauna, cold plunge, and more. A 60-minute Aescape session is $139, and Maven Hotel guests can book Salt Stone Massage or the Remedy Room from swaywellnessspa.com/themavenhotel.",
                   },
                 },
                 {

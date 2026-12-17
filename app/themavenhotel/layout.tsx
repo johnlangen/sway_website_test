@@ -6,9 +6,9 @@ import { MAVEN_FAQS, MAVEN_OFFERS } from "./content";
 const URL = "https://swaywellnessspa.com/themavenhotel/";
 const TITLE = "The Maven Hotel × Sway | Massage & Recovery on Larimer Square";
 const DESCRIPTION =
-  "For Maven Hotel guests: the Brady Protocol (30 min, $69), Salt Stone Massage (50 min $169 or 70 min $199) and the Remedy Room (40 min, $49) at Sway Wellness Spa, 0.6 miles from the hotel.";
+  "For Maven Hotel guests: Salt Stone Massage (50 min $169 or 70 min $199) and the Remedy Room (40 min, $49) at Sway Wellness Spa, 0.6 miles from the hotel.";
 const SHORT_DESCRIPTION =
-  "The Brady Protocol, Salt Stone Massage and the Remedy Room at Sway on Larimer Square, 0.6 miles from The Maven Hotel in Denver.";
+  "Salt Stone Massage and the Remedy Room at Sway on Larimer Square, 0.6 miles from The Maven Hotel in Denver.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -18,7 +18,6 @@ export const metadata: Metadata = {
     "Maven Hotel Denver massage",
     "Dairy Block spa",
     "Larimer Square massage",
-    "Brady Protocol Denver",
     "salt stone massage Denver",
     "sauna and cold plunge Denver",
     "hotel guest spa Denver",

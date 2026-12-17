@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Maven Hotel guest page: a pointer page. Three experiences, each with its own Book button
+ * The Maven Hotel guest page: a pointer page. Two experiences (Brady Protocol on hold since 12/17, see content.ts), each with its own Book button
  * that opens Sway's existing booking flow with the service preselected (Emily + John, 12/15/2026).
  * The page's own embedded Aescape booking flow was removed the same day.
  *
@@ -67,7 +67,7 @@ function OfferCard({ offer, code, priority }: { offer: MavenOffer; code: string 
           alt={offer.alt}
           fill
           priority={priority}
-          sizes="(min-width: 768px) 380px, 100vw"
+          sizes="(min-width: 768px) 560px, 100vw"
           className="object-cover"
           style={{ objectPosition: offer.imagePosition }}
         />
@@ -280,9 +280,9 @@ export default function MavenHotelPage() {
             {SHOW_GUEST_CODE_FIELD && <GuestCode code={code} onCode={setCode} />}
           </div>
 
-          {/* The three, as a menu (desktop: the cards are the next thing on a phone) */}
+          {/* The offers, as a menu (desktop: the cards are the next thing on a phone) */}
           <nav aria-label="On this page" className="hidden md:order-3 md:col-span-2 md:mt-10 md:block">
-            <ul className="grid grid-cols-3 gap-x-10 border-y border-[#113D33]/25">
+            <ul className="grid grid-cols-2 gap-x-10 border-y border-[#113D33]/25">
               {MAVEN_OFFERS.map((offer) => (
                 <li key={offer.key}>
                   <a href={`#${offer.key}`} data-track={`maven-jump-${offer.key}`} className="group flex min-h-14 items-center justify-between gap-4 py-3">
@@ -299,9 +299,9 @@ export default function MavenHotelPage() {
         </div>
       </section>
 
-      {/* ============================== THE THREE ============================== */}
+      {/* ============================== THE OFFERS ============================== */}
       <section aria-label="Experiences for Maven Hotel guests" className="pb-12 pt-6 md:pb-24 md:pt-16">
-        <div ref={offersRef} className="mx-auto grid max-w-6xl gap-x-10 gap-y-12 px-6 md:grid-cols-3">
+        <div ref={offersRef} className="mx-auto grid max-w-6xl gap-x-10 gap-y-12 px-6 md:grid-cols-2">
           {MAVEN_OFFERS.map((offer, i) => (
             <OfferCard key={offer.key} offer={offer} code={code} priority={i === 0} />
           ))}
@@ -339,7 +339,7 @@ export default function MavenHotelPage() {
             <div className="border-t border-white/25 pt-4">
               <h3 className="sway-eyebrow text-[#D7E5DD]">Before you come</h3>
               <p className="mt-2 text-[15px] leading-normal text-white/90 md:text-base">
-                Please arrive 15 minutes early. For the Brady Protocol, compression apparel is provided at check-in. For the Remedy Room, bring a swimsuit or athletic wear.
+                Please arrive 15 minutes early. For the Remedy Room, bring a swimsuit or athletic wear.
               </p>
             </div>
             <div className="border-t border-white/25 pt-4">

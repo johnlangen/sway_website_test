@@ -54,8 +54,13 @@ export type MavenOffer = {
   schemaDescription: string;
 };
 
-export const MAVEN_OFFERS: MavenOffer[] = [
-  {
+/**
+ * ON HOLD (12/17/2026): The Maven asked to pause the Brady Protocol for a few weeks and focus on
+ * Salt Stone Massage and the Remedy Room for winter. It is kept here, off the page. To bring it
+ * back, put MAVEN_BRADY_OFFER first in MAVEN_OFFERS, and restore the Brady lines in MAVEN_FAQS,
+ * page.tsx's "Before you come", layout.tsx's descriptions, and the Maven blog post.
+ */
+export const MAVEN_BRADY_OFFER: MavenOffer = {
     key: "brady",
     eyebrow: "Aescape x Tom Brady",
     title: "The Brady Protocol",
@@ -81,7 +86,9 @@ export const MAVEN_OFFERS: MavenOffer[] = [
     ],
     schemaDescription:
       "A new 30-minute session co-developed by Tom Brady and Aescape. Now available at Sway Larimer.",
-  },
+};
+
+export const MAVEN_OFFERS: MavenOffer[] = [
   {
     key: "saltstone",
     eyebrow: "With a licensed massage therapist",
@@ -145,7 +152,7 @@ export const MAVEN_OFFERS: MavenOffer[] = [
 
 export const MAVEN_HEADLINE = "Massage and recovery, a short walk from The Maven.";
 export const MAVEN_INTRO =
-  "Three experiences for Maven Hotel guests at Sway Wellness Spa on Larimer Square, 0.6 miles from the hotel. Pick one and book online.";
+  "Two experiences for Maven Hotel guests at Sway Wellness Spa on Larimer Square, 0.6 miles from the hotel. Pick one and book online.";
 
 export const MAVEN_FAQS: { q: string; a: string }[] = [
   {
@@ -158,11 +165,11 @@ export const MAVEN_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "What do these cost?",
-    a: "The Brady Protocol is 30 minutes for $69. Salt Stone Massage is $169 for 50 minutes (Premier) or $199 for 70 minutes (Ultimate). The Remedy Room is 40 minutes for $49.",
+    a: "Salt Stone Massage is $169 for 50 minutes (Premier) or $199 for 70 minutes (Ultimate). The Remedy Room is 40 minutes for $49.",
   },
   {
     q: "What should I wear, and when should I arrive?",
-    a: "Please arrive 15 minutes early. For the Brady Protocol, compression apparel is provided at check-in. The Remedy Room is a shared space, so bring a swimsuit or athletic wear.",
+    a: "Please arrive 15 minutes early. The Remedy Room is a shared space, so bring a swimsuit or athletic wear.",
   },
   {
     q: "Do I need to be a Maven Hotel guest to book?",
