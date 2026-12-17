@@ -23,7 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/careers/`, changeFrequency: "monthly" as const, priority: 0.4 },
     { url: `${base}/terms-and-conditions/`, changeFrequency: "yearly" as const, priority: 0.3 },
     { url: `${base}/accessibility/`, changeFrequency: "yearly" as const, priority: 0.3 },
-    { url: `${base}/themavenhotel/`, lastModified: new Date("2026-12-15"), changeFrequency: "monthly" as const, priority: 0.6 },
+    { url: `${base}/themavenhotel/`, lastModified: new Date("2026-12-17"), changeFrequency: "monthly" as const, priority: 0.6 },
   ];
 
   /* ------------------------------------------------------------------
@@ -122,6 +122,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
      Blog posts
      ------------------------------------------------------------------ */
   const blogSlugs = [
+    "voted-best-day-spa-in-the-us",
     "how-sway-gift-cards-work",
     "cold-plunge-denver-guide",
     "recovery-denver",

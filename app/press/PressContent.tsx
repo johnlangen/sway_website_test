@@ -7,7 +7,17 @@ import { SwayCurve } from "../components/SwayCurve";
 
 /* ---------- DATA ---------- */
 
+// TZR entries show text, never TZR's logo: any TZR logo use needs a paid license (EVG Media, 12/17/2026).
 const AWARDS = [
+  {
+    title: "#1 Best U.S. Day Spa",
+    publication: "The Zoe Report",
+    year: "2027",
+    description:
+      "Voted #1 of the Best U.S. Day Spas of 2027 in The Zoe Report's Readers' Choice Awards, at the top of a national top ten.",
+    mark: "#1",
+    link: "https://www.thezoereport.com/living/readers-choice-awards-best-us-day-spas",
+  },
   {
     title: "#4 Best Day Spa in America",
     publication: "USA Today 10Best",
@@ -32,7 +42,7 @@ const AWARDS = [
     year: "2026",
     description:
       "Named Best U.S. Day Spa in TZR's 2026 Readers' Choice Awards, recognized for redefining what it means to unwind with next-generation wellness.",
-    image: "/assets/tzr.png",
+    mark: "Readers' Choice",
     link: "https://www.thezoereport.com/living/readers-choice-awards-best-us-day-spa",
   },
 ];
@@ -236,14 +246,20 @@ export default function PressContent() {
                 className="group rounded-3xl bg-white overflow-hidden shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] hover:shadow-[0_28px_55px_-15px_rgba(17,61,51,0.32)] transition-shadow duration-300"
               >
                 <div className="p-8 md:p-10 flex flex-col items-center text-center">
-                  <div className="relative w-[200px] h-[110px] mb-6">
-                    <Image
-                      src={award.image}
-                      alt={award.publication}
-                      fill
-                      className="object-contain"
-                    />
-                  </div>
+                  {award.image ? (
+                    <div className="relative w-[200px] h-[110px] mb-6">
+                      <Image
+                        src={award.image}
+                        alt={award.publication}
+                        fill
+                        className="object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div aria-hidden="true" className="h-[110px] mb-6 flex items-center justify-center text-[#113D33] font-light tracking-tight text-5xl md:text-6xl">
+                      {award.mark}
+                    </div>
+                  )}
 
                   <div className="text-xs uppercase tracking-[0.18em] text-[#4A776D] font-semibold">
                     {award.publication} &middot; {award.year}

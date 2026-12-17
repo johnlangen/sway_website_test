@@ -1,5 +1,6 @@
 
 import ArrowMark from "@/app/components/ArrowMark";
+import AwardLine from "@/app/components/AwardLine";
 import Link from "next/link";
 import Image from "next/image";
 import FirstVisitOffers, {
@@ -96,6 +97,7 @@ export default function LarimerOffersPage() {
       <section className="sway-offers-section">
         <div className="flex flex-wrap gap-6 mb-10">
           <ReviewBadge />
+          <AwardLine where="offers" />
           <ClassPassBadge />
         </div>
         <GoogleReviews />

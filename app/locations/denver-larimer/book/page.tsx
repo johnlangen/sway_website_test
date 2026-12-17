@@ -12,7 +12,8 @@ import { findPostBookingSuggestion, type PostBookingSuggestion } from "@/lib/pos
 import { SwayCurve } from "../../../components/SwayCurve";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { ReviewBadge, ClassPassBadge } from "@/app/components/GoogleReviews";
+import { ReviewBadge } from "@/app/components/GoogleReviews";
+import AwardLine from "@/app/components/AwardLine";
 import { groupByPartOfDay, PartOfDayHeading } from "@/app/components/sessionGroups";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
@@ -1678,7 +1679,8 @@ export default function NewBookingFlow() {
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-2">
                     <ReviewBadge />
                     <span className="hidden sm:block opacity-30">|</span>
-                    <ClassPassBadge />
+                    {/* TZR 2027 #1 in ClassPass's place (John 12/17): stronger proof, no extra line on a phone */}
+                    <AwardLine where="book" short />
                   </div>
                 </>
               )}

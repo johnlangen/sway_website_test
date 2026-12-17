@@ -10,6 +10,14 @@ import Image from "next/image";
 
 const blogs = [
   {
+    slug: "voted-best-day-spa-in-the-us",
+    title: "Sway Voted #1 U.S. Day Spa in The Zoe Report's 2027 Readers' Choice Awards",
+    summary:
+      "Readers of The Zoe Report voted Sway the #1 day spa in the country for 2027. Thank you to everyone who voted.",
+    tag: "Award",
+    image: "/assets/homepage_photo_outside.jpg",
+  },
+  {
     slug: "how-sway-gift-cards-work",
     title: "How Sway Gift Cards Work: A Quick Guide Before the Holidays",
     summary:

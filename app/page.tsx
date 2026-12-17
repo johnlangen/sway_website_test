@@ -3,17 +3,17 @@ import HomeContent from "./HomeContent";
 
 export const metadata: Metadata = {
   title:
-    "Sway Wellness Spa | #4 Best Day Spa in America",
+    "Sway Wellness Spa | Voted #1 U.S. Day Spa",
   description:
-    "Voted #4 Best Day Spa in America by USA Today 10Best. Sway Wellness Spa is a modern wellness club in Denver offering massage therapy, facials, sauna, cold plunge, and AI-powered Aescape massage on Larimer Square. Book online today.",
+    "Voted #1 U.S. Day Spa in The Zoe Report's 2027 Readers' Choice Awards. Sway Wellness Spa is a modern wellness club in Denver offering massage therapy, facials, sauna, cold plunge, and AI-powered Aescape massage on Larimer Square. Book online today.",
   alternates: {
     canonical: "https://swaywellnessspa.com/",
   },
   openGraph: {
     title:
-      "Sway Wellness Spa | #4 Best Day Spa in America",
+      "Sway Wellness Spa | Voted #1 U.S. Day Spa",
     description:
-      "Voted #4 Best Day Spa in America by USA Today 10Best. A modern wellness club offering massage therapy, facials, sauna, cold plunge, and AI-powered Aescape massage on Larimer Square in Denver.",
+      "Voted #1 U.S. Day Spa in The Zoe Report's 2027 Readers' Choice Awards. A modern wellness club offering massage therapy, facials, sauna, cold plunge, and AI-powered Aescape massage on Larimer Square in Denver.",
     url: "https://swaywellnessspa.com/",
     siteName: "Sway Wellness Spa",
     images: [
@@ -92,6 +92,7 @@ export default async function HomePage() {
     },
 
     award: [
+      "The Zoe Report Readers' Choice Awards 2027: #1 Best U.S. Day Spa",
       "USA Today 10Best: #4 Best Day Spa in the U.S. (2025 & 2026)",
       "TZR 2026 Readers' Choice Awards: Best U.S. Day Spa",
     ],

@@ -8,6 +8,7 @@ import { trackGiftCardIntent } from "../lib/track";
 import { trackStep } from "@/lib/ops/client";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
+import AwardLine from "@/app/components/AwardLine";
 
 /* The holiday gift cards page (rebuilt 11/30/2026, John: "no visuals showing what we sell or our
    story. make it very techy, cool, have fun ... keep short and to the point to maximize clicks").
@@ -120,6 +121,8 @@ export default function HolidayGiftCardsPage() {
 
               <h1 className="mt-5 text-xs uppercase tracking-[0.3em] text-[#A9D2C5]">Holiday Spa Gift Cards</h1>
               <p className="mt-2 text-sm font-medium text-white/90 md:text-base">Sway is a Denver wellness spa: massage, facials, robot massage, sauna and cold plunge.</p>
+              {/* TZR 2027 #1 (John 12/17): gift buyers are buying prestige */}
+              <AwardLine where="holiday-gc" className="mt-2 text-white/90" />
               <motion.p
                 className="mt-4 text-[1.7rem] font-semibold leading-[1.1] tracking-tight md:text-[2.6rem]"
                 initial={{ opacity: 0, y: 16 }}

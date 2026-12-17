@@ -205,7 +205,8 @@ const MassagesPage = () => {
           </motion.p>
 
           <motion.a
-            href="https://10best.usatoday.com/awards/sway-denver-colorado/"
+            href="https://www.thezoereport.com/living/readers-choice-awards-best-us-day-spas"
+            data-track="award-tzr-massages"
             target="_blank"
             rel="noopener noreferrer"
             initial={prefersReducedMotion ? false : { opacity: 0 }}
@@ -214,7 +215,7 @@ const MassagesPage = () => {
             transition={{ duration: 0.7, delay: 0.15 }}
             className="inline-block mt-5 text-[10px] md:text-xs uppercase tracking-[0.15em] text-[#113D33]/75 border border-[#113D33]/15 rounded-full px-4 py-1.5 hover:border-[#113D33]/30 transition"
           >
-            Voted #4 Best Day Spa in America &middot; USA Today 10Best <span className="sr-only">(opens in new tab)</span>
+            Voted #1 U.S. Day Spa &middot; The Zoe Report 2027 <span className="sr-only">(opens in new tab)</span>
           </motion.a>
 
           <motion.div

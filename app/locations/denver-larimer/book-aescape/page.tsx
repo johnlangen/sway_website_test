@@ -11,7 +11,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import NextAvailableBanner from "../NextAvailableBanner";
-import { ReviewBadge, ClassPassBadge } from "@/app/components/GoogleReviews";
+import { ReviewBadge } from "@/app/components/GoogleReviews";
+import AwardLine from "@/app/components/AwardLine";
 import { StickyFlowCTA } from "@/app/components/StickyFlowCTA";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
@@ -1477,7 +1478,8 @@ export default function BookAescapePage() {
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-3 md:mb-4 animate-fade-in-up" style={{ animationDelay: "75ms" }}>
                   <ReviewBadge />
                   <span className="hidden sm:block opacity-30">|</span>
-                  <span className="hidden sm:block"><ClassPassBadge /></span>
+                  {/* TZR 2027 #1 in ClassPass's place (John 12/17) */}
+                  <AwardLine where="book-aescape" short />
                 </div>
 
                 <div className="hidden sm:flex items-center justify-center gap-2 flex-wrap mb-6 animate-fade-in-up" style={{ animationDelay: "100ms" }}>

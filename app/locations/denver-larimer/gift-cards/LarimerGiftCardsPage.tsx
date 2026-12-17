@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import GoogleReviews, { ReviewBadge, ClassPassBadge } from "../../../components/GoogleReviews";
+import GoogleReviews, { ReviewBadge } from "../../../components/GoogleReviews";
+import AwardLine from "@/app/components/AwardLine";
 import { SwayCurve } from "../../../components/SwayCurve";
 import { trackGiftCardIntent } from "../../../lib/track";
 import GiftCardsTop, { type GiftTile } from "@/app/components/gift/GiftCardsTop";
@@ -71,7 +72,8 @@ export default function LarimerGiftCardsPage({ checkoutUrl, holidayOn = false }:
           <>
             <ReviewBadge />
             <span className="hidden opacity-30 sm:block">|</span>
-            <ClassPassBadge />
+            {/* TZR 2027 #1 in ClassPass's place (John 12/17) */}
+            <AwardLine where="gift-larimer" short />
           </>
         }
         srOnly={

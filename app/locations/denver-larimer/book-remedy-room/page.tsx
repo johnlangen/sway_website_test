@@ -11,7 +11,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import NextAvailableBanner from "../NextAvailableBanner";
-import { ReviewBadge, ClassPassBadge } from "@/app/components/GoogleReviews";
+import { ReviewBadge } from "@/app/components/GoogleReviews";
+import AwardLine from "@/app/components/AwardLine";
 import { StickyFlowCTA } from "@/app/components/StickyFlowCTA";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
@@ -1546,7 +1547,8 @@ export default function BookRemedyRoomPage() {
                 )}
                 <div className="mb-2 flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 md:mb-4">
                   <ReviewBadge />
-                  <span className="hidden sm:block"><ClassPassBadge /></span>
+                  {/* TZR 2027 #1 in ClassPass's place (John 12/17) */}
+                  <AwardLine where="book-remedy-room" short />
                 </div>
                 {/* Private on phones: the same Reserved plaque, small, under the badges */}
                 <div

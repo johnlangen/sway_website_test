@@ -44,6 +44,10 @@ const localBusinessJsonLd = {
   name: "Sway Wellness Spa – Larimer Square",
   description:
     "A modern wellness club on Larimer Square in Denver offering massage therapy, advanced facials, sauna, cold plunge, compression therapy, LED light therapy, and AI-powered Aescape robot massage.",
+  award: [
+    "The Zoe Report Readers' Choice Awards 2027: #1 Best U.S. Day Spa",
+    "USA Today 10Best: #4 Best Day Spa in the U.S. (2025 & 2026)",
+  ],
   image: "https://swaywellnessspa.com/assets/homepage_photo_outside.jpg",
   "@id": "https://swaywellnessspa.com/locations/denver-larimer/",
   url: "https://swaywellnessspa.com/locations/denver-larimer/",

@@ -11,6 +11,7 @@ import Link from "next/link";
 import Image from "next/image";
 import ArrowMark from "@/app/components/ArrowMark";
 import GoogleReviews, { ReviewBadge, ClassPassBadge } from "@/app/components/GoogleReviews";
+import AwardLine from "@/app/components/AwardLine";
 import BookingPeek from "@/app/components/BookingPeek";
 import { SwayCurve } from "@/app/components/SwayCurve";
 import HolidayGiftStrip from "@/app/components/gift/HolidayGiftStrip";
@@ -275,6 +276,7 @@ export default function SwayLarimerPage() {
         {/* Proof, then the Brady news, as quiet lines that belong to the hero */}
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-col gap-x-8 gap-y-2 border-t border-[#113D33]/20 pt-4 text-sm md:flex-row md:items-center md:justify-between">
+            <AwardLine where="larimer" />
             <a
               href="https://10best.usatoday.com/awards/sway-denver-colorado/"
               target="_blank"

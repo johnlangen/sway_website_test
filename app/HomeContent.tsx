@@ -2,6 +2,7 @@
 import ArrowMark from "@/app/components/ArrowMark";
 import Image from "next/image";
 import Link from "next/link";
+import { TZR_2027 } from "@/lib/awards";
 import GoogleReviews from "./components/GoogleReviews";
 import EditorialHero from "./components/EditorialHero";
 import LocationPopupGate from "@/app/components/LocationPopupGate";
@@ -99,11 +100,13 @@ export default function HomeContent() {
 
       <div className="sway-recognition">
         <span>Good company. Great recognition.</span>
+        {/* TZR 2027 #1 first (John 12/17). Text only, never TZR's logo (lib/awards.ts). */}
+        <a href={TZR_2027.url} target="_blank" rel="noopener noreferrer" data-track="award-tzr-home">
+          The Zoe Report <span>· #1 U.S. Day Spa 2027</span>
+          <span className="sr-only"> (opens in new tab)</span>
+        </a>
         <Link href="/press">
           USA Today 10Best <span>· #4 Best Day Spa</span>
-        </Link>
-        <Link href="/press">
-          The Zoe Report <span>· Best U.S. Day Spa</span>
         </Link>
         <Link href="/press" className="recognition-link">
           In the press
