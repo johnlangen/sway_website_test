@@ -4,7 +4,8 @@
  * happened. Never the spa's phone or front desk, which can't (the Spavia site's rule, John 10/18,
  * after a guest there called the desk about a website error and the desk had no idea). The spa is
  * still the place for what it handles: booking, a gift card's balance, buying by phone.
- * This is the address every gift email is sent from. John is choosing whether guests should write
- * to another inbox instead (12/15/2026: contact@ is read at the Larimer front desk): change it here.
+ * Shown to guests in the gift checkout's and gift pages' help lines only (emails are still sent from
+ * and replied to the location's address, delivery.ts). websitesupport@ since 12/17/2026, when John
+ * created the inbox; before that contact@, which is read at the Larimer front desk.
  */
-export const WEBSITE_SUPPORT = "contact@swaywellnessspa.com";
+export const WEBSITE_SUPPORT = "websitesupport@swaywellnessspa.com";
