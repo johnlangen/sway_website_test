@@ -339,7 +339,21 @@ export default function MembershipPage() {
     if (!scrollPending.current) return;
     scrollPending.current = false;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    familyRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    // Land the section's CONTENT (heading through the Join button) in the middle of what's visible
+    // under the fixed header, not the wrapper's top edge: block "start" left the cards on screen and
+    // the Join button at the bottom edge (John 12/16: "never in view right"). Taller than the screen
+    // (phones): the heading goes just under the header instead.
+    const section = familyRef.current?.querySelector("section") ?? familyRef.current;
+    if (!section) return;
+    const cs = getComputedStyle(section);
+    const r = section.getBoundingClientRect();
+    const top = r.top + parseFloat(cs.paddingTop || "0");
+    const bottom = r.bottom - parseFloat(cs.paddingBottom || "0");
+    const headerBottom = document.querySelector("header.sway-header")?.getBoundingClientRect().bottom ?? 0;
+    const avail = window.innerHeight - headerBottom;
+    const h = bottom - top;
+    const gap = h <= avail - 32 ? (avail - h) / 2 : 16;
+    window.scrollTo({ top: Math.max(0, window.scrollY + top - headerBottom - gap), behavior: reduce ? "auto" : "smooth" });
     setFlash(true);
     window.setTimeout(() => setFlash(false), 1600);
   };
@@ -631,7 +645,7 @@ export default function MembershipPage() {
           transition={{ duration: 0.3, ease: "easeOut" }}
           // Only once the NEW section has finished coming in (y back to 0), never on the old one's exit
           onAnimationComplete={(d) => {
-            if (d && typeof d === "object" && (d as { y?: number }).y === 0) revealFamily();
+            if (d && typeof d === "object" && (d as { y?: number }).y === 0) requestAnimationFrame(revealFamily);
           }}
           className={`relative scroll-mt-24 transition-[background-color,box-shadow] duration-700 ease-out sm:scroll-mt-28 ${flash ? "bg-[#D7E5DD]/45 shadow-[inset_0_0_0_2px_rgba(74,119,109,0.35)]" : "bg-transparent"}`}
         >
