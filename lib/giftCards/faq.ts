@@ -12,6 +12,7 @@ import library from "./artwork-library.json";
 import { GIFT_SCHEDULE_DAYS } from "./schedule";
 import { MAX_GIFT } from "./terms";
 import { HOLIDAY_BONUS } from "@/lib/holidayBonus";
+import { WEBSITE_SUPPORT } from "./support";
 
 export type GiftFaqItem = { q: string; a: string };
 
@@ -71,6 +72,11 @@ export function giftFaqs(opts: { slug?: string; spaName?: string; holidayOn?: bo
   items.push({
     q: "Do Sway gift cards expire?",
     a: "No. Sway gift cards never expire and have no fees.",
+  });
+  // Website problems go to the people who run the website, not the spa's desk (lib/giftCards/support.ts; John 12/17/2026)
+  items.push({
+    q: "What if the gift card email didn't arrive, or something went wrong online?",
+    a: `Check spam or promotions first. Your receipt email has a private link to view, download or print the gift card, so you can share it yourself. If anything still looks wrong, email ${WEBSITE_SUPPORT} with the name and email used for the purchase, and the website team will look it up and resend it. For a balance or to book, contact the spa.`,
   });
   return items;
 }

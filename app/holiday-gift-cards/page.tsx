@@ -379,6 +379,10 @@ export default function HolidayGiftCardsPage() {
               ["Can the gift card be emailed?", "Yes. Gift cards are emailed right after purchase, or on a date you pick. A gift card is ready to use 24 hours after purchase."],
               ["Can it be used for the Aescape Robot Massage?", "Yes. Gift cards are valid for all Sway services including the Aescape robot massage."],
               ["Are gift cards refundable?", "Gift card purchases are non-refundable. The holiday bonus has no cash value."],
+              [
+                "What if the gift card or bonus email didn't arrive?",
+                "Check spam or promotions first. Your receipt email has a private link to view, download or print the gift card. If anything still looks wrong, email websitesupport@swaywellnessspa.com with the name and email used for the purchase, and the website team will look it up and resend it.",
+              ],
             ].map(([q, a], i) => (
               <details key={q} className="group rounded-xl bg-white px-4 py-3 shadow-[0_10px_30px_-18px_rgba(17,61,51,0.18)]">
                 <summary data-track={`holiday-gc-faq-${i + 1}`} className="cursor-pointer list-none flex justify-between items-center gap-3">
