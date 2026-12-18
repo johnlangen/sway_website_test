@@ -30,7 +30,7 @@ for (const s of spas) {
     spa_slug: s.slug, spa_name: s.name, sale_id: "demo", gift_card_barcode: barcode, amount: "200.00",
     buyer_name: "Demo Buyer", buyer_email: "swaytest+bonusdemo@example.com", recipient_name: "Demo Guest", recipient_email: "swaytest+bonusdemo@example.com",
     delivery_date: now.slice(0, 10), purchased_at: now, active_from: now, expires_at: "2027-05-01T05:59:59Z", created_at: now, demo: "1",
-    ...(s.flag ? { flag: s.flag } : {}),
+    ...(s.flag ? { desk_flag: s.flag } : {}),
   };
   const r = await db(["EVAL", ISSUE_SCRIPT, 3, `bonus:code:${code}`, `bonus:card:${barcode}`, `bonus:spa:${s.site}:1`, code, 14 * 86400, ...Object.entries(rec).flat()]);
   console.log(s.name.padEnd(18), code, s.flag ? "(flagged)" : "", JSON.stringify(r));

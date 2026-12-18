@@ -42,7 +42,7 @@ async function notify(b: BookResult, record: BonusRecordRead, g: Guest) {
   if (!b.flagged) return;
   const lines = [
     `A flagged holiday bonus code was just booked online at ${b.spa.name}.`,
-    `Flag: ${record.flag}`,
+    `Flag: ${record.desk_flag}`,
     `Code: ${record.code} (gift card ${record.gift_card_barcode ?? "?"}, sale ${record.sale_id ?? "?"})`,
     `Booked: ${service}, ${b.when}`,
     `Name given: ${g.firstName} ${g.lastName} · ${g.email} · ${g.phone}`,

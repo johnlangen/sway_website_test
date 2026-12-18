@@ -12,7 +12,7 @@
  *   4. Mindbody: one checkout sells the guest the spa's $0 "Holiday Bonus" pricing option and books
  *      the appointment against it (AppointmentBookingRequests), so it shows as paid at the desk.
  *      If Mindbody refuses, the code is put back (RELEASE_SCRIPT, only while used_by is still ours).
- *   5. booked_* fields are added to the code record for Atlas, and a flagged code (field `flag`, e.g.
+ *   5. booked_* fields are added to the code record for Atlas, and a flagged code (field `desk_flag`, e.g.
  *      the Jalan Facial Spa codes) adds a Mindbody red alert to the profile and emails John + the spa.
  *
  * Demo codes (demo = 1, written by scripts/bonus-demo-codes.mts) run every step except the writes:
@@ -135,6 +135,14 @@ export async function checkCode(rawCode: unknown, now = new Date()): Promise<Che
   if (!demo && record.active_from && t < record.active_from)
     throw new BonusError("on_hold", `Bonus booking opens ${denverDay(record.active_from)}. Come back then to book your ${HOLIDAY_BONUS.treatment}.`, 409);
   return { code, record, spa, site, demo };
+}
+
+/** "-07:00" / "-06:00": Denver's UTC offset at that spa-local wall time (Atlas asked for the offset on booked_start) */
+export function denverOffset(wall: string): string {
+  const guess = new Date(`${wall.slice(0, 19)}Z`);
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", timeZoneName: "longOffset" }).formatToParts(guess).find((p) => p.type === "timeZoneName")?.value ?? "GMT-07:00";
+  const m = /GMT([+-]\d{2}):?(\d{2})?/.exec(name);
+  return m ? `${m[1]}:${m[2] ?? "00"}` : "-07:00";
 }
 
 /** "2027-01-14T15:30:00" (spa wall clock) -> "Thursday, January 14 at 3:30 PM" */
@@ -329,7 +337,7 @@ export async function bookBonus(i: BookInput, notify: (b: BookResult, record: Bo
   const open = await bonusSlots(spa, kind, start.slice(0, 10), now, demo);
   const slot = open.find((s) => s.start === start && s.staffId === staffId) ?? open.find((s) => s.start === start);
   if (!slot) throw new BonusError("taken", "That time was just taken. Please pick another.", 409);
-  const flagged = Boolean(record.flag);
+  const flagged = Boolean(record.desk_flag);
   const base = { spa: { slug: site.slug, name: site.name, address: site.address, phone: site.phone }, kind, start, when: bookedLabel(start) };
 
   if (demo) {
@@ -350,7 +358,7 @@ export async function bookBonus(i: BookInput, notify: (b: BookResult, record: Bo
   if (redeemed !== "ok") throw new BonusError(redeemed, REFUSED[redeemed] ?? "We couldn't use that code. Please call the spa.", 409);
   const release = () => db(["EVAL", RELEASE_SCRIPT, 1, `bonus:code:${code}`, marker]).catch(() => null);
 
-  const notes = `Holiday bonus ${code} (booked online)${flagged ? `. ${record.flag}` : ""}`;
+  const notes = `Holiday bonus ${code} (booked online)${flagged ? `. ${record.desk_flag}` : ""}`;
   let checkout: Awaited<ReturnType<typeof mbPost>>;
   try {
     checkout = await mbPost(spa, "/sale/checkoutshoppingcart", {
@@ -379,13 +387,13 @@ export async function bookBonus(i: BookInput, notify: (b: BookResult, record: Bo
     "booked_via", "website",
     ...(appointmentId ? ["booked_appointment_id", appointmentId] : []),
     "booked_client_id", client.id,
-    "booked_start", start,
+    "booked_start", `${start}${denverOffset(start)}`,
     "booked_service", BONUS_KIND_LABEL[kind],
     "booked_at", utcNow(now),
   ]).catch(() => null);
 
   let redAlert: boolean | null = null;
-  if (flagged) redAlert = await addRedAlert(spa, client.id, String(record.flag)).catch(() => false);
+  if (flagged) redAlert = await addRedAlert(spa, client.id, String(record.desk_flag)).catch(() => false);
 
   const result: BookResult = { ok: true, demo: false, ...base, appointmentId, flagged, redAlert, clientCreated: client.created };
   await notify(result, record, i.guest).catch(() => null);
