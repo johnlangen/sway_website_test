@@ -218,7 +218,7 @@ export function listenForClicks() {
 }
 
 // ---------------------------------------------------------------- flow steps
-export type OpsFlow = "service" | "aescape" | "remedy_room" | "remedy_lounge" | "membership" | "maven" | "lead" | "gift" | "checkout";
+export type OpsFlow = "service" | "aescape" | "remedy_room" | "remedy_lounge" | "membership" | "maven" | "lead" | "gift" | "checkout" | "bonus";
 
 export function trackStep(flow: OpsFlow, step: string, variant?: string | number, extra?: { error?: string; value?: number }) {
   send({

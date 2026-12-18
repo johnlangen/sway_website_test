@@ -35,6 +35,7 @@ export const FLOWS = [
   "lead", // enter-to-win / waitlist / founding forms
   "gift", // native gift card checkout (lib/giftCards)
   "checkout", // membership checkout page, detail events (app/components/MembershipCheckout.tsx)
+  "bonus", // holiday bonus booked online with its code (/holiday-bonus/book, lib/holidayBonusBooking.ts)
 ] as const;
 export type OpsFlow = (typeof FLOWS)[number];
 

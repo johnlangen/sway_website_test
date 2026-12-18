@@ -9,10 +9,15 @@ export const FLOW_NAMES: Record<string, string> = {
   lead: "Leads (enter-to-win, waitlist, founding)",
   gift: "Gift card checkout",
   checkout: "Membership checkout, detail",
+  bonus: "Holiday bonus booking",
 };
 
 /** Step order per flow, as the guest sees them. Unknown steps are listed after these. */
 export const FLOW_STEPS: Record<string, string[]> = {
+  // Holiday bonus booked online with its code (/holiday-bonus/book/, 12/17/2026). Variant = the spa
+  // slug once the code is known. code-refused carries the reason (not_found, used, on_hold...) as
+  // the error. Server-confirmed bookings: completion flow "bonus", item massage / facial.
+  bonus: ["code", "code-ok", "code-refused", "kind", "time", "details", "confirm", "booking", "done", "book-failed", "demo-done"],
   service: ["welcome", "category", "treatment", "boosts", "time", "account", "name", "confirm", "booking", "done",
     // Larimer appointment waitlist (full day): offered → start → its own account/confirm steps → joined
     "waitlist-offered", "waitlist-start", "wl-account", "wl-name", "wl-confirm", "wl-booking", "waitlisted",
