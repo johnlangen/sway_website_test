@@ -46,7 +46,7 @@ async function notify(b: BookResult, record: BonusRecordRead, g: Guest) {
     `Code: ${record.code} (gift card ${record.gift_card_barcode ?? "?"}, sale ${record.sale_id ?? "?"})`,
     `Booked: ${service}, ${b.when}`,
     `Name given: ${g.firstName} ${g.lastName} · ${g.email} · ${g.phone}`,
-    `Mindbody appointment ${b.appointmentId ?? "(id not returned, check the schedule)"}; red alert on the profile: ${b.redAlert ? "added" : "NOT added, please add it by hand"}.`,
+    `Mindbody appointment ${b.appointmentId ?? "(id not returned, check the schedule)"}; red alert on the profile: ${b.redAlert ? "added" : "NOT added, please add it by hand"}; $0 bonus session applied: ${b.paid ? "yes" : "no, apply it at checkout"}.`,
   ];
   await sendOpsAlertEmail(`Flagged bonus booked: ${b.spa.name}, ${b.when}`, lines, "the website's holiday bonus booking");
   await sendEmail([site.contactEmail], `Heads up: flagged bonus booking, ${b.when}`, lines.join("\n\n"));
@@ -75,11 +75,11 @@ export async function POST(req: Request) {
         label: `Holiday bonus ${BONUS_KIND_LABEL[r.kind]}`,
         ...(r.appointmentId ? { ref: r.appointmentId } : {}),
         value: 0,
-        extra: { start: r.start, flagged: r.flagged, newProfile: r.clientCreated },
+        extra: { start: r.start, flagged: r.flagged, newProfile: r.clientCreated, paid: Boolean(r.paid) },
       }).catch(() => null);
     // The flag is staff-only: a real guest never sees whether their code was flagged
-    const { flagged, redAlert, appointmentId, clientCreated, ...safe } = r;
-    void appointmentId; void clientCreated;
+    const { flagged, redAlert, appointmentId, clientCreated, paid, ...safe } = r;
+    void appointmentId; void clientCreated; void paid;
     return NextResponse.json(r.demo ? { ...safe, flagged, redAlert } : safe);
   } catch (e) {
     if (e instanceof BonusError) {

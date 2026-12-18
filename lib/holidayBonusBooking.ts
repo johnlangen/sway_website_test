@@ -9,8 +9,8 @@
  *   2. The guest's Mindbody profile is found by email, or made.
  *   3. The code is redeemed with the contract's own REDEEM script (status -> used). John: once booked
  *      the code is used, no-shows included. A unique `used_by` marks it as ours.
- *   4. Mindbody: one checkout sells the guest the spa's $0 "Holiday Bonus" pricing option and books
- *      the appointment against it (AppointmentBookingRequests), so it shows as paid at the desk.
+ *   4. Mindbody: a $0 checkout puts the spa's "Holiday Bonus" session on the guest's account, then
+ *      addappointment with ApplyPayment uses it, so the visit shows as paid at the desk.
  *      If Mindbody refuses, the code is put back (RELEASE_SCRIPT, only while used_by is still ours).
  *   5. booked_* fields are added to the code record for Atlas, and a flagged code (field `desk_flag`, e.g.
  *      the Jalan Facial Spa codes) adds a Mindbody red alert to the profile and emails John + the spa.
@@ -42,29 +42,36 @@ type SpaBooking = {
   pricingOption: Record<BonusKind, number | null>;
 };
 
+/** The $0 pricing option's exact name in Mindbody (the same at every spa) */
+export const BONUS_OPTION_NAME: Record<BonusKind, string> = {
+  massage: "Holiday Bonus 2027 | Express Massage",
+  facial: "Holiday Bonus 2027 | Express Facial",
+};
+
 // Express session types read from each site 12/17/2026 (/site/sessiontypes).
-// Pricing options: created in Mindbody 12/17 (see the commit); null until then = the guest is told to call.
+// Pricing options: "Holiday Bonus 2027 | Express Massage/Facial", $0, 1 session, not sold online, 6 months from sale,
+// each tied to its express appointment type only. Created in Mindbody 12/17 (corporate login). null = the guest is told to call.
 export const BONUS_BOOK_SPAS: SpaBooking[] = [
   {
     slug: "denver-larimer",
     siteId: process.env.MINDBODY_SITE_ID || "5739770",
     locationId: 1,
     sessionType: { massage: 2952, facial: 2954 },
-    pricingOption: { massage: null, facial: null },
+    pricingOption: { massage: 103706, facial: 103707 },
   },
   {
     slug: "denver-rino",
     siteId: "5754020",
     locationId: 1,
     sessionType: { massage: 2951, facial: 2952 },
-    pricingOption: { massage: null, facial: null },
+    pricingOption: { massage: 103696, facial: 103697 },
   },
   {
     slug: "denver-central-park",
     siteId: "5754021",
     locationId: 1,
     sessionType: { massage: 2952, facial: 2951 },
-    pricingOption: { massage: null, facial: null },
+    pricingOption: { massage: 103696, facial: 103697 },
   },
 ];
 
@@ -315,6 +322,8 @@ export type BookResult = {
   flagged: boolean;
   redAlert: boolean | null;
   clientCreated: boolean;
+  /** The $0 bonus session was applied to the appointment (false = the desk applies it at checkout) */
+  paid?: boolean;
 };
 
 const REFUSED: Record<string, string> = {
@@ -359,28 +368,61 @@ export async function bookBonus(i: BookInput, notify: (b: BookResult, record: Bo
   const release = () => db(["EVAL", RELEASE_SCRIPT, 1, `bonus:code:${code}`, marker]).catch(() => null);
 
   const notes = `Holiday bonus ${code} (booked online)${flagged ? `. ${record.desk_flag}` : ""}`;
-  let checkout: Awaited<ReturnType<typeof mbPost>>;
+  // Tested on RiNo 12/17 (Bearer Test, appts 4004/4005): AppointmentBookingRequests in the checkout books
+  // the visit but leaves the session unapplied. What works: the $0 session onto the account, then
+  // addappointment with ApplyPayment (the session is used at booking; the desk can still move it).
+  const sessionName = BONUS_OPTION_NAME[kind];
+  const unused = async () =>
+    ((await mbGet(spa, "/client/clientservices", { "request.clientId": client.id, "request.showActiveOnly": "true", "request.limit": "100" })).ClientServices ?? [])
+      .filter((x: Record<string, any>) => x.Name === sessionName && Number(x.Remaining) > 0).length as number;
+  // A session left from an earlier try that didn't book is used again, never sold twice
+  const before = await unused().catch(() => 0);
+  if (!before) {
+    let sale: Awaited<ReturnType<typeof mbPost>>;
+    try {
+      sale = await mbPost(spa, "/sale/checkoutshoppingcart", {
+        ClientId: client.id,
+        Test: false,
+        LocationId: spa.locationId,
+        SendEmail: false,
+        Items: [{ Item: { Type: "Service", Metadata: { Id: option } }, Quantity: 1 }],
+        Payments: [{ Type: "Comp", Metadata: { Amount: 0 } }],
+      }, 45000);
+    } catch {
+      sale = { ok: false, status: 0, data: {} };
+    }
+    if (!sale.ok && !(await unused().catch(() => 0))) {
+      await release();
+      throw new BonusError("refused", `We couldn't book that just now. Please try again, or call ${site.name} at ${site.phone}.`, 502);
+    }
+  }
+  let add: Awaited<ReturnType<typeof mbPost>>;
   try {
-    checkout = await mbPost(spa, "/sale/checkoutshoppingcart", {
+    add = await mbPost(spa, "/appointment/addappointment", {
       ClientId: client.id,
-      Test: false,
+      SessionTypeId: spa.sessionType[kind],
+      StaffId: slot.staffId,
       LocationId: spa.locationId,
+      StartDateTime: start,
+      ApplyPayment: true,
       SendEmail: false,
-      Items: [{ Item: { Type: "Service", Metadata: { Id: option } }, Quantity: 1, AppointmentBookingRequests: [{ StaffId: slot.staffId, LocationId: spa.locationId, SessionTypeId: spa.sessionType[kind], StartDateTime: start, Notes: notes }] }],
-      Payments: [{ Type: "Comp", Metadata: { Amount: 0 } }],
-    }, 45000);
+      Notes: notes,
+    });
   } catch {
     // No answer: it may have booked. The code stays used; a person checks (the route alerts).
     throw new BonusError("uncertain", `We couldn't confirm your booking. Please call ${site.name} at ${site.phone} before booking again.`, 503);
   }
-  if (!checkout.ok) {
+  if (!add.ok) {
+    // The $0 session stays on the account (the next try uses it); the code goes back
     await release();
-    const msg = String(checkout.data?.Error?.Message ?? "");
-    if (/not available|unavailable|conflict|booked/i.test(msg)) throw new BonusError("taken", "That time was just taken. Please pick another.", 409);
+    const msg = String(add.data?.Error?.Message ?? "");
+    if (/not available|unavailable|conflict|booked|scheduled/i.test(msg)) throw new BonusError("taken", "That time was just taken. Please pick another.", 409);
     throw new BonusError("refused", `We couldn't book that just now. Please try again, or call ${site.name} at ${site.phone}.`, 502);
   }
-  const item = checkout.data?.ShoppingCart?.CartItems?.[0];
-  const appointmentId = String(item?.AppointmentIds?.[0] ?? item?.Appointments?.[0]?.Id ?? "") || null;
+  const appointmentId = add.data?.Appointment?.Id ? String(add.data.Appointment.Id) : null;
+  // Paid = the bonus session was used by this booking (the count of unused ones went down)
+  const after = await unused().catch(() => -1);
+  const paid = after >= 0 && after < Math.max(before, 1);
 
   await db([
     "HSET", `bonus:code:${code}`,
@@ -390,12 +432,13 @@ export async function bookBonus(i: BookInput, notify: (b: BookResult, record: Bo
     "booked_start", `${start}${denverOffset(start)}`,
     "booked_service", BONUS_KIND_LABEL[kind],
     "booked_at", utcNow(now),
+    "booked_paid", paid ? "1" : "0",
   ]).catch(() => null);
 
   let redAlert: boolean | null = null;
   if (flagged) redAlert = await addRedAlert(spa, client.id, String(record.desk_flag)).catch(() => false);
 
-  const result: BookResult = { ok: true, demo: false, ...base, appointmentId, flagged, redAlert, clientCreated: client.created };
+  const result: BookResult = { ok: true, demo: false, ...base, appointmentId, flagged, redAlert, clientCreated: client.created, paid };
   await notify(result, record, i.guest).catch(() => null);
   return result;
 }
