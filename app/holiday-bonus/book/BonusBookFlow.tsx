@@ -174,7 +174,7 @@ export default function BonusBookFlow() {
           )}
         </div>
 
-        {checked?.demo && step !== "code" && (
+        {checked?.demo && step !== "code" && step !== "done" && (
           <p role="status" className="mt-6 rounded-2xl bg-[#EBE4D1] px-4 py-3 text-center text-sm">
             Preview with a demo code: you can go through every step, and nothing is booked.
           </p>
