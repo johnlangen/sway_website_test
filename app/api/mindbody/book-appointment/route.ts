@@ -1,7 +1,7 @@
 // /api/mindbody/book-appointment/route.ts
 
 import { NextResponse, after } from "next/server";
-import { recordCompletion } from "@/lib/ops/record";
+import { recordCompletion, visitExtra } from "@/lib/ops/record";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { recordBookingAttribution } from "@/lib/adAttribution";
 import { partnerFromBody, withPartnerNote, partnerExtra } from "@/lib/partner";
@@ -122,13 +122,14 @@ export async function POST(req: Request) {
     // First-party completion ledger (lib/ops): after the response, never affects the booking.
     if (apptId) {
       const st = Number(sessionTypeId);
+      const when = visitExtra(data.Appointment?.StartDateTime ?? startDateTime);
       after(() =>
         recordCompletion(req, {
           flow: st === 96 || st === 97 ? "remedy_room" : "aescape",
           location: "denver-larimer",
           item: st,
           ref: apptId,
-          extra: { gclid: typeof gclid === "string" && !!gclid, brady: st === 2951, ...partnerExtra(partnerTag) },
+          extra: { gclid: typeof gclid === "string" && !!gclid, brady: st === 2951, ...when, ...partnerExtra(partnerTag) },
         })
       );
     }

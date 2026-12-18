@@ -10,7 +10,7 @@
 //   node scripts/ops.mjs --launch [union-market] [--fresh]   # pre-opening memberships health: on sale right now? checkout per plan, entry buttons, flags
 //   node scripts/ops.mjs --clicks /aescape/brady-protocol/   # every click on one page
 //   node scripts/ops.mjs --waitlist --days 90  # Larimer appointment waitlist joins: day/treatment wanted
-//   node scripts/ops.mjs --private-invites --days 30   # private Remedy Room friend invites: sent, shared, opened, accepted (no names)
+//   node scripts/ops.mjs --private-invites --days 30   # private Remedy Room bookings (booked for when) + friend invites (no names)
 //   node scripts/ops.mjs --source chatgpt --days 28   # the pages one source's visits landed on, and what they completed
 //   node scripts/ops.mjs --partner maven --days 28    # the Maven Hotel guest page: offers seen, Book taps per offer, bookings that started there and their menu value
 //   node scripts/ops.mjs --gift "name, email, GIFT-1A2B3C4D or sale number" [--loc denver-larimer] [--day 2026-12-08]
@@ -320,6 +320,14 @@ if (args.includes("--private-invites")) {
   for (const name of ["pick-private", "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed"]) {
     const s = steps.get(name);
     console.log(`  ${name.padEnd(20)} ${String(s?.visitors ?? 0).padStart(5)} visitors  ${String(s?.reports ?? 0).padStart(5)} times`);
+  }
+  // Private bookings (session 97). visit/weekday/days_out are on rows since 12/17/2026; older rows show "?".
+  const booked = r.ledger.filter((row) => row.flow === "remedy_room" && String(row.item) === "97");
+  console.log(`\nprivate bookings (server) ${booked.length}`);
+  for (const row of booked) {
+    const x = row.extra || {};
+    const src = row.first?.source === "test" ? "TEST browser" : row.last ? `${row.last.source}/${row.last.medium}` : "direct";
+    console.log(`  booked ${row.at.slice(0, 16)}  for ${x.visit ? `${x.visit.replace("T", " ")} ${x.weekday}` : "?"}  ${x.days_out ?? "?"}d out  appointment ${row.ref}  ${src}`);
   }
   const rows = r.ledger.filter((row) => row.flow === "lead" && row.item === "rr-private-guest");
   console.log(`\naccepted (server) ${rows.length}`);

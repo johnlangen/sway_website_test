@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { recordCompletion, recordServerError } from "@/lib/ops/record";
+import { recordCompletion, recordServerError, visitExtra } from "@/lib/ops/record";
 import { recordBookingAttribution } from "@/lib/adAttribution";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { getClubBySiteId, type ClubLocation } from "@/lib/clubLocations";
@@ -465,6 +465,7 @@ export async function POST(req: Request) {
           saunas: saunaResults.filter((s) => s.success).length,
           ...(failedSaunas.length ? { saunasFailed: failedSaunas.length } : {}),
           gclid: hasGclid,
+          ...visitExtra(startDateTime),
           ...(guest === "member" || guest === "member-rate" || guest === "guest" ? { guest } : {}),
         },
       })

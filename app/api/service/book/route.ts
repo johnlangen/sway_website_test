@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { recordCompletion } from "@/lib/ops/record";
+import { recordCompletion, visitExtra } from "@/lib/ops/record";
 import { partnerFromBody, withPartnerNote, partnerExtra } from "@/lib/partner";
 import { getClubBySiteId } from "@/lib/clubLocations";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
@@ -323,7 +323,7 @@ export async function POST(req: Request) {
           location: opsLocation,
           item: sessionTypeId,
           ref: mainApptId,
-          extra: { boosts: Array.isArray(addOnIds) ? addOnIds.length : 0, gclid: typeof gclid === "string" && !!gclid, ...partnerExtra(partnerTag) },
+          extra: { boosts: Array.isArray(addOnIds) ? addOnIds.length : 0, gclid: typeof gclid === "string" && !!gclid, ...visitExtra(mainData.Appointment?.StartDateTime ?? startDateTime), ...partnerExtra(partnerTag) },
         })
       );
     }

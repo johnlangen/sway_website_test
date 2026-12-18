@@ -277,3 +277,20 @@ export async function recordAlert(kind: string, subject: string, lines: string[]
     p.ltrim(`${OPS_PREFIX}alerts`, 0, 199);
   });
 }
+
+/**
+ * When the guest booked FOR, for a completion's extra (12/17/2026, John: "i asked you to track").
+ * start = Mindbody's spa-local wall time ("2026-12-31T14:00:00"). Gives visit "2026-12-31T14:00",
+ * weekday "Thu", days_out from today in Denver. Empty if start is missing or unreadable.
+ */
+export function visitExtra(start: unknown): { visit?: string; weekday?: string; days_out?: number } {
+  const visit = typeof start === "string" ? start.slice(0, 16) : "";
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(visit)) return {};
+  const day = new Date(`${visit.slice(0, 10)}T12:00:00Z`);
+  const today = new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" })}T12:00:00Z`);
+  return {
+    visit,
+    weekday: day.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    days_out: Math.round((day.getTime() - today.getTime()) / 86400000),
+  };
+}
