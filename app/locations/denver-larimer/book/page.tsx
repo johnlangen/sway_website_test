@@ -858,6 +858,19 @@ export default function NewBookingFlow() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fallbackDay, selectedDate, selectedTreatment?.id, openSlotKey]);
 
+  // Tracking (12/21/2026): "aescape-fallback-shown" once per day looked at when the Aescape times
+  // card is on screen (variant = category); the tap is "aescape-fallback-tap". The link carries
+  // &from=fallback so the Aescape flow records "from-fallback" and "fallback-booked" (done screen).
+  const fallbackShownRef = useRef<Set<string>>(new Set());
+  const fallbackCardVisible = !!aescapeFallback && !aescapeFallback.failed && aescapeFallback.times.length > 0 && !loading && (displayedSlots.length === 0 || !selectedSlot);
+  useEffect(() => {
+    if (!fallbackCardVisible || !aescapeFallback) return;
+    const key = `${category}:${aescapeFallback.date}`;
+    if (fallbackShownRef.current.has(key)) return;
+    fallbackShownRef.current.add(key);
+    trackStep("service", "aescape-fallback-shown", category);
+  }, [fallbackCardVisible, aescapeFallback, category]);
+
   const fallbackDayLabel =
     selectedDate === formatISO(today)
       ? "today"
@@ -886,9 +899,9 @@ export default function NewBookingFlow() {
         {aescapeFallback.times.map((t) => (
           <Link
             key={t.at}
-            href={`/locations/denver-larimer/book-aescape/?session=${aescapeFallback.session}&date=${aescapeFallback.date}&at=${t.at}&go=1`}
+            href={`/locations/denver-larimer/book-aescape/?session=${aescapeFallback.session}&date=${aescapeFallback.date}&at=${t.at}&go=1&from=fallback`}
             data-track={`aescape_fallback ${t.at}`}
-            onClick={() => trackCrossSell(category, "aescape_fallback")}
+            onClick={() => { trackCrossSell(category, "aescape_fallback"); trackStep("service", "aescape-fallback-tap", category); }}
             className="rounded-xl bg-white py-3 text-center text-sm font-semibold text-[#113D33] shadow-sm hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-[#113D33]/40"
           >
             {t.label}

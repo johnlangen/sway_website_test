@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useFlowTrack, useBookingDetail } from "@/lib/ops/client";
+import { useFlowTrack, useBookingDetail, trackStep } from "@/lib/ops/client";
 import EmailSuggestion, { useEmailSuggestion } from "@/app/components/EmailSuggestion";
 import { useWeekAvailability, weekIsoDays, toDayAvailability } from "@/lib/useWeekAvailability";
 import { weekMonthLabel, monthAbbr, fullDayLabel } from "@/lib/weekLabel";
@@ -435,6 +435,7 @@ export default function BookAescapePage() {
   // "Did you mean ...@gmail.com?" under the email field
   const emailCheck = useEmailSuggestion(email, "aescape", "booking");
   const [step, setStep] = useState<Step>("select");
+  const fromFallbackRef = useRef(false);
 
   // Deep links that preselect a session, day and time and open on the time step:
   //   ?session=express&date=YYYY-MM-DD&at=HH:MM   massage confirmation's warm-up card
@@ -451,6 +452,11 @@ export default function BookAescapePage() {
     const LINKED: Record<string, (typeof AESCAPE_OPTIONS)[number]["id"]> = { express: EXPRESS_SESSION_ID, "30": 92, "45": 94, "60": 93 };
     const linked = LINKED[params.get("session") || ""];
     if (!linked) return;
+    // Sent here by the Aescape times card on a full massage/facial day (/book, 12/21/2026 tracking).
+    if (params.get("from") === "fallback") {
+      fromFallbackRef.current = true;
+      trackStep("aescape", "from-fallback", linked);
+    }
     setSessionTypeId(linked);
     const date = params.get("date");
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -998,6 +1004,14 @@ export default function BookAescapePage() {
     continueFromTime();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, selectedTime, memberCheckDone, email]);
+
+  // Booked after arriving from the /book Aescape times card (pairs with "from-fallback").
+  useEffect(() => {
+    if (step === "done" && fromFallbackRef.current) {
+      fromFallbackRef.current = false;
+      trackStep("aescape", "fallback-booked", sessionTypeId);
+    }
+  }, [step, sessionTypeId]);
 
   // First-party funnel (lib/ops): each step + the session picked (2951 = Brady) + errors + value.
   useFlowTrack("aescape", step, sessionTypeId, error, parseInt(String(selectedOption.price).replace(/\D/g, ""), 10) || 0);

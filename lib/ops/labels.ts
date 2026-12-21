@@ -22,13 +22,18 @@ export const FLOW_STEPS: Record<string, string[]> = {
     // Larimer appointment waitlist (full day): offered → start → its own account/confirm steps → joined
     "waitlist-offered", "waitlist-start", "wl-account", "wl-name", "wl-confirm", "wl-booking", "waitlisted",
     // "Become a member" taps inside booking, then the detail events (lib/ops/client.ts useBookingDetail)
-    "join-welcome", "join-click", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back"],
+    "join-welcome", "join-click", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back",
+    // Aescape times card on a full or thin day (12/21/2026): shown (once per day looked at) and tapped, variant = category
+    "aescape-fallback-shown", "aescape-fallback-tap"],
   aescape: ["select", "time", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back",
     // The /aescape page (app/components/AescapeContent.tsx, rebuilt 12/11/2026), never part of the
     // booking funnel above: page-<chapter> = that chapter scrolled into view (how, visit, sessions,
     // membership, questions), page-scene (variant map / move / feel) / page-pressure / page-replay =
     // the interactive drawing, page-moment (variant arrive / choose / unwind / return) = Your visit.
-    "page-how", "page-visit", "page-sessions", "page-membership", "page-questions", "page-scene", "page-pressure", "page-replay", "page-moment"],
+    "page-how", "page-visit", "page-sessions", "page-membership", "page-questions", "page-scene", "page-pressure", "page-replay", "page-moment",
+    // Arrived from the Aescape times card on a full massage/facial day (/book), then reached the
+    // done screen (12/21/2026). Pairs with service "aescape-fallback-shown" / "aescape-fallback-tap".
+    "from-fallback", "fallback-booked"],
   remedy_room: ["select", "email", "name", "card", "confirm", "booking", "done", "guest-new", "card-needed", "member-found", "member-missing", "accounts", "card-on-file", "card-new", "book-failed", "back",
     // Shared vs Private chooser on the time step (12/16/2026): private-shown = the chooser was on
     // screen (once a page view), pick-private / pick-shared = tapped that option. Private bookings'
