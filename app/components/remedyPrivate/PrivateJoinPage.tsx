@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { SwayCurve } from "@/app/components/SwayCurve";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
@@ -63,8 +62,16 @@ export default function PrivateJoinPage() {
     io.observe(el);
     return () => io.disconnect();
   }, [view?.state, done]);
+  // 12/21: the bar shows on computers too (Marty's small laptop hid the form). variant = phone/computer.
+  const device = () => (typeof window !== "undefined" && window.innerWidth < 640 ? "phone" : "computer");
+  const barShownRef = useRef(false);
+  useEffect(() => {
+    if (submitVisible || done || view?.state !== "open" || barShownRef.current) return;
+    barShownRef.current = true;
+    trackStep("remedy_room", "invite-bar-shown", device());
+  }, [submitVisible, done, view?.state]);
   const goToForm = () => {
-    trackStep("remedy_room", "invite-accept-bar");
+    trackStep("remedy_room", "invite-accept-bar", device());
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     const inputs = Array.from(formRef.current?.querySelectorAll<HTMLInputElement>("input:not([type=checkbox])") ?? []);
     (inputs.find((i) => !i.value) ?? inputs[0])?.focus({ preventScroll: true });
@@ -189,13 +196,15 @@ export default function PrivateJoinPage() {
         {view?.state === "open" && (
           <>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
+            {!done && (
+              <p className="mt-2 text-base leading-relaxed text-[#113D33]/85">
+                One step left: add your name below and tap <span className="font-semibold">Accept invite</span> so the front desk knows you&apos;re coming.
+              </p>
+            )}
             {done ? (
               youreIn(done)
             ) : (
               <>
-                <div className="relative mt-6 hidden h-40 w-full overflow-hidden rounded-2xl sm:block">
-                  <Image src="/assets/remedy-room3.jpg" alt="The Remedy Room at Sway Larimer" fill sizes="(max-width: 480px) 100vw, 448px" className="object-cover" priority />
-                </div>
                 <div className="mt-4 rounded-2xl bg-[#113D33] p-4 text-left text-white sm:p-5">
                   <p className="text-lg font-semibold">{when}</p>
                   <p className="mt-1 text-sm text-white/85">
@@ -205,7 +214,7 @@ export default function PrivateJoinPage() {
                 </div>
 
                 <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-4 scroll-mt-24 space-y-3 sm:mt-5`}>
-                  <h2 className="text-xl font-semibold">Accept the invite</h2>
+                  <h2 className="text-xl font-semibold">Add your name to accept</h2>
                   <p className="text-sm leading-relaxed text-[#113D33]/80">
                     You&apos;re {host === "Your friend" ? "their" : `${host}'s`} guest, at no extra charge. Your details go on the booking so the front desk knows you&apos;re coming. No card needed.
                   </p>
@@ -265,15 +274,17 @@ export default function PrivateJoinPage() {
                   </button>
                 </form>
                 {!submitVisible && (
-                  <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#113D33]/10 bg-[#F7F4E9]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+                  <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#113D33]/10 bg-[#F7F4E9]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+                    <div className="mx-auto max-w-md">
                     <button
                       type="button"
                       data-track="rr-join-accept-bar"
                       onClick={goToForm}
                       className="w-full rounded-full bg-[#113D33] py-3.5 text-base font-semibold text-white"
                     >
-                      Accept invite
+                      Add your name to accept
                     </button>
+                    </div>
                   </div>
                 )}
               </>

@@ -50,7 +50,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "invite-shown", "invite-sent", "invite-link-shared", "invite-opened", "invite-accepted", "invite-failed",
     // invite-accept-bar = the friend tapped the bottom "Accept invite" bar (shown on phones until the
     // form's own button is on screen; 12/16/2026). invite-link-shared also has variant copy-button.
-    "invite-accept-bar"],
+    "invite-accept-bar",
+    // 12/21/2026: the bar shows on computers too; invite-bar-shown = the form's button was off screen
+    // so the bar appeared (once a visit), variant phone/computer (invite-accept-bar carries it too).
+    "invite-bar-shown"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
   // late-call-shown / late-call-tap = the "closer to closing? call us" line under the times (variant = club)
