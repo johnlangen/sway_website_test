@@ -1,12 +1,15 @@
 import Image from "next/image";
 import { SwayCurve } from "../components/SwayCurve";
 import { HIRING_SITE, type OpenJob } from "@/lib/careers";
+import JobsList from "./JobsList";
 
 /**
  * Careers, laid out like the Spavia site's careers page (John 10/29: "make it much more like the
  * spavia. we actually have 3 locations now. more coming soon") in Sway's colors and type. Nothing
  * here says what we're hiring for: openings come live from Discovered (lib/careers.ts), which
  * covers all three Denver-area locations, and the buttons link out to it (John 10/29).
+ * 12/23: View open positions (hero + closing band) scrolls to #open-roles instead of leaving for
+ * Discovered; the list has title/location filters (JobsList). Pay and details live on each Apply link.
  */
 const WHY = [
   { title: "Competitive compensation", body: "Pay per treatment, more for advanced work, plus gratuity, bonuses, commissions and membership earnings." },
@@ -39,15 +42,15 @@ export default function CareersContent({ jobs }: { jobs: OpenJob[] | null }) {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
-                href={HIRING_SITE}
-                target="_blank"
-                rel="noopener noreferrer"
+                href="#open-roles"
+                data-track="careers-hero-open-roles"
                 className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#D7E5DD] px-8 py-3 text-sm font-semibold uppercase tracking-[0.15em] text-[#113D33] transition hover:bg-white"
               >
-                View open positions<span className="sr-only"> (opens in new tab)</span>
+                View open positions
               </a>
               <a
                 href="#why-sway"
+                data-track="careers-hero-why"
                 className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/40 px-8 py-3 text-sm font-semibold uppercase tracking-[0.15em] text-white transition hover:border-white hover:bg-white/10"
               >
                 Why you&apos;ll love Sway
@@ -72,32 +75,13 @@ export default function CareersContent({ jobs }: { jobs: OpenJob[] | null }) {
           </div>
           <div>
             {jobs && jobs.length > 0 ? (
-              <ul className="space-y-3">
-                {jobs.map((j) => (
-                  <li
-                    key={j.id}
-                    className="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)] sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <p className="text-xl font-semibold">{j.title}</p>
-                      <p className="mt-1 text-sm text-[#113D33]/75">Sway · Denver-area locations</p>
-                    </div>
-                    <a
-                      href={j.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#113D33] px-7 py-3 font-semibold text-white transition hover:bg-[#0c2a23]"
-                    >
-                      Apply<span className="sr-only"> for {j.title} (opens in new tab)</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <JobsList jobs={jobs} />
             ) : (
               <div className="rounded-2xl bg-white p-6 shadow-[0_10px_30px_-15px_rgba(17,61,51,0.18)]">
                 <p className="leading-relaxed">See every current opening at our Denver-area locations on our hiring site.</p>
                 <a
                   href={HIRING_SITE}
+                  data-track="careers-fallback-hiring-site"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-5 inline-flex min-h-12 items-center justify-center rounded-full bg-[#113D33] px-7 py-3 font-semibold text-white transition hover:bg-[#0c2a23]"
@@ -153,12 +137,11 @@ export default function CareersContent({ jobs }: { jobs: OpenJob[] | null }) {
           <h2 className="mt-5 text-4xl font-semibold leading-tight tracking-tight md:text-6xl">Ready to join the team?</h2>
           <p className="mt-5 max-w-lg text-lg text-white/85">Browse current openings at our Denver-area locations and apply today.</p>
           <a
-            href={HIRING_SITE}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#open-roles"
+            data-track="careers-closing-open-roles"
             className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-[#D7E5DD] px-8 py-3 text-sm font-semibold uppercase tracking-[0.15em] text-[#113D33] transition hover:bg-white"
           >
-            View open positions<span className="sr-only"> (opens in new tab)</span>
+            View open positions
           </a>
         </div>
       </section>
