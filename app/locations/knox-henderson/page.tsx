@@ -10,11 +10,14 @@ import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 //
 // Founding memberships are on sale on the site since 12/28/2026 (lib/launchSites.ts salesOpen).
 // While true, this page leads with joining and the waitlist becomes the quiet second option, as at
-// Union Market. With it false, it reads as a waitlist page again. No Aescape here (not confirmed).
+// Union Market. With it false, it reads as a waitlist page again.
 const LAUNCH = LAUNCH_SITES["knox-henderson"];
 const FOUNDING = LAUNCH.founding;
 // The Remedy Room membership sold before opening: a regular membership, not founding.
 const REMEDY = LAUNCH.remedyRoom ?? null;
+// The Aescape membership sold before opening (since 12/28/2026, Danette: "Staci will be bringing in
+// Aescape"): two 60-minute robot massage sessions a month at the founding price.
+const AESCAPE = LAUNCH.aescape ?? null;
 const REMEDY_HREF = "/locations/knox-henderson/founding-membership/join/?tier=remedy&from=membership";
 const ON_SALE = FOUNDING.salesOpen;
 const LEAD = FOUNDING.tiers.essential;
@@ -27,9 +30,15 @@ const cfg: LaunchPageConfig = {
   eyebrowPlace: "Dallas, TX",
   whereLine: "2323 Henderson Ave, Dallas, TX 75206",
   heroLine: ON_SALE
-    ? "Massage, facials and the Remedy Room are coming to Knox/Henderson. Founding memberships are open now, ahead of opening day."
-    : "Massage, facials and the Remedy Room are coming to Knox/Henderson. Join the waitlist to hear first.",
-  intro: (
+    ? `Massage, facials, the Remedy Room${AESCAPE ? " and Aescape robot massage" : ""} are coming to Knox/Henderson. Founding memberships are open now, ahead of opening day.`
+    : `Massage, facials, the Remedy Room${AESCAPE ? " and Aescape robot massage" : ""} are coming to Knox/Henderson. Join the waitlist to hear first.`,
+  intro: AESCAPE ? (
+    <>
+      <strong>Sway Knox/Henderson</strong> is bringing our award-winning wellness experience to the Knox/Henderson neighborhood. Expect targeted facials, deeply
+      effective massage, the <strong>Remedy Room</strong> recovery circuit with sauna, cold plunge, LED light therapy, and lymphatic drainage compression
+      boots, and <strong>Aescape</strong> robot massage.
+    </>
+  ) : (
     <>
       <strong>Sway Knox/Henderson</strong> is bringing our award-winning wellness experience to the Knox/Henderson neighborhood. Expect targeted facials, deeply
       effective massage, and the <strong>Remedy Room</strong> recovery circuit with sauna, cold plunge, LED light therapy, and lymphatic drainage compression
@@ -57,6 +66,7 @@ const cfg: LaunchPageConfig = {
   // The "Choose your membership" cards (founding + Remedy Room), as at Union Market. Each opens the
   // founding page on that membership.
   picker: ON_SALE ? launchMembershipPicks(LAUNCH, "/locations/knox-henderson") : undefined,
+  aescape: AESCAPE ? { sessionMinutes: AESCAPE.sessionMinutes } : undefined,
   remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/knox-henderson/founding-membership",
   timeline: ON_SALE
@@ -103,7 +113,7 @@ const cfg: LaunchPageConfig = {
     },
     {
       q: "What treatments will Sway Knox/Henderson offer?",
-      a: "Sway Knox/Henderson will offer the full Sway experience: massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), targeted facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), and the Remedy Room recovery circuit (sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots).",
+      a: `Sway Knox/Henderson will offer the full Sway experience: massage therapy (Signature, Deep Tissue, Sports, Salt Stone, Lymphatic Drainage), targeted facials (Pore Perfection, Forever Young, Glow Getter, Vitamin C), and the Remedy Room recovery circuit (sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots)${AESCAPE ? ", and Aescape, the AI-powered robot massage" : ""}.`,
     },
     {
       q: "Does Sway Knox/Henderson have a sauna and cold plunge?",
@@ -112,7 +122,7 @@ const cfg: LaunchPageConfig = {
     {
       q: "How much are Sway Knox/Henderson memberships?",
       a: ON_SALE
-        ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}`
+        ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}${AESCAPE ? ` The Aescape membership is open now as well: ${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute robot massage sessions a month for $${AESCAPE.price}, the founding price.` : ""}`
         : "Three membership tiers will be available: Essential (signature treatments), Premier (enhanced treatments and extended durations), and Ultimate (technology-infused treatments and extended durations), plus a Remedy Room membership for recovery circuit access. Founding member pricing will be announced before we open. Join the waitlist to be notified.",
     },
     ON_SALE

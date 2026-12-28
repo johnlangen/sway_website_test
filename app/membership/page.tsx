@@ -134,6 +134,7 @@ const locations: HubLocation[] = [
       ? [
           `Founding memberships are open now: $${KH.founding.tiers.essential.price}, $${KH.founding.tiers.premier.price} or $${KH.founding.tiers.ultimate.price} a month, for the first ${KH.founding.cap} members.`,
           ...(KH.remedyRoom ? [`Remedy Room membership: ${KH.remedyRoom.visits} visits a month for $${KH.remedyRoom.price}.`] : []),
+          ...(KH.aescape ? [`Aescape membership: ${KH.aescape.sessions === 2 ? "two" : KH.aescape.sessions} ${KH.aescape.sessionMinutes}-minute sessions a month for $${KH.aescape.price}.`] : []),
         ]
       : ["Opening in Dallas. Reserve a founding membership spot for founding pricing and first access."],
     links: [{ href: "/locations/knox-henderson/founding-membership", label: "Knox/Henderson founding membership", track: "hub-loc-knox-henderson" }],
@@ -295,7 +296,11 @@ export default function MembershipHubPage() {
                   : UM.remedyRoom && UM.founding.salesOpen
                     ? " The Remedy Room membership is also open at Sway Union Market ahead of its opening."
                     : ""}
-                {KH.founding.salesOpen && KH.remedyRoom ? " The Remedy Room membership is open at Sway Knox/Henderson ahead of its opening too." : ""}
+                {KH.founding.salesOpen && KH.remedyRoom && KH.aescape
+                  ? " Both are open at Sway Knox/Henderson ahead of its opening too."
+                  : KH.founding.salesOpen && KH.remedyRoom
+                    ? " The Remedy Room membership is open at Sway Knox/Henderson ahead of its opening too."
+                    : ""}
               </p>
             </div>
           </div>

@@ -354,7 +354,10 @@ const siteLabel = (site: LaunchSite, label: string) => label.replace(/^um-/, `${
 
 export function launchClicks(site: LaunchSite, perDay: LaunchDay[]): LaunchClickRow[] {
   // A spa that sells no Aescape membership has no Aescape buttons: leave those rows out.
-  const points = site.aescape ? ENTRY_POINTS : ENTRY_POINTS.filter((e) => !/aescape/.test(e.label));
+  // The /aescape/ page's line links to Union Market only, so its row belongs to Union Market.
+  const points = (site.aescape ? ENTRY_POINTS : ENTRY_POINTS.filter((e) => !/aescape/.test(e.label))).filter(
+    (e) => e.page !== "/aescape/" || site.key === "union-market"
+  );
   return points.map((p) => {
     const e = { ...p, label: siteLabel(site, p.label), what: site.key === "union-market" ? p.what : p.what.replace(/Union Market/g, site.place) };
     const page = entryPage(site, e.page);

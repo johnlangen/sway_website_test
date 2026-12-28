@@ -155,9 +155,14 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
     // remedy room"): the regular contract, set in Mindbody on 12/28/2026 to start 2027-02-12 with the
     // founding ones. $49 = "The Remedy Room Experience | 40 min" there. AT OPENING the owner switches
     // 102 back to "on the sale date"; from `opens` on, the site sells it that way (lib/launchFounding.ts).
-    // NO Aescape here: John 12/28, not unless the owner has said yes (Mindbody already lists Aescape
-    // services there; Emily's 12/10 email names Staci among the planned Aescape spas, unconfirmed).
     remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "2027-02-12" },
+    // Contract 120 "Aescape Premier Membership 2 sessions x 60 min $99": Danette 12/28/2026, "Staci
+    // will be bringing in Aescape". Set in Mindbody 12/28 to sold online + start 2027-02-12, with the
+    // agreement terms copied from Union Market's contract 120 (two 60-minute sessions a month, no
+    // rollover, three-month minimum); same pricing option (102338) as Union Market. $139 = "Aescape
+    // Massage | 60 min" in Knox/Henderson's Mindbody on 12/28 (January repricing may lower it; update
+    // `visit` when Mindbody changes). AT OPENING the owner switches 120 back to "on the sale date".
+    aescape: { contractId: 120, price: 99, sessions: 2, sessionMinutes: 60, visit: 139, opens: "2027-02-12" },
   },
 };
 
