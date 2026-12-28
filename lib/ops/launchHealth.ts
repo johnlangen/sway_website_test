@@ -344,8 +344,19 @@ export function launchWindows(
 /** The two alerts the purchase route raises when it refuses a launch-site sale. */
 export const isRefusalAlert = (site: LaunchSite, kind: string) => kind === `founding-contract:${site.key}` || kind === `founding-total:${site.key}`;
 
+/**
+ * Each launch site's own data-track prefix. ENTRY_POINTS is written with Union Market's "um-"; a
+ * site's buttons carry its own (Knox/Henderson "kh-", since 12/28/2026). Labels without it
+ * (founding-tier-*, remedy-section-*) are shared by every site.
+ */
+const TRACK_PREFIX: Record<string, string> = { "union-market": "um", "knox-henderson": "kh" };
+const siteLabel = (site: LaunchSite, label: string) => label.replace(/^um-/, `${TRACK_PREFIX[site.key] ?? "um"}-`);
+
 export function launchClicks(site: LaunchSite, perDay: LaunchDay[]): LaunchClickRow[] {
-  return ENTRY_POINTS.map((e) => {
+  // A spa that sells no Aescape membership has no Aescape buttons: leave those rows out.
+  const points = site.aescape ? ENTRY_POINTS : ENTRY_POINTS.filter((e) => !/aescape/.test(e.label));
+  return points.map((p) => {
+    const e = { ...p, label: siteLabel(site, p.label), what: site.key === "union-market" ? p.what : p.what.replace(/Union Market/g, site.place) };
     const page = entryPage(site, e.page);
     const counts = LAUNCH_HEALTH_WINDOWS.map((days) =>
       perDay.slice(-days).reduce((n, d) => {

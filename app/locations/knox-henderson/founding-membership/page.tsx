@@ -9,8 +9,6 @@ import {
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import Image from "next/image";
-import InstagramCallout from "@/app/components/InstagramCallout";
-import GiveawayBanner from "@/app/components/GiveawayBanner";
 import {
   Check,
   ChevronDown,
@@ -19,8 +17,56 @@ import {
   Clock,
   Sparkles,
   ArrowDown,
+  ArrowUp,
   Trophy,
 } from "lucide-react";
+import GiveawayBanner from "@/app/components/GiveawayBanner";
+import InstagramCallout from "@/app/components/InstagramCallout";
+import FoundingLiveTiers, { type LiveFoundingPlan } from "@/app/components/FoundingLiveTiers";
+import { RemedyRoomSection, type RemedyRoomLive } from "@/app/components/LaunchRemedyOffer";
+import { AescapeSection, type AescapeLive } from "@/app/components/LaunchAescapeOffer";
+import LaunchMembershipPicker, { LaunchMembershipSwitcher, SITE_HEADER_PX, launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
+import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
+
+// Founding memberships are sold on the site once this is true (lib/launchSites.ts) AND the live
+// check below says the checkout is ready. Until then this page takes interest only, as before.
+const LAUNCH = LAUNCH_SITES["knox-henderson"];
+const SALES_OPEN = LAUNCH.founding.salesOpen;
+const FALLBACK_PLANS: LiveFoundingPlan[] = LAUNCH_TIER_KEYS.map((tier) => ({
+  tier,
+  price: LAUNCH.founding.tiers[tier].price,
+  available: true,
+  startLabel: null,
+  fixedStart: false,
+  nextChargeLabel: null,
+}));
+// What the founding rate is worth, in one line: a single visit vs the founding month.
+// The Remedy Room membership sold before opening (not founding): its own section below the tiers.
+const REMEDY = LAUNCH.remedyRoom ?? null;
+// The Aescape membership sold before opening (since 12/15/2026): its own section under the Remedy Room one.
+const AESCAPE = LAUNCH.aescape ?? null;
+// The "Choose your membership" cards under the hero (buttons here: the chosen one shows below them).
+const PICKS = launchMembershipPicks(LAUNCH);
+type Family = "spa" | "aescape" | "remedy";
+/** Bring an element's top to just under the site header. Older Safari rejects "instant": it then scrolls the default way. */
+function scrollToEl(el: Element | null, behavior: ScrollBehavior) {
+  if (!el) return;
+  try {
+    el.scrollIntoView({ behavior, block: "start" });
+  } catch {
+    el.scrollIntoView();
+  }
+}
+// Links that open the page on one membership (the location page's cards, the checkout's back link, /aescape/)
+const HASH_FAMILY: Record<string, Family | undefined> = {
+  "#founding-rates": "spa",
+  "#aescape": AESCAPE ? "aescape" : undefined,
+  "#remedy-room": REMEDY ? "remedy" : undefined,
+};
+// The chosen membership fades out for this long before the next one fades in
+const SWAP_MS = 220;
+const LEAD = LAUNCH.founding.tiers.essential;
+const LEAD_SAVING = LEAD.visit !== undefined ? LEAD.visit - LEAD.price : null;
 
 /* ------------------------------------------------------------------
    ANIMATED COUNTER HOOK
@@ -67,7 +113,7 @@ const memberships = [
     benefits: [
       "4 monthly Remedy Room visits",
       "Additional visits just $25 each",
-      "Discounted facials & massages",
+      "Member-priced facials & massages",
       "50% off all boosts",
     ],
     foundingPerks: [
@@ -205,6 +251,19 @@ const treatments = [
   },
 ];
 
+// Aescape is coming to this spa (lib/launchSites.ts `aescape`): a fourth card in "The Full Sway Experience".
+const aescapeTreatment = {
+  image: "/assets/aescapeblog6.jpg",
+  title: "Aescape",
+  tagline: "Robot Massage",
+  items: [
+    { name: "Body mapping", time: "before the first touch" },
+    { name: "Two robotic arms", time: "AI-guided" },
+    { name: "Pressure, focus and music", time: "you choose" },
+    { name: "Member sessions", time: "60 min" },
+  ],
+};
+
 const faqs = [
   {
     question: "When does Sway Knox/Henderson open?",
@@ -271,13 +330,23 @@ const schema = {
         "Founding member membership for Sway Knox/Henderson wellness spa in Dallas with exclusive pricing.",
       image: "/assets/OG/og-join-the-club.jpg",
       brand: { "@type": "Brand", name: "Sway Wellness Spa" },
-      offers: {
-        "@type": "Offer",
-        url: "https://swaywellnessspa.com/locations/knox-henderson/founding-membership/",
-        availability: "https://schema.org/PreOrder",
-        priceCurrency: "USD",
-        price: "0",
-      },
+      offers: SALES_OPEN
+        ? {
+            "@type": "AggregateOffer",
+            url: "https://swaywellnessspa.com/locations/knox-henderson/founding-membership/",
+            availability: "https://schema.org/PreOrder",
+            priceCurrency: "USD",
+            lowPrice: String(LAUNCH.founding.tiers.essential.price),
+            highPrice: String(LAUNCH.founding.tiers.ultimate.price),
+            offerCount: 3,
+          }
+        : {
+            "@type": "Offer",
+            url: "https://swaywellnessspa.com/locations/knox-henderson/founding-membership/",
+            availability: "https://schema.org/PreOrder",
+            priceCurrency: "USD",
+            price: "0",
+          },
     },
   ],
 };
@@ -328,6 +397,182 @@ export default function DallasFoundingMembershipPage() {
     null
   );
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+
+  // Live founding plans (price, start date, whether the checkout can sell right now)
+  // The offer renders at once from the page's own prices (FALLBACK_PLANS), then takes the live
+  // answer. Only a live "not ready" closes it; the checkout page re-checks either way.
+  const [livePlans, setLivePlans] = useState<LiveFoundingPlan[] | null>(null);
+  const [liveClosed, setLiveClosed] = useState(false);
+  const [liveRemedy, setLiveRemedy] = useState<RemedyRoomLive | null>(null);
+  const [liveAescape, setLiveAescape] = useState<AescapeLive | null>(null);
+  // "Choose your membership": the three photo cards, and under them one zone (#membership-panel)
+  // that shows the chosen membership.
+  //
+  // Where a choice lands (John 12/15/2026: "when i click on a membership the view is horrible. it
+  // is like cut in half. it doesnt scroll all the way down same with desktop"): the zone's top goes
+  // exactly under the site header, every time. Its first row is the sticky pills (the same three
+  // choices), then the membership's heading. The cards are fully above, never sliced.
+  // What cut them in half before: the zone had an 80px scroll margin (96px on desktop) on top of the
+  // site-wide 90px scroll padding (editorial.css), so the page stopped 170px (186px) short and the
+  // cards' lower halves showed under the 72px header. The founding page now sets the scroll padding
+  // to the header's height (editorial.css, html:has(#membership-panel)) and adds no margin of its own.
+  //
+  // `family` is the choice (cards and pills show it at once); `shown` is the panel on screen, which
+  // follows after a short fade. All three panels stay mounted once the page has loaded, so their
+  // photos are already there when chosen (no photo popping in half-loaded).
+  const [family, setFamily] = useState<Family>("spa");
+  const [shown, setShown] = useState<Family>("spa");
+  const [fading, setFading] = useState(false);
+  const [warm, setWarm] = useState(false);
+  const [switcherOn, setSwitcherOn] = useState(false);
+  const shownRef = useRef<Family>("spa");
+  const fadingRef = useRef(false);
+  const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const landOnPanel = (behavior: ScrollBehavior) => scrollToEl(document.getElementById("membership-panel"), behavior);
+  /**
+   * Show a membership and land on it. "tap": a card or pill. "arrive": a link with #aescape,
+   * #remedy-room or #founding-rates (no animation: the page opens already there).
+   */
+  const showFamily = (k: Family, how: "tap" | "arrive") => {
+    setFamily(k);
+    if (swapTimer.current) clearTimeout(swapTimer.current);
+    const swap = () => {
+      shownRef.current = k;
+      fadingRef.current = false;
+      setShown(k);
+      setFading(false);
+    };
+    const panel = document.getElementById("membership-panel");
+    if (!panel) return swap();
+    if (how === "arrive" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      swap();
+      // After the swap has rendered, so the page is measured with the right panel in it
+      requestAnimationFrame(() => landOnPanel("instant"));
+      return;
+    }
+    // Below the landing spot (a card was tapped): glide down to it while the panels change.
+    // Already past it (a pill was tapped mid-panel): change panels first, and jump back to the top
+    // of the zone while nothing is showing, so the page never scrolls through a panel that is leaving.
+    const past = panel.getBoundingClientRect().top < SITE_HEADER_PX - 2;
+    if (!past) landOnPanel("smooth");
+    if (k === shownRef.current && !fadingRef.current) {
+      if (past) landOnPanel("smooth");
+      return;
+    }
+    fadingRef.current = true;
+    setFading(true);
+    swapTimer.current = setTimeout(() => {
+      if (past) landOnPanel("instant");
+      swap();
+      // A scroll that was still gliding when the pill was tapped can finish after the jump and
+      // leave the zone a pixel or two off (measured in WebKit): put it back once the swap has painted.
+      if (past)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const top = document.getElementById("membership-panel")?.getBoundingClientRect().top;
+            if (top !== undefined && Math.abs(top - SITE_HEADER_PX) > 0.5 && Math.abs(top - SITE_HEADER_PX) < 40) landOnPanel("instant");
+          }),
+        );
+    }, SWAP_MS);
+  };
+  useEffect(() => () => void (swapTimer.current && clearTimeout(swapTimer.current)), []);
+  // Arriving by link, or the hash changing on the page
+  useEffect(() => {
+    const apply = () => {
+      const k = HASH_FAMILY[window.location.hash];
+      if (!k) return false;
+      showFamily(k, "arrive");
+      return true;
+    };
+    window.addEventListener("hashchange", apply);
+    if (apply()) {
+      // The page above the zone can still settle after the first paint (web fonts, the hero).
+      // Land again once it has, unless the guest has already started scrolling.
+      let touched = false;
+      const touch = () => (touched = true);
+      const again = () => {
+        if (!touched) landOnPanel("instant");
+      };
+      for (const ev of ["wheel", "touchstart", "keydown"] as const) window.addEventListener(ev, touch, { passive: true, once: true });
+      document.fonts?.ready.then(again).catch(() => {});
+      if (document.readyState !== "complete") window.addEventListener("load", again, { once: true });
+    }
+    return () => window.removeEventListener("hashchange", apply);
+    // showFamily only touches refs and state setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Mount the other two panels once the page has loaded, so their photos are fetched in the
+  // background and not in front of the first screen.
+  useEffect(() => {
+    if (document.readyState === "complete") return setWarm(true);
+    const on = () => setWarm(true);
+    window.addEventListener("load", on, { once: true });
+    const t = setTimeout(on, 4000);
+    return () => {
+      window.removeEventListener("load", on);
+      clearTimeout(t);
+    };
+  }, []);
+  // The pills show once the photo cards have gone up under the header
+  useEffect(() => {
+    const el = cardsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setSwitcherOn(!e.isIntersecting && e.boundingClientRect.bottom <= SITE_HEADER_PX + 1), {
+      rootMargin: `-${SITE_HEADER_PX}px 0px 0px 0px`,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+    // (re-attach when the live check opens or closes the zone)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveClosed]);
+  useEffect(() => {
+    if (!SALES_OPEN) return;
+    fetch("/api/membership/founding/?location=knox-henderson")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        // The Remedy Room membership: sold only while its own contract checks out and the checkout can sell it.
+        if (d.remedy) setLiveRemedy({ ...d.remedy, available: Boolean(d.remedy.available && d.remedyReady) });
+        // The Aescape membership, on the same rule.
+        if (d.aescape) setLiveAescape({ ...d.aescape, available: Boolean(d.aescape.available && d.aescapeReady) });
+        if (d.salesOpen && d.checkoutReady && Array.isArray(d.plans)) setLivePlans(d.plans);
+        else setLiveClosed(true);
+      })
+      .catch(() => {});
+  }, []);
+  const selling = SALES_OPEN && !liveClosed;
+  const firstPlan = livePlans?.find((pl) => pl.available && pl.startLabel) ?? null;
+  const shownMemberships = selling ? memberships.filter((m) => m.key !== "spa") : memberships;
+  const t = LAUNCH.founding.tiers;
+  const shownFaqs = !SALES_OPEN
+    ? faqs
+    : faqs.map((f) =>
+        f.question === "Do I get charged before you open?"
+          ? {
+              question: f.question,
+              answer: firstPlan?.fixedStart
+                ? `Yes, one month. Your first month is charged when you join, to lock in your founding rate. Your membership starts ${firstPlan.startLabel}, and your card isn't charged again until ${firstPlan.nextChargeLabel}.`
+                : "Yes, one month. Your first month is charged when you join, to lock in your founding rate. Your card isn't charged again until your second month of membership.",
+            }
+          : f.question === "Will there be founding member pricing?"
+          ? {
+              question: "What is the founding member rate?",
+              answer: `Founding memberships are $${t.essential.price} a month for Essential, $${t.premier.price} for Premier and $${t.ultimate.price} for Ultimate. Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}.`,
+            }
+          : f
+      );
+  // The Aescape membership (not a founding spot, sold on the same page): its own question while on sale.
+  const faqList =
+    SALES_OPEN && AESCAPE
+      ? [
+          ...shownFaqs,
+          {
+            question: "Is there an Aescape membership?",
+            answer: `Yes. Aescape, the AI-powered robot massage, is coming to ${LAUNCH.shortName}, and its membership is open now at the founding price: ${AESCAPE.sessions === 2 ? "two" : AESCAPE.sessions} ${AESCAPE.sessionMinutes}-minute sessions a month for $${AESCAPE.price}${AESCAPE.visit ? ` (a single session is $${AESCAPE.visit})` : ""}. Your first month is charged when you join. Sessions are for the month they are issued and do not roll over. It is separate from the Essential, Premier and Ultimate founding memberships.`,
+          },
+        ]
+      : shownFaqs;
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -366,7 +611,6 @@ export default function DallasFoundingMembershipPage() {
   const liveReviewAvg = (googleRating?.rating ?? 4.9).toFixed(1);
   const reviewCounter = useAnimatedCounter(liveReviewTotal);
 
-  // TODO: Replace with Mindbody CC + account creation flow
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormStatus("submitting");
@@ -405,6 +649,21 @@ export default function DallasFoundingMembershipPage() {
       .getElementById("reserve")
       ?.scrollIntoView({ behavior: "smooth" });
   };
+  // On sale: the page's main buttons go to the "Choose your membership" cards (the interest form
+  // if they haven't loaded).
+  const pickFamily = (k: string) => showFamily(k as Family, "tap");
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const backToPicker = () => scrollToEl(document.getElementById("memberships"), reducedMotion() ? "instant" : "smooth");
+  const scrollToRates = () => {
+    // "Founding rates" are the massage and facial tiers: show them, whatever was chosen before
+    if (swapTimer.current) clearTimeout(swapTimer.current);
+    shownRef.current = "spa";
+    fadingRef.current = false;
+    setFamily("spa");
+    setShown("spa");
+    setFading(false);
+    scrollToEl(document.getElementById("memberships") ?? document.getElementById("founding-rates") ?? document.getElementById("reserve"), reducedMotion() ? "instant" : "smooth");
+  };
 
   return (
     <div className="min-h-screen font-vance bg-[#F7F4E9]">
@@ -421,11 +680,11 @@ export default function DallasFoundingMembershipPage() {
       {/* ========================================================
           SECTION 1 — HERO
       ======================================================== */}
-      {/* The strip above already clears the fixed header (72px) and is 44px itself, so the hero
-          fills what is left of the screen and centers in it. It used to be a full screen pushed
-          down by the band, which put "Reserve Your Founding Spot" at the very bottom of a phone's
-          first screen, or under it on a small one. */}
-      <section className="relative min-h-[calc(100svh-7.25rem)] flex items-center justify-center overflow-hidden">
+      {/* The giveaway banner above already clears the fixed nav, so the hero fills what is left
+          of the screen and centers in it (it used to be a full screen pushed down by the banner).
+          On sale the strip is 44px under the 72px header, and the hero stops a little short of the
+          screen's end so the "Choose your membership" cards show there is more below. */}
+      <section className={`relative flex items-center justify-center overflow-hidden ${SALES_OPEN ? "min-h-[calc(100svh-7.25rem-4.5rem)]" : "min-h-[calc(100svh-7.25rem)]"}`}>
         {/* Poster image for instant LCP */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -450,7 +709,7 @@ export default function DallasFoundingMembershipPage() {
           <source src="/assets/background2.mp4" type="video/mp4" />
         </video>
 
-        {/* Dark overlay — neutral black, no green tint */}
+        {/* Dark overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/60 to-black/80" />
 
         {/* Content */}
@@ -461,8 +720,7 @@ export default function DallasFoundingMembershipPage() {
             transition={{ duration: 0.5, ease: "easeOut" }}
             className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-white/25 bg-white/10 text-white/90 text-xs uppercase tracking-[0.25em] backdrop-blur-md mb-8"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            Founding Member · Limited Spots
+            {SALES_OPEN ? `Now Open · First ${LAUNCH.founding.cap} Members` : "Founding Member · Limited Spots"}
           </motion.span>
 
           <motion.p
@@ -489,9 +747,24 @@ export default function DallasFoundingMembershipPage() {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="text-base md:text-xl text-white/80 max-w-2xl mx-auto mb-8 leading-relaxed"
           >
-            Founding members get{" "}
-            <strong className="text-white">exclusive pricing</strong>,
-            priority booking, VIP events, and perks that disappear after launch.
+            {SALES_OPEN && LEAD_SAVING !== null ? (
+              <>
+                Become a Founding Member and enjoy{" "}
+                <strong className="text-white">${LEAD_SAVING} off your monthly massage or facial</strong>{" "}
+                every month. This exclusive pricing is limited to our first {LAUNCH.founding.cap} members.
+              </>
+            ) : SALES_OPEN ? (
+              <>
+                Become a Founding Member and enjoy exclusive pricing on your monthly massage or facial.
+                This pricing is limited to our first {LAUNCH.founding.cap} members.
+              </>
+            ) : (
+              <>
+                Founding members get{" "}
+                <strong className="text-white">exclusive pricing</strong>, with
+                priority booking, VIP events, and perks that disappear after launch.
+              </>
+            )}
           </motion.p>
 
           <motion.div
@@ -501,21 +774,77 @@ export default function DallasFoundingMembershipPage() {
             className="flex flex-col items-center gap-4"
           >
             <button
-              onClick={scrollToReserve}
+              onClick={SALES_OPEN ? scrollToRates : scrollToReserve}
+              data-track={SALES_OPEN ? "founding-hero-join" : "founding-hero-reserve"}
               className="group inline-flex items-center gap-2 px-8 py-4 bg-white text-[#113D33] font-bold rounded-full uppercase hover:bg-[#F7F4E9] transition-all text-base md:text-lg shadow-2xl shadow-black/20"
             >
-              Reserve Your Founding Spot
+              {SALES_OPEN ? "Become a Founding Member" : "Reserve Your Founding Spot"}
               <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
             </button>
-            <span className="text-xs text-white/70">
-              No charge until we open
-            </span>
+            {!SALES_OPEN && <span className="text-xs text-white/70">No charge until we open</span>}
           </motion.div>
         </div>
 
-        {/* Clean bottom edge — soft shadow instead of gradient blend */}
-        <div className="absolute -bottom-px left-0 right-0 h-1 bg-[#F7F4E9] z-10" />
+        {!selling && <div className="absolute -bottom-px left-0 right-0 h-1 bg-[#F7F4E9] z-10" />}
       </section>
+
+      {/* ========================================================
+          FOUNDING RATES — straight under the hero while memberships are on sale
+      ======================================================== */}
+      {selling && PICKS.length > 1 && (
+        <section id="memberships" className="bg-[#113D33] px-4 pb-3 pt-9 sm:px-6 md:pb-5 md:pt-12">
+          <div ref={cardsRef}>
+            <LaunchMembershipPicker items={PICKS} track="kh-pick" active={family} onSelect={pickFamily} dark />
+          </div>
+        </section>
+      )}
+      {selling && PICKS.length < 2 && (
+        <FoundingLiveTiers
+          base="/locations/knox-henderson"
+          shortName={LAUNCH.shortName}
+          cap={LAUNCH.founding.cap}
+          plans={livePlans ?? FALLBACK_PLANS}
+          anchors={LAUNCH.founding.tiers}
+          onReserve={scrollToReserve}
+        />
+      )}
+      {/* The chosen membership. One dark green zone for all three, built the same way (heading on
+          the green, cream cards under it). It is at least a screen tall, so there is always room to
+          land on it. Changing membership is a short fade out and a slower fade in: opacity and a
+          few pixels of rise on one wrapper, nothing else animates. */}
+      {selling && PICKS.length > 1 && (
+        <div id="membership-panel" className="min-h-[calc(100svh-72px)] bg-[#113D33]">
+          <LaunchMembershipSwitcher items={PICKS} track="kh-switch" active={family} onSelect={pickFamily} visible={switcherOn} onBack={backToPicker} backTrack="kh-pick-back" />
+          <div
+            aria-busy={fading}
+            className={`transition-[opacity,transform] ease-out motion-reduce:transition-none ${fading ? "translate-y-1 opacity-0 duration-200" : "translate-y-0 opacity-100 duration-500"}`}
+          >
+            {(shown === "spa" || warm) && (
+              <div hidden={shown !== "spa"}>
+                <FoundingLiveTiers
+                  base="/locations/knox-henderson"
+                  shortName={LAUNCH.shortName}
+                  cap={LAUNCH.founding.cap}
+                  plans={livePlans ?? FALLBACK_PLANS}
+                  anchors={LAUNCH.founding.tiers}
+                  onReserve={scrollToReserve}
+                  compactTop
+                />
+              </div>
+            )}
+            {AESCAPE && (shown === "aescape" || warm) && (
+              <div hidden={shown !== "aescape"}>
+                <AescapeSection base="/locations/knox-henderson" shortName={LAUNCH.shortName} offer={AESCAPE} live={liveAescape} onReserve={scrollToReserve} />
+              </div>
+            )}
+            {REMEDY && (shown === "remedy" || warm) && (
+              <div hidden={shown !== "remedy"}>
+                <RemedyRoomSection base="/locations/knox-henderson" shortName={LAUNCH.shortName} offer={REMEDY} live={liveRemedy} onReserve={scrollToReserve} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ========================================================
           SECTION 2 — STATS ROW
@@ -607,7 +936,10 @@ export default function DallasFoundingMembershipPage() {
 
       {/* ========================================================
           SECTION 3 — MEMBERSHIP CARDS
+          While memberships are on sale this is the Remedy Room membership's own section (a regular
+          membership, not founding). Otherwise the old "choose your membership" interest cards.
       ======================================================== */}
+      {selling ? null : (
       <section className="bg-[#F7F4E9] px-4 sm:px-6 pb-24">
         <div className="max-w-5xl mx-auto text-center mb-14">
           <motion.h2
@@ -617,7 +949,7 @@ export default function DallasFoundingMembershipPage() {
             transition={{ duration: 0.5 }}
             className="text-3xl md:text-5xl font-bold text-[#113D33] mb-4"
           >
-            Choose Your Membership
+            {selling ? "Remedy Room Membership" : "Choose Your Membership"}
           </motion.h2>
           <motion.p
             initial={{ opacity: 0, y: 8 }}
@@ -626,7 +958,7 @@ export default function DallasFoundingMembershipPage() {
             transition={{ duration: 0.4, delay: 0.1 }}
             className="text-[#4A776D] text-sm uppercase tracking-[0.15em]"
           >
-            Founding Member Pricing · Limited Availability
+            {selling ? "Pricing announced closer to opening" : "Founding Member Pricing · Limited Availability"}
           </motion.p>
         </div>
 
@@ -635,9 +967,9 @@ export default function DallasFoundingMembershipPage() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true }}
-          className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 items-stretch"
+          className={`mx-auto grid grid-cols-1 gap-5 md:gap-6 items-stretch ${selling ? "max-w-md" : "max-w-4xl md:grid-cols-2"}`}
         >
-          {memberships.map((m) => {
+          {shownMemberships.map((m) => {
             const isExpanded = expandedCard === m.key;
 
             return (
@@ -665,28 +997,33 @@ export default function DallasFoundingMembershipPage() {
 
                 {/* Price */}
                 <div className="mb-5">
-                  <div className="flex items-baseline justify-center gap-2">
-                    {m.regularPrice && (
-                      <span className="text-lg line-through text-gray-400">
-                        {m.regularPrice}
-                      </span>
-                    )}
-                    {m.foundingPrice ? (
-                      <>
+                  {m.foundingPrice ? (
+                    <>
+                      <div className="flex items-baseline justify-center gap-2">
+                        {m.regularPrice && (
+                          <span className="text-lg line-through text-gray-600">
+                            {m.regularPrice}
+                          </span>
+                        )}
                         <span className="text-5xl font-bold text-[#113D33]">
                           {m.foundingPrice}
                         </span>
                         <span className="text-sm text-gray-500">/ mo</span>
-                      </>
-                    ) : (
-                      <span className="text-3xl font-bold text-[#113D33]">
+                      </div>
+                      <p className="text-xs text-[#4A776D] font-semibold mt-1.5">
+                        Founding member rate
+                      </p>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center">
+                      <span className="text-2xl font-bold text-[#113D33]">
                         Pricing Coming Soon
                       </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#4A776D] font-semibold mt-1.5">
-                    Founding member rate
-                  </p>
+                      <p className="text-xs text-[#4A776D] font-semibold mt-1.5">
+                        Founding member rate
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Description */}
@@ -770,6 +1107,7 @@ export default function DallasFoundingMembershipPage() {
           })}
         </motion.div>
       </section>
+      )}
 
       {/* ========================================================
           SECTION 4 — SOCIAL PROOF
@@ -799,7 +1137,7 @@ export default function DallasFoundingMembershipPage() {
                 href={logo.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block"
+                className="flex min-h-11 min-w-11 items-center justify-center"
               >
                 <Image
                   src={logo.src}
@@ -911,9 +1249,9 @@ export default function DallasFoundingMembershipPage() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true }}
-          className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5"
+          className={`mx-auto grid grid-cols-1 sm:grid-cols-2 gap-5 ${AESCAPE ? "max-w-6xl lg:grid-cols-4" : "max-w-5xl md:grid-cols-3"}`}
         >
-          {treatments.map((t, i) => {
+          {(AESCAPE ? [...treatments, aescapeTreatment] : treatments).map((t, i) => {
             const isOpen = expandedTreatment === i;
 
             return (
@@ -925,7 +1263,6 @@ export default function DallasFoundingMembershipPage() {
                   setExpandedTreatment(isOpen ? null : i)
                 }
               >
-                {/* Image with gradient overlay and title pinned to bottom */}
                 <div className="relative h-56 md:h-64">
                   <Image
                     src={t.image}
@@ -935,7 +1272,6 @@ export default function DallasFoundingMembershipPage() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                  {/* Title — pinned inside the image, never covered */}
                   <div className="absolute bottom-0 left-0 right-0 p-5 z-10">
                     <p className="text-xs uppercase tracking-[0.15em] text-white/60 mb-1">
                       {t.tagline}
@@ -955,7 +1291,6 @@ export default function DallasFoundingMembershipPage() {
                   </div>
                 </div>
 
-                {/* Expandable treatment list — renders BELOW the image, not overlaying */}
                 <AnimatePresence>
                   {isOpen && (
                     <motion.div
@@ -1008,14 +1343,15 @@ export default function DallasFoundingMembershipPage() {
             className="text-center"
           >
             <h2 className="text-3xl md:text-5xl font-bold text-[#113D33] mb-4">
-              Join the Waitlist
+              {SALES_OPEN ? "Not Ready Yet?" : "Join the Waitlist"}
             </h2>
             <p className="text-gray-600 mb-2 max-w-lg mx-auto leading-relaxed">
-              Be the first to know when founding memberships go live.
-              Pricing and perks shown above are not yet final.
+              {SALES_OPEN
+                ? "Founding memberships are open now. If you'd rather wait, leave your name and we'll keep you posted on opening news."
+                : "Be the first to know when founding memberships go live. Pricing and perks shown above are not yet final."}
             </p>
             <p className="text-sm text-[#4A776D] mb-10">
-              No commitment. We&apos;ll notify you when we&apos;re ready
+              {SALES_OPEN ? "No commitment." : "No commitment. We'll notify you when we're ready"}
             </p>
           </motion.div>
 
@@ -1042,8 +1378,9 @@ export default function DallasFoundingMembershipPage() {
                 You&apos;re on the list!
               </h3>
               <p className="text-gray-600 text-sm leading-relaxed">
-                We&apos;ll reach out with exclusive founding member details
-                before anyone else. Welcome to the Sway community.
+                {SALES_OPEN
+                  ? "We'll keep you posted on opening news. Welcome to the Sway community."
+                  : "We'll reach out with exclusive founding member details before anyone else. Welcome to the Sway community."}
               </p>
             </motion.div>
           ) : (
@@ -1113,7 +1450,7 @@ export default function DallasFoundingMembershipPage() {
                     className={
                       formData.membership
                         ? "text-[#113D33]"
-                        : "text-gray-500"
+                        : "text-gray-400"
                     }
                   >
                     {formData.membership
@@ -1211,9 +1548,9 @@ export default function DallasFoundingMembershipPage() {
               </button>
 
               {/* Consent disclosure — must match the text stored on the lead */}
-              <p className="text-[11px] text-gray-600 leading-relaxed text-center">
-                {waitlistConsentText("knox-henderson")} Membership pricing and perks
-                are not yet final.
+              <p className="text-[11px] text-gray-400 leading-relaxed text-center">
+                {waitlistConsentText("knox-henderson")}{" "}
+                {SALES_OPEN ? "Perks are not yet final." : "Membership pricing and perks are not yet final."}
               </p>
             </motion.form>
           )}
@@ -1231,7 +1568,7 @@ export default function DallasFoundingMembershipPage() {
       </section>
 
       {/* ========================================================
-          SECTION 7 — FAQ (compact, below form)
+          SECTION 7 — FAQ
       ======================================================== */}
       <section className="bg-white py-16 px-6">
         <div className="max-w-3xl mx-auto">
@@ -1246,7 +1583,7 @@ export default function DallasFoundingMembershipPage() {
           </motion.h2>
 
           <div className="space-y-2">
-            {faqs.map((faq, i) => (
+            {faqList.map((faq, i) => (
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 8 }}
@@ -1320,11 +1657,16 @@ export default function DallasFoundingMembershipPage() {
             they&apos;re gone.
           </p>
           <button
-            onClick={scrollToReserve}
+            onClick={SALES_OPEN ? scrollToRates : scrollToReserve}
+            data-track={SALES_OPEN ? "founding-bottom-join" : "founding-bottom-reserve"}
             className="group inline-flex items-center gap-2 px-8 py-4 bg-white text-[#113D33] font-bold rounded-full uppercase hover:bg-[#F7F4E9] transition-all text-base md:text-lg"
           >
-            Reserve Your Spot
-            <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
+            {SALES_OPEN ? "See Founding Rates" : "Reserve Your Spot"}
+            {SALES_OPEN ? (
+              <ArrowUp className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform" />
+            ) : (
+              <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
+            )}
           </button>
         </motion.div>
       </section>

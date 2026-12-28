@@ -112,9 +112,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
      Dallas location
      ------------------------------------------------------------------ */
   const dallasPages = [
-    { url: `${base}/locations/knox-henderson/`, changeFrequency: "monthly" as const, priority: 0.7 },
-    { url: `${base}/locations/knox-henderson/membership/`, changeFrequency: "monthly" as const, priority: 0.6 },
-    { url: `${base}/locations/knox-henderson/founding-membership/`, changeFrequency: "monthly" as const, priority: 0.7 },
+    { url: `${base}/locations/knox-henderson/`, lastModified: new Date("2026-12-28"), changeFrequency: "weekly" as const, priority: 0.7 },
+    { url: `${base}/locations/knox-henderson/membership/`, lastModified: new Date("2026-12-28"), changeFrequency: "monthly" as const, priority: 0.6 },
+    { url: `${base}/locations/knox-henderson/founding-membership/`, lastModified: new Date("2026-12-28"), changeFrequency: "weekly" as const, priority: 0.8 },
     { url: `${base}/locations/knox-henderson/enter-to-win/`, changeFrequency: "weekly" as const, priority: 0.8 },
   ];
 

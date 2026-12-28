@@ -135,10 +135,12 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
     timezone: "America/Chicago",
     helpEmail: "contact@swaywellnessspa.com",
     founding: {
-      // OFF until (1) contracts 137-139 are switched in Mindbody from "charged on the sale date" to
-      // the opening date (read 12/28/2026: all three were "on the sale date", which would bill a
-      // guest from today for a spa that isn't open), and (2) John's no-charge ?memtest=1 passes.
-      salesOpen: false,
+      // On sale since 12/28/2026 (John: "end to end push with everything but aescape live"). That
+      // day contracts 137-139 were switched in Mindbody from "charged on the sale date" to the
+      // specific date 2027-02-12 (the Launch Board's estimated opening), and the site's own contract
+      // check passed against them. If the opening moves, change the date on 137-139 and 102 in
+      // Mindbody and `remedyRoom.opens` below.
+      salesOpen: true,
       cap: 150,
       tiers: {
         // visit: Knox/Henderson's Mindbody 12/28/2026 ("Massage Treatments" and "Skin Care
@@ -150,12 +152,12 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
       },
     },
     // Contract 102 "Remedy Room Membership | 4 Sessions" ($99, sold online; John 12/28: "yes add
-    // remedy room"). $49 = "The Remedy Room Experience | 40 min" there. opens is BLANK until the
-    // opening date is known: blank means it only ever sells while Mindbody has it starting on a
-    // fixed date (lib/launchFounding.ts), never billing from the sale date for a closed spa. Set it to
-    // the opening date with the Mindbody change. NO Aescape here: John 12/28, not unless the owner
-    // has said yes (Mindbody already lists Aescape services there; ask before adding).
-    remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "" },
+    // remedy room"): the regular contract, set in Mindbody on 12/28/2026 to start 2027-02-12 with the
+    // founding ones. $49 = "The Remedy Room Experience | 40 min" there. AT OPENING the owner switches
+    // 102 back to "on the sale date"; from `opens` on, the site sells it that way (lib/launchFounding.ts).
+    // NO Aescape here: John 12/28, not unless the owner has said yes (Mindbody already lists Aescape
+    // services there; Emily's 12/10 email names Staci among the planned Aescape spas, unconfirmed).
+    remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "2027-02-12" },
   },
 };
 

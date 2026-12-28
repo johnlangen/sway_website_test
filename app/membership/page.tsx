@@ -60,6 +60,7 @@ type HubLocation = {
 
 const L = LARIMER_JOIN_PLANS;
 const UM = LAUNCH_SITES["union-market"];
+const KH = LAUNCH_SITES["knox-henderson"];
 const FROM_FOUNDING = FOUNDING_RATES.essential.founding;
 
 function club(slug: ClubLocationKey, where: string, image: string, alt: string): HubLocation {
@@ -125,11 +126,16 @@ const locations: HubLocation[] = [
     name: "Sway Knox/Henderson",
     where: "Dallas, TX",
     status: "coming-soon",
-    chip: "Coming soon",
+    chip: KH.founding.salesOpen ? "Coming soon · Founding memberships open" : "Coming soon",
     image: "/assets/SWAY.jpg",
     alt: "The Sway sign",
     href: "/locations/knox-henderson/founding-membership",
-    lines: ["Opening in Dallas. Reserve a founding membership spot for founding pricing and first access."],
+    lines: KH.founding.salesOpen
+      ? [
+          `Founding memberships are open now: $${KH.founding.tiers.essential.price}, $${KH.founding.tiers.premier.price} or $${KH.founding.tiers.ultimate.price} a month, for the first ${KH.founding.cap} members.`,
+          ...(KH.remedyRoom ? [`Remedy Room membership: ${KH.remedyRoom.visits} visits a month for $${KH.remedyRoom.price}.`] : []),
+        ]
+      : ["Opening in Dallas. Reserve a founding membership spot for founding pricing and first access."],
     links: [{ href: "/locations/knox-henderson/founding-membership", label: "Knox/Henderson founding membership", track: "hub-loc-knox-henderson" }],
   },
 ];
@@ -289,6 +295,7 @@ export default function MembershipHubPage() {
                   : UM.remedyRoom && UM.founding.salesOpen
                     ? " The Remedy Room membership is also open at Sway Union Market ahead of its opening."
                     : ""}
+                {KH.founding.salesOpen && KH.remedyRoom ? " The Remedy Room membership is open at Sway Knox/Henderson ahead of its opening too." : ""}
               </p>
             </div>
           </div>

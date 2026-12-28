@@ -1,11 +1,24 @@
 "use client";
 
 import LaunchLocationPage, { type LaunchPageConfig } from "@/app/components/LaunchLocationPage";
+import { launchMembershipPicks } from "@/app/components/LaunchMembershipPicker";
+import { LAUNCH_SITES, LAUNCH_TIER_KEYS } from "@/lib/launchSites";
 import { FOUNDING_TIER_CONTENT } from "@/lib/foundingTiers";
 
 // The page itself is app/components/LaunchLocationPage.tsx (shared with Union Market, redesigned
-// 12/3/2026). This file is what is true of Knox/Henderson: waitlist only, no founding prices yet.
-const TIER_KEYS = ["essential", "premier", "ultimate"] as const;
+// 12/3/2026). This file is what is true of Knox/Henderson.
+//
+// Founding memberships are on sale on the site since 12/28/2026 (lib/launchSites.ts salesOpen).
+// While true, this page leads with joining and the waitlist becomes the quiet second option, as at
+// Union Market. With it false, it reads as a waitlist page again. No Aescape here (not confirmed).
+const LAUNCH = LAUNCH_SITES["knox-henderson"];
+const FOUNDING = LAUNCH.founding;
+// The Remedy Room membership sold before opening: a regular membership, not founding.
+const REMEDY = LAUNCH.remedyRoom ?? null;
+const REMEDY_HREF = "/locations/knox-henderson/founding-membership/join/?tier=remedy&from=membership";
+const ON_SALE = FOUNDING.salesOpen;
+const LEAD = FOUNDING.tiers.essential;
+const LEAD_SAVING = LEAD.visit !== undefined ? LEAD.visit - LEAD.price : null;
 
 const cfg: LaunchPageConfig = {
   slug: "knox-henderson",
@@ -13,7 +26,9 @@ const cfg: LaunchPageConfig = {
   shortName: "Sway Knox/Henderson",
   eyebrowPlace: "Dallas, TX",
   whereLine: "2323 Henderson Ave, Dallas, TX 75206",
-  heroLine: "Massage, facials and the Remedy Room are coming to Knox/Henderson. Join the waitlist to hear first.",
+  heroLine: ON_SALE
+    ? "Massage, facials and the Remedy Room are coming to Knox/Henderson. Founding memberships are open now, ahead of opening day."
+    : "Massage, facials and the Remedy Room are coming to Knox/Henderson. Join the waitlist to hear first.",
   intro: (
     <>
       <strong>Sway Knox/Henderson</strong> is bringing our award-winning wellness experience to the Knox/Henderson neighborhood. Expect targeted facials, deeply
@@ -21,21 +36,41 @@ const cfg: LaunchPageConfig = {
       boots.
     </>
   ),
-  onSale: false,
-  saving: null,
-  tiers: TIER_KEYS.map((key) => ({
+  onSale: ON_SALE,
+  cap: FOUNDING.cap,
+  saving: LEAD_SAVING,
+  tiers: LAUNCH_TIER_KEYS.map((key) => ({
     key,
     name: FOUNDING_TIER_CONTENT[key].name,
     minutes: FOUNDING_TIER_CONTENT[key].minutes,
     upTo: FOUNDING_TIER_CONTENT[key].upTo,
     short: FOUNDING_TIER_CONTENT[key].short,
+    ...(ON_SALE
+      ? {
+          price: FOUNDING.tiers[key].price,
+          visit: FOUNDING.tiers[key].visit,
+          href: `/locations/knox-henderson/founding-membership/join/?tier=${key}`,
+          track: `kh-hero-tier-${key}`,
+        }
+      : {}),
   })),
+  // The "Choose your membership" cards (founding + Remedy Room), as at Union Market. Each opens the
+  // founding page on that membership.
+  picker: ON_SALE ? launchMembershipPicks(LAUNCH, "/locations/knox-henderson") : undefined,
+  remedy: ON_SALE && REMEDY ? { price: REMEDY.price, visits: REMEDY.visits, href: REMEDY_HREF } : undefined,
   foundingHref: "/locations/knox-henderson/founding-membership",
-  timeline: [
-    { when: "Today", what: "Join the waitlist. It takes a minute." },
-    { when: "Next", what: "Founding memberships go live. The waitlist hears first." },
-    { when: "Opening day", what: "Doors open at 2323 Henderson Ave, with priority booking for founding members." },
-  ],
+  timeline: ON_SALE
+    ? [
+        { when: "Today", what: "Pick a tier and join online in about two minutes. Your first month is charged when you join." },
+        { when: "Before we open", what: "Founding members are the first to know the opening date." },
+        { when: "Opening day", what: "Doors open at 2323 Henderson Ave. Book your first massage or facial." },
+        { when: "Every month after", what: "One massage or facial, 50 to 90 minutes, that is yours." },
+      ]
+    : [
+        { when: "Today", what: "Join the waitlist. It takes a minute." },
+        { when: "Next", what: "Founding memberships go live. The waitlist hears first." },
+        { when: "Opening day", what: "Doors open at 2323 Henderson Ave, with priority booking for founding members." },
+      ],
   // Bearings from 2323 Henderson Ave (just east of US-75). Directions only.
   neighbors: [
     { name: "Knox Street", bearing: 275, ring: 1 },
@@ -58,7 +93,9 @@ const cfg: LaunchPageConfig = {
   faqs: [
     {
       q: "When is Sway Knox/Henderson opening?",
-      a: "We're coming soon to Knox/Henderson at 2323 Henderson Ave, Dallas, TX. The exact opening date will be announced here. Sign up as a Founding Member to get notified first and receive exclusive opening-day perks.",
+      a: ON_SALE
+        ? "We're coming soon to Knox/Henderson at 2323 Henderson Ave, Dallas, TX. The exact opening date will be announced here. Founding memberships are open now, and founding members will be the first to know the date."
+        : "We're coming soon to Knox/Henderson at 2323 Henderson Ave, Dallas, TX. The exact opening date will be announced here. Sign up as a Founding Member to get notified first and receive exclusive opening-day perks.",
     },
     {
       q: "Where in Dallas will Sway be located?",
@@ -70,16 +107,23 @@ const cfg: LaunchPageConfig = {
     },
     {
       q: "Does Sway Knox/Henderson have a sauna and cold plunge?",
-      a: "Yes. The Remedy Room at Sway Knox/Henderson will feature a sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots. You can book individual sessions or join a Remedy Room membership for a set number of visits each month.",
+      a: "Yes. The Remedy Room at Sway Knox/Henderson will feature a sauna, cold plunge, LED light therapy, and lymphatic drainage compression boots. You can book individual sessions or join the Remedy Room membership for four visits a month.",
     },
     {
       q: "How much are Sway Knox/Henderson memberships?",
-      a: "Three membership tiers will be available: Essential (signature treatments), Premier (enhanced treatments and extended durations), and Ultimate (technology-infused treatments and extended durations), plus a Remedy Room membership for recovery circuit access. Founding member pricing will be announced before we open. Join the waitlist to be notified.",
+      a: ON_SALE
+        ? `Founding memberships are $${FOUNDING.tiers.essential.price} a month for Essential (signature treatments), $${FOUNDING.tiers.premier.price} for Premier (enhanced treatments and extended durations) and $${FOUNDING.tiers.ultimate.price} for Ultimate (technology-infused treatments and extended durations). Each includes one massage or facial a month${LEAD_SAVING !== null ? `, and each is $${LEAD_SAVING} less than a single visit at that tier` : ""}. Your first month is charged when you join.${REMEDY ? ` The Remedy Room membership is open now too: ${REMEDY.visits} visits a month for $${REMEDY.price}, at the regular rate (it is not a founding membership).` : " Remedy Room membership pricing will be announced closer to opening."}`
+        : "Three membership tiers will be available: Essential (signature treatments), Premier (enhanced treatments and extended durations), and Ultimate (technology-infused treatments and extended durations), plus a Remedy Room membership for recovery circuit access. Founding member pricing will be announced before we open. Join the waitlist to be notified.",
     },
-    {
-      q: "Can I join the waitlist now?",
-      a: "Yes. Visit our Founding Membership page to join the waitlist. You'll be the first to know when founding memberships go live and will get priority booking and VIP perks on opening day.",
-    },
+    ON_SALE
+      ? {
+          q: "Can I become a founding member now?",
+          a: `Yes. Founding memberships are open to the first ${FOUNDING.cap} members, and you can join online on our Founding Membership page in about two minutes. Not ready yet? Join the waitlist and we'll keep you posted.`,
+        }
+      : {
+          q: "Can I join the waitlist now?",
+          a: "Yes. Visit our Founding Membership page to join the waitlist. You'll be the first to know when founding memberships go live and will get priority booking and VIP perks on opening day.",
+        },
     {
       q: "Are Sway gift cards valid at the Dallas location?",
       a: "Yes. Sway gift cards are valid at all participating Sway locations. Gift cards purchased now can be redeemed at Sway Knox/Henderson once we open.",
@@ -94,7 +138,9 @@ const cfg: LaunchPageConfig = {
     { href: "/locations/union-market", label: "Union Market, DC (Coming Soon)" },
   ],
   finalTitle: "Be first in Dallas.",
-  finalBody: "Join the waitlist for exclusive founding member pricing and VIP access when Sway Knox/Henderson opens in Knox/Henderson.",
+  finalBody: ON_SALE
+    ? `Founding memberships are open for the first ${FOUNDING.cap} members, from $${FOUNDING.tiers.essential.price} a month, before Sway Knox/Henderson opens in Dallas.`
+    : "Join the waitlist for exclusive founding member pricing and VIP access when Sway Knox/Henderson opens in Knox/Henderson.",
 };
 
 export default function SwayKnoxHendersonComingSoonPage() {

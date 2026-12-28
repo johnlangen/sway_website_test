@@ -9,8 +9,8 @@ import { launchCheckout } from "@/lib/membershipOffers";
  *   /locations/knox-henderson/founding-membership/join/?tier=essential|premier|ultimate
  * and for its Remedy Room membership sold before opening (a regular membership, not founding):
  *   /locations/knox-henderson/founding-membership/join/?tier=remedy
- * No Aescape here (John 12/28/2026). Sales stay off (lib/launchSites.ts salesOpen) until the
- * founding contracts carry the opening start date in Mindbody and ?memtest=1 has passed.
+ * No Aescape here (John 12/28/2026). On sale since 12/28/2026 (lib/launchSites.ts salesOpen): the
+ * founding contracts 137-139 and Remedy Room contract 102 start 2027-02-12 in Mindbody.
  * The same checkout page every Sway membership uses (app/components/MembershipCheckout.tsx).
  * A card page: not indexed, and nothing about the guest is put in the URL. ?memtest=1 runs
  * Mindbody's no-charge test sale (works whether or not lib/launchSites.ts salesOpen is true).
