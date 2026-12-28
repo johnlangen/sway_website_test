@@ -22,7 +22,7 @@
  * Mindbody's own store.
  */
 
-export type LaunchSiteKey = "union-market";
+export type LaunchSiteKey = "union-market" | "knox-henderson";
 export type LaunchTierKey = "essential" | "premier" | "ultimate";
 /** Everything the website can sell at a launch site: the founding tiers, plus the Remedy Room and Aescape memberships. */
 export type LaunchPlanKey = LaunchTierKey | "remedy" | "aescape";
@@ -122,6 +122,40 @@ export const LAUNCH_SITES: Record<LaunchSiteKey, LaunchSite> = {
     // is 2 sessions that expire after a month: no rollover. $139 = "Aescape Massage | 60 min" in
     // Union Market's Mindbody. AT OPENING the owner switches 120 back to "on the sale date".
     aescape: { contractId: 120, price: 99, sessions: 2, sessionMinutes: 60, visit: 139, opens: "2027-04-01" },
+  },
+  "knox-henderson": {
+    key: "knox-henderson",
+    shortName: "Sway Knox/Henderson",
+    place: "Knox/Henderson",
+    cityLine: "Dallas, TX",
+    // Mindbody site live 12/28/2026 (Danette: "MB Merchant Live"); John added the website's staff
+    // user (the shared Manager login, MINDBODY_STAFF_USER2) the same day. Location 1 = the spa.
+    siteId: "5758076",
+    locationId: 1,
+    timezone: "America/Chicago",
+    helpEmail: "contact@swaywellnessspa.com",
+    founding: {
+      // OFF until (1) contracts 137-139 are switched in Mindbody from "charged on the sale date" to
+      // the opening date (read 12/28/2026: all three were "on the sale date", which would bill a
+      // guest from today for a spa that isn't open), and (2) John's no-charge ?memtest=1 passes.
+      salesOpen: false,
+      cap: 150,
+      tiers: {
+        // visit: Knox/Henderson's Mindbody 12/28/2026 ("Massage Treatments" and "Skin Care
+        // Treatments" $139 / $169 / $199). No regular Essential/Premier contract exists there yet
+        // (only "Ultimate Membership - $159"), so no regular price is shown.
+        essential: { contractId: 137, price: 89, visit: 139 },
+        premier: { contractId: 138, price: 119, visit: 169 },
+        ultimate: { contractId: 139, price: 149, visit: 199 },
+      },
+    },
+    // Contract 102 "Remedy Room Membership | 4 Sessions" ($99, sold online; John 12/28: "yes add
+    // remedy room"). $49 = "The Remedy Room Experience | 40 min" there. opens is BLANK until the
+    // opening date is known: blank means it only ever sells while Mindbody has it starting on a
+    // fixed date (lib/launchFounding.ts), never billing from the sale date for a closed spa. Set it to
+    // the opening date with the Mindbody change. NO Aescape here: John 12/28, not unless the owner
+    // has said yes (Mindbody already lists Aescape services there; ask before adding).
+    remedyRoom: { contractId: 102, price: 99, visits: 4, visitMinutes: 40, visit: 49, opens: "" },
   },
 };
 
