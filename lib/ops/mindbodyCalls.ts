@@ -18,7 +18,20 @@
  */
 import { Redis } from "@upstash/redis";
 import { after } from "next/server";
-import { OPS_PREFIX, opsDay, opsRedisSettings } from "./record";
+
+// Self-contained on purpose: instrumentation.ts is also compiled for the edge runtime, and
+// ./record imports node's crypto. These three mirror lib/ops/record.ts exactly.
+const OPS_PREFIX = "sway:ops:v1:";
+const opsDay = (at = Date.now()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date(at));
+function opsRedisSettings(): { url?: string; token?: string } {
+  if (process.env.OPS_KV_REST_API_URL && process.env.OPS_KV_REST_API_TOKEN)
+    return { url: process.env.OPS_KV_REST_API_URL, token: process.env.OPS_KV_REST_API_TOKEN };
+  return {
+    url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN,
+  };
+}
 
 const KEEP_DAYS = 400;
 const HOST = "api.mindbodyonline.com";
