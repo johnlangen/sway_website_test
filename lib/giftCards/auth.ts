@@ -9,7 +9,8 @@
 import { randomInt, randomUUID, timingSafeEqual } from "crypto";
 import { GiftError, sha256, type GiftStore } from "./store";
 import { isValidEmail, normalizeEmail } from "./catalog";
-import { WEBSITE_SUPPORT, type GiftSite } from "./sites";
+import { giftHelp, type GiftSite } from "./sites";
+import { alert } from "./alerts";
 
 export type GiftSession = {
   id: string;
@@ -35,14 +36,62 @@ async function limited(store: GiftStore, key: string, max: number) {
   return (await store.incr(`rate:${key}`, 3600)) > max;
 }
 
+/**
+ * Code limits (12/28/2026, the Spavia site's same-day fix after an Ann Arbor guest clicked "resend"
+ * 46 times against a bare "please wait"): 4 codes per email every 15 minutes, with the real minutes
+ * left and the spa's phone in the message, and a site-wide cap per hour so an attack rotating through
+ * made-up emails and connections can't run up the mail account Sway shares with Spavia.
+ * A normal day sends a few dozen gift codes; the cap only trips on something abnormal, and the
+ * guest checkout (new card, no code) keeps working while it's tripped.
+ */
+const EMAIL_CODES = 4;
+const EMAIL_WINDOW = 15 * 60;
+export const SITE_CODES_PER_HOUR = 100;
+
+const minutesLeft = (start: number | null, windowSec: number) =>
+  Math.max(1, Math.ceil(((start ?? Date.now()) + windowSec * 1000 - Date.now()) / 60000));
+const minutesWord = (n: number) => `${n} minute${n === 1 ? "" : "s"}`;
+
+/** A fixed window that remembers when it started, so the message can say how long is left */
+async function overWindow(store: GiftStore, key: string, max: number, windowSec: number): Promise<number | null> {
+  await store.put(`rate-start:${key}`, Date.now(), windowSec, true);
+  if ((await store.incr(`rate:${key}`, windowSec)) <= max) return null;
+  return minutesLeft(await store.get<number>(`rate-start:${key}`), windowSec);
+}
+
 /** Issues a code for (location, email) and emails it. Returns the challenge id (kept in a cookie). */
 export async function beginVerification(store: GiftStore, site: GiftSite, rawEmail: unknown, ip: string) {
   const email = normalizeEmail(rawEmail);
   if (!isValidEmail(email)) throw new GiftError("email", "Enter a valid email address.");
   if (!(await store.put(`code-cooldown:${sha256(site.slug + email)}`, 1, 30, true)))
-    throw new GiftError("rate_limit", "Please wait 30 seconds before requesting another code.", 429);
-  if ((await limited(store, `email:${sha256(email)}`, 5)) || (await limited(store, `ip:${sha256(ip)}`, 20)))
-    throw new GiftError("rate_limit", `Too many codes requested. Please try again in an hour, or email ${WEBSITE_SUPPORT} and we'll help.`, 429);
+    throw new GiftError("code_wait", "Please wait 30 seconds before requesting another code. Only the newest code works.", 429);
+  const waitEmail = await overWindow(store, `email15:${sha256(email)}`, EMAIL_CODES, EMAIL_WINDOW);
+  if (waitEmail)
+    throw new GiftError(
+      "code_limit",
+      `You've asked for several codes. Use the newest one in your email (check spam too), or try again in ${minutesWord(waitEmail)}. You can also ${giftHelp(site)}.`,
+      429,
+    );
+  const waitIp = await overWindow(store, `ip:${sha256(ip)}`, 20, 3600);
+  if (waitIp)
+    throw new GiftError(
+      "code_limit_ip",
+      `Too many codes requested from this connection. Please try again in ${minutesWord(waitIp)}, or ${giftHelp(site)}.`,
+      429,
+    );
+  // Site-wide, per clock hour (all locations share one mail account)
+  const hour = Math.floor(Date.now() / 3_600_000);
+  const sent = await store.incr(`rate:site-codes:${hour}`, 3700);
+  if (sent > SITE_CODES_PER_HOUR) {
+    if (sent === SITE_CODES_PER_HOUR + 1)
+      await alert(store, "gift-codes-paused", "Code emails paused (gift card checkout)", [
+        `More than ${SITE_CODES_PER_HOUR} gift checkout code emails were requested this hour, far above a normal day.`,
+        "New codes are paused until the top of the hour. Guests are told to try again or call the spa; checkout without a code (new card) still works.",
+        "If this repeats, someone is likely sending codes to made-up emails. Check /ops/ and the Resend log (filter sender swaywellnessspa.com).",
+      ]).catch(() => undefined);
+    const left = Math.max(1, Math.ceil(((hour + 1) * 3_600_000 - Date.now()) / 60000));
+    throw new GiftError("code_paused", `We can't send codes right now. Please try again in ${minutesWord(left)}, or ${giftHelp(site)}.`, 429);
+  }
   const id = randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await store.put(`challenge:${id}`, { email, slug: site.slug, digest: sha256(id + code), expires: Date.now() + CODE_TTL * 1000 } satisfies Challenge, CODE_TTL);
@@ -65,7 +114,7 @@ export async function verifyCode(store: GiftStore, site: GiftSite, challengeId: 
     !/^\d{6}$/.test(code) ||
     !timingSafeEqual(Buffer.from(challenge.digest), Buffer.from(sha256(challengeId + code)))
   )
-    throw new GiftError("code", "That code is incorrect or has expired. Request a new code if needed.", 401);
+    throw new GiftError("code", "That code is incorrect or has expired. Use the code from your newest email, or request a new one.", 401);
   // Single use: only the first of two simultaneous submits gets a session
   if (!(await store.put(`code-used:${challengeId}`, 1, CODE_TTL, true)))
     throw new GiftError("code", "This code has already been used. Request a new code.", 401);

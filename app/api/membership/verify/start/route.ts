@@ -1,3 +1,4 @@
+import { giftHelp, giftSites } from "@/lib/giftCards/sites";
 import { NextResponse, after } from "next/server";
 import { getLaunchSiteBySiteId } from "@/lib/launchSites";
 import { followUpSpaForSite } from "@/lib/foundingCheckouts";
@@ -30,6 +31,12 @@ export const runtime = "nodejs";
  *    Nothing about the account (name, phone, card) is returned until the
  *    code is confirmed.
  */
+/** "call Sway RiNo at (303) …" for the spa this checkout is for (was always Larimer's number) */
+function spaHelp(siteId: string): string {
+  const site = giftSites().find((g) => g.siteId === siteId);
+  return site ? giftHelp(site) : "call Sway Larimer at (303) 476-6150";
+}
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const email = normalizeEmail(body?.email);
@@ -69,10 +76,14 @@ export async function POST(req: Request) {
 
     const issued = await issueCode(siteId, email);
     if ("limited" in issued) {
+      const mins = `${issued.minutes ?? 15} minute${issued.minutes === 1 ? "" : "s"}`;
+      const help = spaHelp(siteId);
       return NextResponse.json(
         issued.limited === "cooldown"
-          ? { error: `Please wait ${RESEND_COOLDOWN_SECONDS} seconds before requesting another code.`, code: "cooldown", retryAfter: RESEND_COOLDOWN_SECONDS }
-          : { error: "Too many codes requested for this email. Please try again in an hour, or call (303) 476-6150.", code: "rate_limited" },
+          ? { error: `Please wait ${RESEND_COOLDOWN_SECONDS} seconds before requesting another code. Only the newest code works.`, code: "cooldown", retryAfter: RESEND_COOLDOWN_SECONDS }
+          : issued.limited === "paused"
+            ? { error: `We can't send codes right now. Please try again in ${mins}, or ${help}.`, code: "paused" }
+            : { error: `You've asked for several codes. Use the newest one in your email (check spam too), or try again in ${mins}. You can also ${help}.`, code: "rate_limited" },
         { status: 429, headers: NO_STORE }
       );
     }

@@ -221,6 +221,9 @@ export default function GiftCheckoutFlow({ site, paused = false }: { site: Publi
     } catch (e) {
       const code = e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : "";
       const message = e instanceof Error ? e.message : "Please try again.";
+      // A code limit was shown (variant = which: code_wait 30 s, code_limit per email, code_limit_ip,
+      // code_paused = the site-wide cap)
+      if (code.startsWith("code_")) trackStep("gift", "code-limit", code);
       if (code === "session") {
         setBuyer(null);
         setQuote(null);

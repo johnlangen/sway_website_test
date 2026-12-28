@@ -186,8 +186,10 @@ async function handle(req: NextRequest, action: string, ctx: { slug?: string }):
 
   if (action === "begin") {
     const old = req.cookies.get(cookieName("code", site.slug))?.value;
-    if (old && /^[0-9a-f-]{36}$/.test(old)) await store.remove(`challenge:${old}`);
+    // Only retire the previous code once a new one is actually sent: a refused resend (code limit)
+    // leaves the guest's newest code working, which is what the limit message tells them to use
     const id = await beginVerification(store, site, b.email, ip);
+    if (old && /^[0-9a-f-]{36}$/.test(old)) await store.remove(`challenge:${old}`);
     const out = reply({ codeSent: true });
     out.cookies.set(cookieName("code", site.slug), id, cookieOptions(600));
     return out;

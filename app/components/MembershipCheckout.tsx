@@ -431,6 +431,7 @@ export default function MembershipCheckout({ config: cfg, initialPlan, test, pre
     const res = await post("/api/membership/verify/start", { email: address, test, followUp: cfg.followUp, plan: planRef.current ?? undefined });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 429 && typeof data?.code === "string") trackStep("membership", "code-limit", data.code);
       if (data?.code === "cooldown" && typeof data?.retryAfter === "number") setResendIn(data.retryAfter);
       fail(data?.error || "Something went wrong. Please try again.");
       return null;

@@ -373,6 +373,7 @@ export default function MembershipJoinFlow({
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 429 && typeof data?.code === "string") trackStep("membership", "code-limit", data.code);
       if (data?.code === "cooldown" && typeof data?.retryAfter === "number") {
         setResendIn(data.retryAfter);
       }

@@ -1,4 +1,6 @@
 import { Redis } from "@upstash/redis";
+import { recordAlert } from "@/lib/ops/record";
+import { sendOpsAlertEmail } from "@/lib/ops/alertEmail";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getMindbodyStaffToken } from "@/lib/mindbodyStaffToken";
 import { getClubBySiteId, isClubSiteId } from "@/lib/clubLocations";
@@ -33,7 +35,12 @@ export const CODE_TTL_SECONDS = 600;
 export const SESSION_TTL_SECONDS = 30 * 60;
 const MAX_CODE_ATTEMPTS = 5;
 export const RESEND_COOLDOWN_SECONDS = 30;
-const SENDS_PER_EMAIL_PER_HOUR = 5;
+// 4 codes per email every 15 minutes, and a site-wide hourly cap (12/28/2026, the Spavia site's
+// fix after a guest clicked resend 46 times against a bare "please wait"). Codes only go to emails
+// that already have an account here, so made-up emails never send; the cap is a backstop.
+const SENDS_PER_EMAIL = 4;
+const SEND_WINDOW_SECONDS = 15 * 60;
+export const SITE_CODES_PER_HOUR = 100;
 const STARTS_PER_IP_PER_HOUR = 20;
 const CONFIRMS_PER_IP_PER_HOUR = 30;
 
@@ -221,15 +228,32 @@ export async function startAllowedForIp(req: Request): Promise<boolean> {
 export async function issueCode(
   siteId: string,
   email: string
-): Promise<{ code: string } | { limited: "cooldown" | "email_limited" }> {
+): Promise<{ code: string } | { limited: "cooldown" | "email_limited" | "paused"; minutes?: number }> {
   const store = getStore();
   const ek = emailKey(siteId, email);
-  const hour = Math.floor(Date.now() / 3_600_000);
 
   if (!(await store.set(`mv:cool:${ek}`, 1, { ex: RESEND_COOLDOWN_SECONDS, nx: true })))
     return { limited: "cooldown" };
-  if (!(await underLimit(store, `mv:rl:send:${ek}:${hour}`, SENDS_PER_EMAIL_PER_HOUR, 3_700)))
-    return { limited: "email_limited" };
+  // Fixed 15-minute window that remembers its start, so the message can give the real minutes left
+  await store.set(`mv:rl:send15start:${ek}`, Date.now(), { ex: SEND_WINDOW_SECONDS, nx: true });
+  if (!(await underLimit(store, `mv:rl:send15:${ek}`, SENDS_PER_EMAIL, SEND_WINDOW_SECONDS))) {
+    const start = (await store.get<number>(`mv:rl:send15start:${ek}`)) ?? Date.now();
+    return { limited: "email_limited", minutes: Math.max(1, Math.ceil((start + SEND_WINDOW_SECONDS * 1000 - Date.now()) / 60000)) };
+  }
+  const hour = Math.floor(Date.now() / 3_600_000);
+  const sent = await store.incr(`mv:rl:site-codes:${hour}`, 3_700);
+  if (sent > SITE_CODES_PER_HOUR) {
+    if (sent === SITE_CODES_PER_HOUR + 1) {
+      const lines = [
+        `More than ${SITE_CODES_PER_HOUR} membership code emails were requested this hour, far above a normal day.`,
+        "New codes are paused until the top of the hour. Guests are told to try again or call the spa.",
+        "If this repeats, someone is likely abusing the code step. Check /ops/ and the Resend log (filter sender swaywellnessspa.com).",
+      ];
+      await recordAlert("membership-codes-paused", "Code emails paused (membership checkout)", lines).catch(() => undefined);
+      await sendOpsAlertEmail("Code emails paused (membership checkout)", lines, "the Sway website's membership checkout (lib/membershipVerify.ts)");
+    }
+    return { limited: "paused", minutes: Math.max(1, Math.ceil(((hour + 1) * 3_600_000 - Date.now()) / 60000)) };
+  }
 
   const code =
     isLocalDev() && process.env.MEMBERSHIP_VERIFY_DEV_CODE === "1"

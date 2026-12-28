@@ -68,7 +68,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "from-founding", "founding-joined", "from-booking", "joined-from-booking",
     // family-pick = tapped a membership card at the top of Larimer's membership page (variant spa |
     // aescape | remedy); the page then scrolls to that section (12/16/2026)
-    "family-pick"],
+    "family-pick",
+    // code-limit = a "wait before another code" message was shown (12/28/2026). Variant: cooldown
+    // (30 s), rate_limited (4 per email / 15 min), paused (site-wide hourly cap)
+    "code-limit"],
   // Detail events from the checkout page, in the order they can happen. Variant = the plan unless
   // noted. from-* = the button that opened it. time-<screen> / left-<screen>: variant = time bucket.
   checkout: [
@@ -105,6 +108,9 @@ export const FLOW_STEPS: Record<string, string[]> = {
   // showed (12/16/2026, the Spavia site's 59623b8). Not every checkout passes it.
   gift: ["loading", "gift", "delivery", "email", "code", "profiles", "profile", "account-name", "payment", "review", "done",
     "result-purchased", "result-pending", "result-unconfirmed", "result-released",
+    // code-limit = a "wait before another code" message was shown (12/28/2026). Variant: code_wait
+    // (30 s), code_limit (4 per email / 15 min), code_limit_ip, code_paused (site-wide hourly cap)
+    "code-limit",
     // Detail, not funnel stages (11/24/2026): amount / design = what they went on with from the first
     // screen (variant = dollars, or typed-<nearest 25>; the design id), once a checkout.
     // occasion = filtered the designs (variant = which), occasions-more / designs-all = opened those.
