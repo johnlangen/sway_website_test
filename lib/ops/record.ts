@@ -278,6 +278,17 @@ export async function recordAlert(kind: string, subject: string, lines: string[]
   });
 }
 
+/** Something the site did on its own that isn't a sale or a lead (e.g. private Remedy Room guests
+ *  cancelled or moved with their host, lib/remedyPrivate/sync.ts). Newest 500, no personal data;
+ *  kept off the ledger so it never counts as a completion. */
+export async function recordOpsEvent(kind: string, data: Record<string, string | number | boolean>) {
+  if (!onLiveSite()) return;
+  await exec((p) => {
+    p.lpush(`${OPS_PREFIX}events`, JSON.stringify({ at: new Date().toISOString(), kind: part(kind, 60), ...data }));
+    p.ltrim(`${OPS_PREFIX}events`, 0, 499);
+  });
+}
+
 /**
  * When the guest booked FOR, for a completion's extra (12/17/2026, John: "i asked you to track").
  * start = Mindbody's spa-local wall time ("2026-12-31T14:00:00"). Gives visit "2026-12-31T14:00",

@@ -333,8 +333,14 @@ if (args.includes("--private-invites")) {
   console.log(`\naccepted (server) ${rows.length}`);
   for (const row of rows) {
     const x = row.extra || {};
-    console.log(`  ${row.at.slice(0, 16)}  appointment ${row.ref ?? "?"}  ${x.newClient ? "new profile" : "existing profile"}  ${x.daysBefore ?? "?"}d before  ${x.noted ? "on the booking notes" : "NOT on the notes (alert sent)"}`);
+    console.log(`  ${row.at.slice(0, 16)}  appointment ${row.ref ?? "?"}  ${x.newClient ? "new profile" : "existing profile"}  ${x.daysBefore ?? "?"}d before  ${x.noted ? "on the booking notes" : "NOT on the notes (alert sent)"}  ${x.booked === false ? "guest appt NOT booked (alert sent)" : x.booked ? "guest appt booked" : ""}`);
   }
+  // Guests that followed the host (lib/remedyPrivate/sync.ts, 12/31/2026): host cancelled → guests
+  // cancelled; host moved → guests moved. Newest 100, not limited by --days.
+  const follows = (r.events ?? []).filter((e) => String(e.kind).startsWith("rr-private-guests-"));
+  console.log(`\nguests followed the host (server, newest 100) ${follows.length}`);
+  for (const e of follows)
+    console.log(`  ${String(e.at).slice(0, 16)}  ${e.kind === "rr-private-guests-cancel" ? "host cancelled" : `host moved ${e.from} → ${e.to}`}  appointment ${e.ref}  ${e.done} guest(s) ${e.kind === "rr-private-guests-cancel" ? "cancelled" : "moved"}${e.failed ? `, ${e.failed} FAILED (alert sent)` : ""}`);
   process.exit(0);
 }
 

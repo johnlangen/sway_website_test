@@ -86,6 +86,8 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
     bySource: [] as { flow: string; source: string; n: number; value: number }[],
     serverErrors: [] as { flow: string; location: string; where: string; message: string; n: number }[],
     alerts: [] as { at: string; kind: string; subject: string; lines: string[] }[],
+    /** recordOpsEvent: things the site did on its own (newest 100) */
+    events: [] as Record<string, string | number | boolean>[],
     gifts: { settling: 0, emailsPending: 0 },
     /** Membership checkout detail events (flow "checkout"): times each happened, by step and variant. */
     checkout: [] as { step: string; variant: string; n: number }[],
@@ -99,7 +101,9 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
   for (const d of range) for (const k of kinds) p.hgetall(`${OPS_PREFIX}${k}:${d}`);
   for (const d of range) p.lrange(`${OPS_PREFIX}ledger:${d}`, 0, 499);
   p.lrange(`${OPS_PREFIX}alerts`, 0, 99);
+  p.lrange(`${OPS_PREFIX}events`, 0, 99);
   const res = (await p.exec()) as unknown[];
+  const eventsRaw = res.pop();
   const alertsRaw = res.pop();
   const perDay = range.map((d, i) => {
     const o: Record<string, Record<string, number>> = {};
@@ -380,6 +384,13 @@ export async function opsReport(opts: { to?: string; days?: number; loc?: string
     alerts: (Array.isArray(alertsRaw) ? alertsRaw : []).flatMap((a) => {
       try {
         return [(typeof a === "string" ? JSON.parse(a) : a) as { at: string; kind: string; subject: string; lines: string[] }];
+      } catch {
+        return [];
+      }
+    }),
+    events: (Array.isArray(eventsRaw) ? eventsRaw : []).flatMap((e) => {
+      try {
+        return [(typeof e === "string" ? JSON.parse(e) : e) as Record<string, string | number | boolean>];
       } catch {
         return [];
       }

@@ -69,6 +69,8 @@ export type Accepted = {
   /** The friend's own guest appointment (12/30/2026 on): pending, ok, failed; absent on older records */
   booked?: "pending" | "ok" | "failed";
   guestAppointmentId?: string;
+  /** What the guest sync (sync.ts) did when the host's booking changed: cancelled / moved with it, or failed (alerted) */
+  followed?: "cancelled" | "cancel-failed" | "moved" | "move-failed";
 };
 export type PrivateRecord = {
   appointmentId: string;
@@ -92,6 +94,8 @@ type TokenRecord = { appointmentId: string; via: "email" | "link" };
 
 /** Friends per Private booking: the room holds three, so the guest and up to two friends */
 export const MAX_GUESTS = 2;
+/** Private bookings with a guest appointment on them: watched by sync.ts so the guests follow a cancel or a move */
+export const FOLLOW = "rr-follow";
 export const guestsOf = (rec: Pick<PrivateRecord, "accepted" | "guests">): Accepted[] => rec.guests ?? (rec.accepted ? [rec.accepted] : []);
 const fullMessage = (rec: PrivateRecord) => {
   const names = guestsOf(rec).map((g) => g.firstName || "A friend");
@@ -437,6 +441,8 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     if (booking.appointmentId) guest.guestAppointmentId = booking.appointmentId;
     if (rec.accepted && rec.accepted.emailHash === guest.emailHash) rec.accepted = guest;
     await save(store, rec);
+    // The guest now follows the host: a cancel or a new time in Mindbody carries over (sync.ts)
+    if (booking.ok && booking.appointmentId) await store.sadd(FOLLOW, id).catch(() => {});
     if (!booking.ok)
       await alertOps(
         store,

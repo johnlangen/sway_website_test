@@ -8,6 +8,10 @@
     {
       "path": "/api/gift-cards/reconcile/",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/remedy-room/private-sync/",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

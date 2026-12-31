@@ -66,11 +66,11 @@ function denverDay(offsetDays: number) {
  * (cancelled ones are listed with their status). Throws InviteError "upstream" when Mindbody
  * didn't answer, so a caller never reads "not found" into an outage.
  */
-export async function readAppointment(appointmentId: string): Promise<Appointment | null> {
+export async function readAppointment(appointmentId: string, staffId: number = REMEDY_STAFF_ID): Promise<Appointment | null> {
   const r = await mb("/appointment/staffappointments", {
     params: {
       "request.appointmentIds": appointmentId,
-      "request.staffIds": String(REMEDY_STAFF_ID),
+      "request.staffIds": String(staffId),
       "request.locationIds": String(LARIMER_LOCATION_ID),
       // Mindbody reads only today without a range
       "request.startDate": `${denverDay(-2)}T00:00:00`,
@@ -82,6 +82,10 @@ export async function readAppointment(appointmentId: string): Promise<Appointmen
   const list = (Array.isArray(r.data.Appointments) ? r.data.Appointments : Array.isArray(r.data.StaffAppointments) ? r.data.StaffAppointments : []) as Row[];
   const a = list.find((x) => String(x?.Id) === appointmentId);
   if (!a) return null;
+  return toAppointment(a);
+}
+
+function toAppointment(a: Row): Appointment {
   return {
     id: String(a.Id),
     clientId: String(a.ClientId ?? ""),
@@ -249,4 +253,94 @@ export async function bookGuestAppointment(
   }
   const found = await findGuestAppointment(clientId, host.start);
   return found ? { ok: true, appointmentId: found, status, message: "" } : { ok: false, appointmentId: null, status, message };
+}
+
+/**
+ * Several Remedy Room appointments in ONE call (the guest sync, sync.ts): Mindbody takes the id
+ * repeated (request.appointmentIds=1&request.appointmentIds=2; a comma list returns nothing),
+ * checked 12/31/2026. A cancelled appointment is left out of the answer, so "not in the map" =
+ * cancelled. undefined = Mindbody didn't answer (never read as cancelled).
+ */
+export async function readAppointments(ids: string[]): Promise<Map<string, Appointment> | undefined> {
+  if (!ids.length) return new Map();
+  const url = new URL(BASE + "/appointment/staffappointments");
+  for (const id of ids) url.searchParams.append("request.appointmentIds", id);
+  url.searchParams.set("request.staffIds", String(REMEDY_STAFF_ID));
+  url.searchParams.set("request.locationIds", String(LARIMER_LOCATION_ID));
+  url.searchParams.set("request.startDate", `${denverDay(-2)}T00:00:00`);
+  url.searchParams.set("request.endDate", `${denverDay(400)}T23:59:59`);
+  url.searchParams.set("request.limit", "200");
+  try {
+    const token = await getMindbodyStaffToken(siteId());
+    const res = await fetch(url, {
+      headers: { Accept: "application/json", "Api-Key": process.env.MINDBODY_API_KEY!, SiteId: siteId(), Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as Row;
+    if (!Array.isArray(data.Appointments)) return undefined;
+    const map = new Map<string, Appointment>();
+    for (const a of data.Appointments as Row[]) if (ids.includes(String(a.Id))) map.set(String(a.Id), toAppointment(a));
+    return map;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Cancels a friend's guest appointment (the host cancelled). Sent once; Mindbody emails the friend
+ * its cancellation. Read back: done when the appointment is gone from the guest column or reads
+ * cancelled (Mindbody answered "NoShow" in the 12/31 test and the appointment was gone).
+ */
+export async function cancelGuestAppointment(id: string): Promise<{ ok: boolean; status: number | null; message: string }> {
+  let status: number | null = null;
+  let message = "";
+  try {
+    const r = await mb("/appointment/updateappointment", {
+      body: { AppointmentId: Number(id), Execute: "Cancel", SendEmail: true, Test: false },
+      timeoutMs: 20000,
+    });
+    status = r.status;
+    message = String((r.data.Error as Row | undefined)?.Message ?? "");
+  } catch {
+    // No answer: read once below, never send again
+  }
+  const after = await readAppointment(id, GUEST_STAFF_ID).catch(() => undefined);
+  const ok = after === null || (!!after && /cancel/i.test(after.status));
+  return { ok, status, message };
+}
+
+/**
+ * Moves a friend's guest appointment to the host's new time (the desk moved the private booking).
+ * Already there (an earlier run, or they accepted after the move): nothing is sent. Sent once,
+ * read back; Mindbody emails the friend the new time.
+ */
+export async function moveGuestAppointment(id: string, start: string, end: string): Promise<{ ok: boolean; status: number | null; message: string; skipped?: boolean }> {
+  const at = (s: string) => s.slice(0, 16);
+  const before = await readAppointment(id, GUEST_STAFF_ID).catch(() => undefined);
+  if (before === undefined) return { ok: false, status: null, message: "Mindbody didn't answer" };
+  if (before === null) return { ok: false, status: null, message: "the guest appointment is no longer in Mindbody" };
+  if (at(before.start) === at(start)) return { ok: true, status: null, message: "", skipped: true };
+  let status: number | null = null;
+  let message = "";
+  try {
+    const r = await mb("/appointment/updateappointment", {
+      body: {
+        AppointmentId: Number(id),
+        StaffId: GUEST_STAFF_ID,
+        StartDateTime: start.slice(0, 19),
+        ...(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(end) ? { EndDateTime: end.slice(0, 19) } : {}),
+        SendEmail: true,
+        Test: false,
+      },
+      timeoutMs: 20000,
+    });
+    status = r.status;
+    message = String((r.data.Error as Row | undefined)?.Message ?? "");
+  } catch {
+    // No answer: read once below
+  }
+  const after = await readAppointment(id, GUEST_STAFF_ID).catch(() => undefined);
+  return { ok: !!after && at(after.start) === at(start), status, message };
 }
