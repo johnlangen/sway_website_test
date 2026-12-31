@@ -53,7 +53,10 @@ export const FLOW_STEPS: Record<string, string[]> = {
     "invite-accept-bar",
     // 12/21/2026: the bar shows on computers too; invite-bar-shown = the form's button was off screen
     // so the bar appeared (once a visit), variant phone/computer (invite-accept-bar carries it too).
-    "invite-bar-shown"],
+    "invite-bar-shown",
+    // 12/30/2026 accept page polish: on the friend's "You're in" screen, invite-calendar = Add to
+    // calendar tapped, invite-directions = Directions tapped
+    "invite-calendar", "invite-directions"],
   // sauna-failed = the Lounge booked but a sauna add-on did not, and the guest was told so
   // already-booked = stopped at Book: they already hold a Lounge visit that overlaps this one
   // late-call-shown / late-call-tap = the "closer to closing? call us" line under the times (variant = club)

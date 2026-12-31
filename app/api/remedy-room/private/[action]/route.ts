@@ -85,10 +85,10 @@ async function handle(req: NextRequest, action: string) {
             item: "rr-private-guest",
             label: "Private Remedy Room guest",
             ref: r.appointmentId,
-            extra: { newClient: r.newClient, daysBefore: r.daysBefore, noted: r.noted },
+            extra: { newClient: r.newClient, daysBefore: r.daysBefore, noted: r.noted, booked: r.booked },
           }),
         );
-      return reply({ firstName: r.firstName, date: r.date, time: r.time, already: r.already });
+      return reply({ firstName: r.firstName, date: r.date, time: r.time, already: r.already, booked: r.booked, start: r.start });
     }
     default:
       throw new InviteError("request", "Unknown request.", 404);

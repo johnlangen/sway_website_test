@@ -172,3 +172,81 @@ export async function appendAppointmentNote(appt: Appointment, line: string): Pr
   const ok = !!after && after.notes.includes(line) && (!before || after.notes.includes(before));
   return { ok, status };
 }
+
+/**
+ * Private guest appointments (John 12/30/2026, from Heavon's note: guests should be "on the books"
+ * so their visit history is kept). Set up in Larimer's Mindbody 12/30:
+ *   appointment type 2955 "Remedy Room Private Guest": $0, capacity 3, NOT bookable online
+ *   staff 100000078 "RR -Remedy Room Guest Z": its own column, schedule hidden from clients
+ * A Private booking (97) fills the Remedy Room staff's capacity, so a guest can't be booked there;
+ * on its own column the guest sits right next to the host at the same time and blocks nothing.
+ * Checked with Mindbody's dry run (Test:true) on top of real private bookings before going live.
+ */
+export const GUEST_SESSION_TYPE = 2955;
+export const GUEST_STAFF_ID = 100000078;
+
+/** The friend's guest appointment at this start, if one is already there (a retry never books twice) */
+export async function findGuestAppointment(clientId: string, start: string): Promise<string | null | undefined> {
+  const day = start.slice(0, 10);
+  const r = await mb("/appointment/staffappointments", {
+    params: {
+      "request.staffIds": String(GUEST_STAFF_ID),
+      "request.clientId": clientId,
+      "request.locationIds": String(LARIMER_LOCATION_ID),
+      "request.startDate": `${day}T00:00:00`,
+      "request.endDate": `${day}T23:59:59`,
+      "request.limit": "50",
+    },
+  }).catch(() => null);
+  if (!r || !r.ok) return undefined;
+  const list = (Array.isArray(r.data.Appointments) ? r.data.Appointments : []) as Row[];
+  const hit = list.find(
+    (a) =>
+      String(a.ClientId) === clientId &&
+      Number(a.SessionTypeId) === GUEST_SESSION_TYPE &&
+      String(a.StartDateTime ?? "").slice(0, 16) === start.slice(0, 16) &&
+      !/cancel/i.test(String(a.Status ?? "")),
+  );
+  return hit ? String(hit.Id) : null;
+}
+
+/**
+ * Books the friend's $0 guest appointment at the host's time, on the guest column. Sent once; if
+ * Mindbody errors or doesn't answer, it is looked up once (it can write and still answer an error).
+ * SendEmail: Mindbody's own confirmation + reminders go to the friend, like any booking.
+ */
+export async function bookGuestAppointment(
+  clientId: string,
+  host: Appointment,
+  note: string,
+): Promise<{ ok: boolean; appointmentId: string | null; status: number | null; message: string }> {
+  const already = await findGuestAppointment(clientId, host.start);
+  if (already) return { ok: true, appointmentId: already, status: null, message: "already booked" };
+  let status: number | null = null;
+  let message = "";
+  try {
+    const r = await mb("/appointment/addappointment", {
+      body: {
+        ClientId: clientId,
+        SessionTypeId: GUEST_SESSION_TYPE,
+        StaffId: GUEST_STAFF_ID,
+        LocationId: LARIMER_LOCATION_ID,
+        StartDateTime: host.start.slice(0, 19),
+        ...(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(host.end) ? { EndDateTime: host.end.slice(0, 19) } : {}),
+        ApplyPayment: false,
+        SendEmail: true,
+        Notes: note,
+        Test: false,
+      },
+      timeoutMs: 20000,
+    });
+    status = r.status;
+    const id = (r.data.Appointment as Row | undefined)?.Id;
+    if (r.ok && id) return { ok: true, appointmentId: String(id), status, message: "" };
+    message = String((r.data.Error as Row | undefined)?.Message ?? "");
+  } catch {
+    // No answer: look once below, never send again
+  }
+  const found = await findGuestAppointment(clientId, host.start);
+  return found ? { ok: true, appointmentId: found, status, message: "" } : { ok: false, appointmentId: null, status, message };
+}

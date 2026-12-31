@@ -121,7 +121,7 @@ ${eyebrow("You're invited")}
 </td></tr>
 <tr><td style="padding:20px 32px 0;font-size:16px;line-height:1.65;color:${FOREST};">
 ${esc(hi)}<br><br>
-${esc(host)} booked the Remedy Room at Sway privately: cold plunge and sauna recovery with no other guests, at no extra charge for you. To accept, open the invite and add your name so the front desk knows you're coming.
+${esc(host)} booked the Remedy Room at Sway privately: sauna, cold plunge, compression therapy and LED light therapy, with no other guests and at no extra charge for you. To accept, open the invite and add your name, and we'll save your spot on the schedule.
 </td></tr>
 <tr><td style="padding:24px 32px 0;text-align:center;">${button(i.acceptUrl, "Add your name to accept")}</td></tr>
 ${visitBlock(i.when)}
@@ -129,7 +129,7 @@ ${footerLine()}`;
   const text = [
     hi,
     "",
-    `${host} booked the Remedy Room at Sway privately: cold plunge and sauna recovery with no other guests, at no extra charge for you. To accept, open the invite and add your name so the front desk knows you're coming.`,
+    `${host} booked the Remedy Room at Sway privately: sauna, cold plunge, compression therapy and LED light therapy, with no other guests and at no extra charge for you. To accept, open the invite and add your name, and we'll save your spot on the schedule.`,
     "",
     `Add your name to accept: ${i.acceptUrl}`,
     "",

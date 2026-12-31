@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { SwayCurve } from "@/app/components/SwayCurve";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
@@ -18,7 +19,9 @@ import { privateApi } from "./PrivateInviteCard";
  * Tracked (remedy_room flow, no names or addresses): invite-opened (variant = what the page showed:
  * open / accepted / used / expired / invalid), invite-accepted (variant ok, or again when the
  * same person accepts a second time), invite-failed (variant accept, with the message shown).
- * The server records the confirmed outcome (lead ledger item rr-private-guest).
+ * The server records the confirmed outcome (lead ledger item rr-private-guest, extra.booked = the
+ * friend's own guest appointment went into Mindbody). 12/30/2026 polish: photo header, what's
+ * included, good to know; on "You're in", invite-calendar (Add to calendar) and invite-directions.
  */
 
 type View = {
@@ -29,7 +32,53 @@ type View = {
   minutes?: number;
   friendFirstName?: string;
   firstName?: string;
+  start?: string;
 };
+
+/** The session itself; the Mindbody booking is 50 minutes because it includes the room's turnover */
+const SESSION_MINUTES = 40;
+const INCLUDED = [
+  { name: "Sauna", what: "Heat to relax muscles and warm up" },
+  { name: "Cold plunge", what: "A cold reset for recovery" },
+  { name: "Compression therapy", what: "Lymphatic compression for your legs" },
+  { name: "LED light therapy", what: "Red light to support recovery" },
+];
+const DIRECTIONS_URL =
+  "https://www.google.com/maps/search/?api=1&query=Sway+Wellness+Spa+Larimer&query_place_id=ChIJtRQkUu55bIcR91jycB7Jcns";
+
+const Dot = () => <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4A776D]" />;
+
+/** An .ics for the visit, in the spa's own time zone (start = Mindbody's wall-clock time) */
+function downloadIcs(start: string, host: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(start);
+  if (!m) return;
+  const at = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  const end = new Date(at.getTime() + SESSION_MINUTES * 60000);
+  const f = (d: Date) => d.toISOString().slice(0, 16).replace(/[-:]/g, "") + "00";
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Sway Wellness Spa//Private Remedy Room//EN",
+    "BEGIN:VEVENT",
+    `UID:rr-private-${f(at)}@swaywellnessspa.com`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    `DTSTART;TZID=America/Denver:${f(at)}`,
+    `DTEND;TZID=America/Denver:${f(end)}`,
+    "SUMMARY:Private Remedy Room at Sway",
+    "LOCATION:Sway Wellness Spa\\, 1428 Larimer St.\\, Denver\\, CO 80202",
+    `DESCRIPTION:${host === "Your friend" ? "Private Remedy Room" : `${host}'s private Remedy Room`}. Please arrive 15 minutes early. Bring a swimsuit or athleisure.`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "sway-private-remedy-room.ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 const inputClass =
   "w-full rounded-xl border border-[#113D33]/20 bg-white px-4 py-3 text-base text-[#113D33] placeholder:text-[#113D33]/55 focus:outline-none focus:ring-2 focus:ring-[#113D33]/30";
@@ -48,7 +97,7 @@ export default function PrivateJoinPage() {
   const [promotions, setPromotions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ firstName: string; date: string; time: string } | null>(null);
+  const [done, setDone] = useState<{ firstName: string; date: string; time: string; start?: string; booked?: boolean } | null>(null);
   const doneRef = useRef<HTMLDivElement>(null);
   // The Accept button in view on a phone (John 12/16: Emily had to scroll to find it): the form comes
   // first, and until its button is on screen a bar at the bottom takes them to it.
@@ -68,8 +117,8 @@ export default function PrivateJoinPage() {
   useEffect(() => {
     if (submitVisible || done || view?.state !== "open" || barShownRef.current) return;
     barShownRef.current = true;
-    trackStep("remedy_room", "invite-bar-shown", device());
-  }, [submitVisible, done, view?.state]);
+    if (token !== "preview") trackStep("remedy_room", "invite-bar-shown", device());
+  }, [submitVisible, done, view?.state, token]);
   const goToForm = () => {
     trackStep("remedy_room", "invite-accept-bar", device());
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -82,6 +131,12 @@ export default function PrivateJoinPage() {
     if (!t) {
       setView({ state: "invalid" });
       trackStep("remedy_room", "invite-opened", "invalid");
+      return;
+    }
+    // Design preview (#t=preview, 12/30/2026): sample details, nothing sent, nothing tracked
+    if (t === "preview") {
+      setToken(t);
+      setView({ state: "open", hostFirstName: "Emily", date: "Saturday, January 9", time: "11:00 AM", minutes: 50, start: "2027-01-09T11:00:00" });
       return;
     }
     setToken(t);
@@ -106,9 +161,13 @@ export default function PrivateJoinPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError("Please enter a valid email address.");
     if (mobilePhone.replace(/\D/g, "").length < 10) return setError("Please enter your mobile number.");
     if (emailCheck.holdSubmit()) return;
+    if (token === "preview") {
+      setDone({ firstName: firstName.trim(), date: view?.date ?? "", time: view?.time ?? "", start: view?.start, booked: true });
+      return;
+    }
     setSubmitting(true);
     try {
-      const r = await privateApi<{ firstName: string; date: string; time: string; already: boolean }>("accept", {
+      const r = await privateApi<{ firstName: string; date: string; time: string; already: boolean; booked?: boolean; start?: string }>("accept", {
         token,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -128,19 +187,67 @@ export default function PrivateJoinPage() {
   }
 
   const host = view?.hostFirstName || "Your friend";
-  const when = view?.date ? `${view.date} at ${view.time}` : "";
+  const hostPossessive = host === "Your friend" ? "your friend's" : `${host}'s`;
 
-  const youreIn = (d: { firstName: string; date?: string; time?: string }) => (
+  const youreIn = (d: { firstName: string; date?: string; time?: string; start?: string; booked?: boolean }) => (
     <div ref={doneRef} tabIndex={-1} className="focus:outline-none">
       <div className={`${card} mt-6`} role="status">
-        <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight">You&apos;re in{d.firstName ? `, ${d.firstName}` : ""}.</h2>
-        <p className="mt-2 text-base leading-relaxed text-[#113D33]/85">
-          See you {d.date} at {d.time}. Please arrive 15 minutes early.
-        </p>
-        <p className="mt-3 text-sm leading-relaxed text-[#113D33]/80">
-          Sway Wellness Spa, 1428 Larimer St., Denver, CO 80202. Bring a swimsuit or athleisure.
-        </p>
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#113D33] text-white">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </span>
+          <div>
+            <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">Private Remedy Room</p>
+            <h2 className="text-2xl font-semibold tracking-tight">You&apos;re in{d.firstName ? `, ${d.firstName}` : ""}.</h2>
+          </div>
+        </div>
+        <div className="mt-5 rounded-xl bg-[#113D33] p-4 text-white">
+          <p className="text-lg font-semibold">{d.date}</p>
+          <p className="text-sm text-white/85">{d.time} · {SESSION_MINUTES} minutes · the room is yours</p>
+        </div>
+        <ul className="mt-4 space-y-2 text-sm leading-relaxed text-[#113D33]/85">
+          <li className="flex gap-2">
+            <Dot />
+            {d.booked === false
+              ? "The front desk has your name, so you're all set."
+              : "Your spot is saved under your name. A confirmation from Sway is on its way to your email."}
+          </li>
+          <li className="flex gap-2">
+            <Dot />
+            Please arrive 15 minutes early. Bring a swimsuit or athleisure.
+          </li>
+          <li className="flex gap-2">
+            <Dot />
+            Sway Wellness Spa, 1428 Larimer St., Denver, CO 80202.
+          </li>
+        </ul>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          {d.start && (
+            <button
+              type="button"
+              data-track="rr-join-calendar"
+              onClick={() => {
+                trackStep("remedy_room", "invite-calendar", device());
+                downloadIcs(d.start!, host);
+              }}
+              className="rounded-full bg-[#113D33] py-3 text-sm font-semibold text-white transition active:scale-[0.98]"
+            >
+              Add to calendar
+            </button>
+          )}
+          <a
+            href={DIRECTIONS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-track="rr-join-directions"
+            onClick={() => trackStep("remedy_room", "invite-directions", device())}
+            className={`rounded-full border-2 border-[#113D33] py-2.5 text-center text-sm font-semibold text-[#113D33] transition hover:bg-[#113D33] hover:text-white ${d.start ? "" : "col-span-2"}`}
+          >
+            Directions
+          </a>
+        </div>
       </div>
       <LarimerParkingNote className="mt-4" />
     </div>
@@ -191,32 +298,47 @@ export default function PrivateJoinPage() {
           </div>
         )}
 
-        {view?.state === "accepted" && !done && youreIn({ firstName: view.firstName || "", date: view.date, time: view.time })}
+        {view?.state === "accepted" && !done && youreIn({ firstName: view.firstName || "", date: view.date, time: view.time, start: view.start })}
 
         {view?.state === "open" && (
           <>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
-            {!done && (
-              <p className="mt-2 text-base leading-relaxed text-[#113D33]/85">
-                One step left: add your name below and tap <span className="font-semibold">Accept invite</span> so the front desk knows you&apos;re coming.
-              </p>
-            )}
             {done ? (
-              youreIn(done)
+              <>
+                <h1 className="sr-only">Invite accepted</h1>
+                {youreIn(done)}
+              </>
             ) : (
               <>
-                <div className="mt-4 rounded-2xl bg-[#113D33] p-4 text-left text-white sm:p-5">
-                  <p className="text-lg font-semibold">{when}</p>
-                  <p className="mt-1 text-sm text-white/85">
-                    {view.minutes ?? 40} min · Cold plunge and sauna recovery, no other guests
-                  </p>
-                  <p className="mt-2 text-sm text-white/85 sm:mt-3">1428 Larimer St., Denver · arrive 15 minutes early, bring a swimsuit or athleisure.</p>
+                <div className="relative overflow-hidden rounded-2xl text-left text-white shadow-[0_10px_30px_-18px_rgba(17,61,51,0.35)]">
+                  <Image
+                    src="/assets/remedy-room3.jpg"
+                    alt="The Remedy Room at Sway Larimer"
+                    fill
+                    priority
+                    sizes="(max-width: 640px) 100vw, 448px"
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#113D33] via-[#113D33]/70 to-[#113D33]/10" />
+                  <div className="relative px-5 pt-28 pb-5 sm:pt-36">
+                    <p className="text-xs uppercase tracking-[0.3em] text-white/80">You&apos;re invited</p>
+                    <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
+                    <div className="mt-4 border-t border-white/20 pt-4">
+                      <p className="text-lg font-semibold">{view.date}</p>
+                      <p className="text-sm text-white/85">
+                        {view.time} · {SESSION_MINUTES} minutes · just your group, no other guests
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-4 scroll-mt-24 space-y-3 sm:mt-5`}>
-                  <h2 className="text-xl font-semibold">Add your name to accept</h2>
+                <p className="mt-5 text-base leading-relaxed text-[#113D33]/85">
+                  One step left: add your name and tap <span className="font-semibold">Accept invite</span>. It&apos;s free, no card needed.
+                </p>
+
+                <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-4 scroll-mt-24 space-y-3`}>
+                  <h2 className="text-xl font-semibold">Accept your invite</h2>
                   <p className="text-sm leading-relaxed text-[#113D33]/80">
-                    You&apos;re {host === "Your friend" ? "their" : `${host}'s`} guest, at no extra charge. Your details go on the booking so the front desk knows you&apos;re coming. No card needed.
+                    You&apos;re {hostPossessive} guest, at no extra charge. We&apos;ll save your spot on the schedule under your name and email you a confirmation.
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -273,6 +395,32 @@ export default function PrivateJoinPage() {
                     {submitting ? "Accepting…" : "Accept invite"}
                   </button>
                 </form>
+
+                <div className={`${card} mt-4`}>
+                  <h2 className="text-lg font-semibold">What&apos;s included</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-[#113D33]/80">
+                    A {SESSION_MINUTES}-minute recovery circuit, with the room to yourselves.
+                  </p>
+                  <ul className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    {INCLUDED.map((item) => (
+                      <li key={item.name} className="rounded-xl bg-[#F7F4E9] p-3">
+                        <p className="font-semibold">{item.name}</p>
+                        <p className="mt-0.5 text-xs leading-snug text-[#113D33]/70">{item.what}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className={`${card} mt-4`}>
+                  <h2 className="text-lg font-semibold">Good to know</h2>
+                  <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[#113D33]/85">
+                    <li className="flex gap-2"><Dot />Arrive 15 minutes early to check in and change.</li>
+                    <li className="flex gap-2"><Dot />Bring a swimsuit or athleisure.</li>
+                    <li className="flex gap-2"><Dot />Sway Wellness Spa, 1428 Larimer St., Denver, CO 80202.</li>
+                  </ul>
+                  <LarimerParkingNote className="mt-4" />
+                </div>
+
                 {!submitVisible && (
                   <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#113D33]/10 bg-[#F7F4E9]/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
                     <div className="mx-auto max-w-md">

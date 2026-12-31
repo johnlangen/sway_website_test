@@ -10,15 +10,16 @@
  *   link   (host): one shareable accept link per booking, to text instead.
  *   view   (friend's page): who invited them and when, or why the link no longer works.
  *   accept (friend): their name, email and mobile; their Mindbody profile is found by email or made
- *          (no card); one line is appended to the host appointment's notes for the desk,
- *          "PRIVATE GUEST: First Last (Mindbody client 123)"; the host is emailed once. One friend
- *          per booking.
+ *          (no card); one line is appended to the host appointment's notes for the desk; and
+ *          (since 12/30/2026) the friend gets their own $0 "Remedy Room Private Guest" appointment
+ *          at the same time on the guest column (mindbody.ts bookGuestAppointment), so the visit is
+ *          in their own history and Mindbody sends them its confirmation. The host is emailed once.
+ *          Up to MAX_GUESTS friends per booking.
  *
- * Why notes and not a second appointment: booking the friend into the same 97 time was not tried
- * against Mindbody (no test bookings on the live site). A second 97 would be a second $99 private
- * booking on the same room; a 96 would show the room as shared. The desk works from the host's
- * appointment, so the friend goes on its notes. Failing that write, website support is alerted with
- * what to add by hand.
+ * Why a separate column: a Private booking (97) fills the Remedy Room staff's capacity, so Mindbody
+ * refuses any other appointment on it ("exceeds max capacity", dry-run 12/30). The guest column is
+ * its own staff, so the guest sits next to the host and blocks nothing; its service isn't online.
+ * Failing either write, website support is alerted with what to do by hand.
  *
  * Every link is a random token in the URL's #fragment (never sent to the server in a page request,
  * never in a referrer). Records live until a day after the visit.
@@ -35,6 +36,7 @@ import { sendOpsAlertEmail } from "@/lib/ops/alertEmail";
 import { InviteError, SPA_PHONE } from "./store";
 import {
   appendAppointmentNote,
+  bookGuestAppointment,
   findOrCreateFriend,
   LARIMER_LOCATION_ID,
   PRIVATE_SESSION_TYPE,
@@ -64,6 +66,9 @@ export type Accepted = {
   at: number;
   /** The desk line on the host appointment: pending (about to write), ok (read back), failed */
   noted: "pending" | "ok" | "failed";
+  /** The friend's own guest appointment (12/30/2026 on): pending, ok, failed; absent on older records */
+  booked?: "pending" | "ok" | "failed";
+  guestAppointmentId?: string;
 };
 export type PrivateRecord = {
   appointmentId: string;
@@ -332,7 +337,8 @@ export async function inviteView(store: GiftStore, inviteToken: unknown) {
   if (!found) return { state: "invalid" as InviteState };
   const { rec, token } = found;
   const w = when(rec.start);
-  const base = { hostFirstName: rec.hostFirstName, date: w.date, time: w.time, minutes: rec.minutes };
+  // start: the spa's wall-clock time (for the guest's add-to-calendar), no personal data
+  const base = { hostFirstName: rec.hostFirstName, date: w.date, time: w.time, minutes: rec.minutes, start: rec.start };
   const invited = rec.invites.find((i) => i.token === token);
   const guests = guestsOf(rec);
   // An emailed invite is one person's; the shared link can be accepted by each friend
@@ -350,8 +356,10 @@ export type AcceptResult = {
   newClient: boolean;
   daysBefore: number;
   noted: boolean;
+  booked: boolean;
   already: boolean;
   appointmentId: string;
+  start: string;
 };
 
 function readDetails(raw: Record<string, unknown>): FriendDetails {
@@ -388,7 +396,7 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     // The same person again (a reload, a second tap): they're in
     const again = guests.find((g) => g.emailHash === emailHash);
     if (again)
-      return { firstName: again.firstName, date: w.date, time: w.time, newClient: again.newClient, daysBefore: daysBefore(), noted: again.noted === "ok", already: true, appointmentId: id };
+      return { firstName: again.firstName, date: w.date, time: w.time, newClient: again.newClient, daysBefore: daysBefore(), noted: again.noted === "ok", booked: again.booked === "ok", already: true, appointmentId: id, start: found.rec.start };
     // An emailed invite someone else already used, or both spots taken
     const emailed = rec.invites.some((i) => i.token === found.token);
     if ((emailed && guests.some((g) => g.token === found.token)) || guests.length >= MAX_GUESTS)
@@ -406,7 +414,7 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     // On record BEFORE the note is written, so nothing ever writes it twice
     if (guests.some((g) => g.clientId === friend.clientId))
       throw new InviteError("details", "That person is already on this booking.");
-    const guest: Accepted = { token: found.token, firstName: d.firstName, lastName: d.lastName, clientId: friend.clientId, newClient: friend.newClient, emailHash, at: Date.now(), noted: "pending" };
+    const guest: Accepted = { token: found.token, firstName: d.firstName, lastName: d.lastName, clientId: friend.clientId, newClient: friend.newClient, emailHash, at: Date.now(), noted: "pending", booked: "pending" };
     rec.guests = [...guests, guest];
     if (!rec.accepted) rec.accepted = guest;
     await save(store, rec);
@@ -418,6 +426,29 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
     guest.noted = noted.ok ? "ok" : "failed";
     if (rec.accepted && rec.accepted.emailHash === guest.emailHash) rec.accepted = guest;
     await save(store, rec);
+
+    // The friend's own $0 guest appointment, next to the host's (once; read back on any error)
+    const booking = await bookGuestAppointment(
+      friend.clientId,
+      appt,
+      `PRIVATE GUEST of ${rec.hostFirstName || "host"} (private appt ${id}). Not a shared booking.`,
+    ).catch(() => ({ ok: false, appointmentId: null, status: null, message: "" }));
+    guest.booked = booking.ok ? "ok" : "failed";
+    if (booking.appointmentId) guest.guestAppointmentId = booking.appointmentId;
+    if (rec.accepted && rec.accepted.emailHash === guest.emailHash) rec.accepted = guest;
+    await save(store, rec);
+    if (!booking.ok)
+      await alertOps(
+        store,
+        `rr-private-book:${id}:${friend.clientId}`,
+        "Private Remedy Room guest not booked: add by hand",
+        [
+          `A friend accepted a private Remedy Room invite, but their guest appointment couldn't be booked in Mindbody (Larimer).`,
+          `Host appointment ${id}, ${w.full}. Guest: ${d.firstName} ${d.lastName}, Mindbody client ${friend.clientId}.`,
+          `Please book them on "RR -Remedy Room Guest" as "Remedy Room Private Guest" ($0) at the same time (Mindbody said: ${booking.message || `status ${booking.status ?? "no answer"}`}).`,
+        ],
+        [`Appointment ${id}, ${w.full}: the guest appointment wasn't booked (status ${booking.status ?? "no answer"}). The email to website support has the details.`],
+      );
 
     if (!noted.ok)
       await alertOps(
@@ -441,7 +472,7 @@ export async function acceptInvite(store: GiftStore, inviteToken: unknown, raw: 
         "rr-private-accepted",
       ).catch(() => false);
 
-    return { firstName: d.firstName, date: w.date, time: w.time, newClient: friend.newClient, daysBefore: daysBefore(), noted: noted.ok, already: false, appointmentId: id };
+    return { firstName: d.firstName, date: w.date, time: w.time, newClient: friend.newClient, daysBefore: daysBefore(), noted: noted.ok, booked: booking.ok, already: false, appointmentId: id, start: found.rec.start };
   } finally {
     await store.release(`lock:accept:${id}`, owner).catch(() => {});
   }
