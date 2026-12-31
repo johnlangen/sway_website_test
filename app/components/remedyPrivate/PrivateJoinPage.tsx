@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { SwayCurve } from "@/app/components/SwayCurve";
 import { HideFloatingWidgets } from "@/app/components/HideFloatingWidgets";
 import { LarimerParkingNote } from "@/app/components/LarimerParkingNote";
@@ -20,8 +19,8 @@ import { privateApi } from "./PrivateInviteCard";
  * open / accepted / used / expired / invalid), invite-accepted (variant ok, or again when the
  * same person accepts a second time), invite-failed (variant accept, with the message shown).
  * The server records the confirmed outcome (lead ledger item rr-private-guest, extra.booked = the
- * friend's own guest appointment went into Mindbody). 12/30/2026 polish: photo header, what's
- * included, good to know; on "You're in", invite-calendar (Add to calendar) and invite-directions.
+ * friend's own guest appointment went into Mindbody). 12/30/2026 polish: short header with the
+ * date so the form is in the first view on a phone (no photo, John), what's included, good to know; on "You're in", invite-calendar (Add to calendar) and invite-directions.
  */
 
 type View = {
@@ -203,9 +202,9 @@ export default function PrivateJoinPage() {
             <h2 className="text-2xl font-semibold tracking-tight">You&apos;re in{d.firstName ? `, ${d.firstName}` : ""}.</h2>
           </div>
         </div>
-        <div className="mt-5 rounded-xl bg-[#113D33] p-4 text-white">
+        <div className="mt-5 rounded-xl bg-[#F7F4E9] p-4">
           <p className="text-lg font-semibold">{d.date}</p>
-          <p className="text-sm text-white/85">{d.time} · {SESSION_MINUTES} minutes · the room is yours</p>
+          <p className="text-sm text-[#113D33]/75">{d.time} · {SESSION_MINUTES} minutes · the room is yours</p>
         </div>
         <ul className="mt-4 space-y-2 text-sm leading-relaxed text-[#113D33]/85">
           <li className="flex gap-2">
@@ -309,36 +308,19 @@ export default function PrivateJoinPage() {
               </>
             ) : (
               <>
-                <div className="relative overflow-hidden rounded-2xl text-left text-white shadow-[0_10px_30px_-18px_rgba(17,61,51,0.35)]">
-                  <Image
-                    src="/assets/remedy-room3.jpg"
-                    alt="The Remedy Room at Sway Larimer"
-                    fill
-                    priority
-                    sizes="(max-width: 640px) 100vw, 448px"
-                    className="object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#113D33] via-[#113D33]/70 to-[#113D33]/10" />
-                  <div className="relative px-5 pt-28 pb-5 sm:pt-36">
-                    <p className="text-xs uppercase tracking-[0.3em] text-white/80">You&apos;re invited</p>
-                    <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
-                    <div className="mt-4 border-t border-white/20 pt-4">
-                      <p className="text-lg font-semibold">{view.date}</p>
-                      <p className="text-sm text-white/85">
-                        {view.time} · {SESSION_MINUTES} minutes · just your group, no other guests
-                      </p>
-                    </div>
-                  </div>
+                <p className="text-xs uppercase tracking-[0.3em] text-[#4A776D]">You&apos;re invited</p>
+                <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{host} invited you to a private Remedy Room</h1>
+                <div className="mt-4 rounded-2xl border border-[#113D33]/10 bg-white px-5 py-4 text-left">
+                  <p className="text-lg font-semibold">{view.date}</p>
+                  <p className="text-sm text-[#113D33]/75">
+                    {view.time} · {SESSION_MINUTES} minutes · just your group, no other guests
+                  </p>
                 </div>
 
-                <p className="mt-5 text-base leading-relaxed text-[#113D33]/85">
-                  One step left: add your name and tap <span className="font-semibold">Accept invite</span>. It&apos;s free, no card needed.
-                </p>
-
-                <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-4 scroll-mt-24 space-y-3`}>
+                <form ref={formRef} onSubmit={accept} noValidate className={`${card} mt-3 scroll-mt-24 space-y-3`}>
                   <h2 className="text-xl font-semibold">Accept your invite</h2>
                   <p className="text-sm leading-relaxed text-[#113D33]/80">
-                    You&apos;re {hostPossessive} guest, at no extra charge. We&apos;ll save your spot on the schedule under your name and email you a confirmation.
+                    You&apos;re {hostPossessive} guest, free, no card needed. Add your name and we&apos;ll save your spot and email you a confirmation.
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
