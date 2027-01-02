@@ -220,6 +220,14 @@ export const CLUB_LOCATIONS: Record<ClubLocationKey, ClubLocation> = {
     // therapist is assigned to it. Remove an id here once Mindbody has it and someone can perform it.
     // Page copy follows this list (ClubLocationPage massageKinds, ClubTreatments).
     hiddenServiceIds: [77, 84, 85, 74, 73, 101, 107, 89, 90],
+    // Created 1/1/2027 (~/spavia-agents/sway/cp_ads/01_conversion_actions.py): "Central Park – Massage/Facial
+    // Booking", "Central Park – Remedy Lounge Booking (non-member)", "Central Park – Membership Join".
+    // Secondary; only Central Park's campaigns bid on them (custom goal "Central Park – Bookings + Membership").
+    adsConversions: {
+      service: "AW-17421817568/MkTDCNC-stodEOCtr_NA",
+      lounge: "AW-17421817568/NJP8CNO-stodEOCtr_NA",
+      membership: "AW-17421817568/SvKUCNa-stodEOCtr_NA",
+    },
   },
 };
 
